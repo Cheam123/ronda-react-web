@@ -27,7 +27,9 @@ const storageKey = (leadId: number) => `ronda-ask-${leadId}`;
 function loadChat(leadId: number): ChatMessage[] {
     try {
         const saved = JSON.parse(sessionStorage.getItem(storageKey(leadId)) ?? '[]');
-        return Array.isArray(saved) ? saved : [];
+        if (!Array.isArray(saved)) return [];
+        // A chat saved before replies were signed can't be continued: start afresh.
+        return saved.every((message: ChatMessage) => message.role !== 'assistant' || message.signature) ? saved : [];
     } catch {
         return [];
     }
@@ -81,8 +83,8 @@ export default function AskRonda({ show, onHide, lead, available }: AskRondaProp
         setSending(true);
 
         try {
-            const answer = await callAssistant<{ reply: string }>('chat', lead.id, { messages: asked });
-            setMessages([...asked, { role: 'assistant', content: answer.reply }]);
+            const answer = await callAssistant<{ reply: string; signature: string }>('chat', lead.id, { messages: asked });
+            setMessages([...asked, { role: 'assistant', content: answer.reply, signature: answer.signature }]);
         } catch (caught) {
             // Put the question back so it can be sent again.
             setMessages(messages);

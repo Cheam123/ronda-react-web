@@ -77,10 +77,11 @@ class ClaudeClient
      * @param string[] $system
      * @param array<int, array{role: string, content: string}> $messages
      * @param string|null $effort low | medium | high; null leaves the model's default
-     * @return array{text: string, input_tokens: int, output_tokens: int, cache_read_tokens: int, model: string}
+     * @param int|null $maxTokens the answer's ceiling, thinking included; null is claude.max_tokens
+     * @return array{text: string, input_tokens: int, output_tokens: int, cache_read_tokens: int, model: string, stop_reason: string}
      * @throws \RuntimeException as complete()
      */
-    public function chat(array $system, array $messages, ?string $effort = null, bool $cache = false): array
+    public function chat(array $system, array $messages, ?string $effort = null, bool $cache = false, ?int $maxTokens = null): array
     {
         if (!$this->isConfigured()) {
             throw new \RuntimeException('Claude is not configured.');
@@ -92,7 +93,7 @@ class ClaudeClient
         }
 
         $request = [
-            'maxTokens'    => (int) config('ife.claude.max_tokens', 16000),
+            'maxTokens'    => $maxTokens ?? (int) config('ife.claude.max_tokens', 16000),
             'messages'     => $messages,
             'model'        => $this->model(),
             'outputConfig' => $effort ? ['effort' => $effort] : null,
@@ -133,6 +134,8 @@ class ClaudeClient
             'cache_read_tokens' => (int) ($message->usage->cacheReadInputTokens ?? 0),
             // The model that answered: a fallback model when the first one declined.
             'model'             => (string) ($message->model ?: $this->model()),
+            // "max_tokens" when the answer hit its ceiling and was cut short.
+            'stop_reason'       => (string) ($message->stopReason ?? ''),
         ];
     }
 

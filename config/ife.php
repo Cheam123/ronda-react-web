@@ -226,6 +226,9 @@ return [
         'api_key'    => env('ANTHROPIC_API_KEY'),
         'model'      => env('CLAUDE_MODEL'),
         'max_tokens' => (int) env('CLAUDE_MAX_TOKENS', 16000),
+        // Ask Ronda's ceiling per answer, thinking included: room for a
+        // phone-sized reply, and a cap on what a misused chat can cost.
+        'chat_max_tokens' => (int) env('CLAUDE_CHAT_MAX_TOKENS', 2000),
 
         'assistant_effort' => env('CLAUDE_ASSIST_EFFORT', 'low'),
 

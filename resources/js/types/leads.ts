@@ -279,6 +279,8 @@ export interface VisitBrief {
 export interface ChatMessage {
     role: 'user' | 'assistant';
     content: string;
+    /** On Ronda's replies: the server's signature, sent back unchanged with the chat. */
+    signature?: string;
 }
 
 export type FollowUpTopic = 'last_visit' | 'last_order';
