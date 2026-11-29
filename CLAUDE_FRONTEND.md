@@ -11,8 +11,8 @@ Areas.
 Users.
 A form builder with multi-stage approvals, fill-in, records and tasks.
 Manager and rep dashboards.
-Telegram and Firebase push notifications.
-An AI rep assistant (Anthropic API / Bedrock) for visit briefs, "Ask Ronda", follow-up drafts and suggested orders.
+Firebase push notifications.
+An AI rep assistant (Claude API) for visit briefs, "Ask Ronda", follow-up drafts and suggested orders.
 Target users:
 
 Field sales reps use it on the move, often on phones, to prepare visits, log tasks and place orders.

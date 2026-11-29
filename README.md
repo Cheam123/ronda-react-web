@@ -26,17 +26,15 @@ php artisan serve
 
 Two ways to call a model:
 
-- `App\Services\Ai\ClaudeClient` — Claude through the Anthropic PHP SDK,
-  with a Claude Console key in `ANTHROPIC_API_KEY` (or Claude on Amazon
-  Bedrock with `CLAUDE_PROVIDER=bedrock`). Used by the daily digest and the
-  outlet assistant; settings are in `config/ife.php` (`claude.*`). Without a
-  key, both write from plain templates.
-- The Laravel AI SDK — agents, tools, structured output, embeddings and more
-  across providers. Set the provider's key in `.env` (`ANTHROPIC_API_KEY`,
-  `OPENAI_API_KEY`, …; the Bedrock provider reads the same `AWS_*` variables as
-  above) and choose the default provider in `config/ai.php`. Create an agent
-  with `php artisan make:agent Name`; conversations are stored in the
-  `agent_conversations` tables (`php artisan migrate`).
+- `App\Services\Ai\ClaudeClient` — Claude through the Claude API and the
+  Anthropic PHP SDK, with a Claude Console key in `ANTHROPIC_API_KEY` and
+  Claude Haiku 5.5 unless `CLAUDE_MODEL` says otherwise. Used by the daily
+  digest and the outlet assistant; settings are in `config/ife.php`
+  (`claude.*`). Without a key, both write from plain templates.
+- The Laravel AI SDK — installed, but nothing uses it. Set the provider's key
+  in `.env` (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, …) and choose the default
+  provider in `config/ai.php`. Its `agent_conversations` tables were removed,
+  so agents that store conversations need its migration published again.
 
 ## Scripts
 

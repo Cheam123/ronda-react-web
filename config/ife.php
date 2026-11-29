@@ -210,21 +210,16 @@ return [
     ],
 
     /*
-     | Claude (daily digest and the rep assistant on the outlet page). By
-     | default it is called through the Claude API with a key from the Claude
-     | Console (ANTHROPIC_API_KEY). Set CLAUDE_PROVIDER=bedrock to use Claude
-     | on Amazon Bedrock instead, with a Bedrock API key or an access key
-     | pair. Leave the credentials empty to run without AI: the features
-     | then fall back to a plain template, and Ask Ronda says it is not set
-     | up. `model` defaults to claude-opus-5-5 on the Claude API and to
-     | global.anthropic.claude-haiku-4-5-20251001-v1:0 (Claude Haiku 4.5) on Bedrock;
-     | BEDROCK_REGION is the Region Ronda calls, e.g. ap-southeast-2 for
-     | Sydney. `assistant_effort` is how hard Claude thinks for the rep
+     | Claude (daily digest and the rep assistant on the outlet page), called
+     | through the Claude API with a key from the Claude Console
+     | (ANTHROPIC_API_KEY). Leave the key empty to run without AI: the
+     | features then fall back to a plain template, and Ask Ronda says it is
+     | not set up. `model` defaults to claude-haiku-5-5, the lowest-cost
+     | Claude. `assistant_effort` is how hard Claude thinks for the rep
      | assistant's quick answers (low | medium | high).
      */
     'claude' => [
         'enabled'    => (bool) env('CLAUDE_ENABLED', true),
-        'provider'   => env('CLAUDE_PROVIDER', 'anthropic'),
         'api_key'    => env('ANTHROPIC_API_KEY'),
         'model'      => env('CLAUDE_MODEL'),
         'max_tokens' => (int) env('CLAUDE_MAX_TOKENS', 16000),
@@ -233,13 +228,5 @@ return [
         'chat_max_tokens' => (int) env('CLAUDE_CHAT_MAX_TOKENS', 2000),
 
         'assistant_effort' => env('CLAUDE_ASSIST_EFFORT', 'low'),
-
-        'bedrock' => [
-            'region'  => env('BEDROCK_REGION', env('AWS_DEFAULT_REGION', 'us-east-1')),
-            'api_key' => env('AWS_BEARER_TOKEN_BEDROCK'),
-            'key'     => env('AWS_ACCESS_KEY_ID'),
-            'secret'  => env('AWS_SECRET_ACCESS_KEY'),
-            'session' => env('AWS_SESSION_TOKEN'),
-        ],
     ],
 ];

@@ -92,7 +92,7 @@
         <li><strong>Google (Firebase Cloud Messaging)</strong> — to deliver push notifications.</li>
         <li><strong>Amazon Web Services</strong> — photos and documents are stored in Amazon S3 in the Asia Pacific (Sydney) region.</li>
         <li><strong>Amazon Web Services (Amazon Location Service)</strong> — to draw maps, search for places, find the address at an outlet's pin, and see what is around an outlet. Ronda sends the words you search for and outlet positions, not your name. Your device loads the map images directly from Amazon.</li>
-        <li><strong>Amazon Web Services (Amazon Bedrock)</strong> — only if your employer has turned on Ronda's AI features. To write the Morning Round-Up for managers, Ronda sends a summary of the team's work: staff names, task titles, outlet names, and counts of tasks, visits, forms and orders. For visit briefs, follow-up drafts and Ask Ronda, it sends that outlet's records (its details, visit notes, orders, open tasks, the person in charge's name and the staff named on them) and the questions you type. Phone numbers, email addresses and street addresses are not sent. Anthropic's Claude model writes the answer. AWS states that Amazon Bedrock does not use this data to train AI models.</li>
+        <li><strong>Anthropic (Claude)</strong> — only if your employer has turned on Ronda's AI features. To write the Morning Round-Up for managers, Ronda sends a summary of the team's work: staff names, task titles, outlet names, and counts of tasks, visits, forms and orders. For visit briefs, follow-up drafts and Ask Ronda, it sends that outlet's records (its details, visit notes, orders, open tasks, the person in charge's name and the staff named on them) and the questions you type. Phone numbers, email addresses and street addresses are not sent. Anthropic's Claude model writes the answer. Anthropic states that it does not use data sent through its API to train its models.</li>
         <li><strong>Authorities</strong> — where we are legally required to disclose data.</li>
     </ul>
 
@@ -100,7 +100,7 @@
 
     <h2>7. Where your data is stored</h2>
 
-    <p>Account and work records are stored on our servers. Uploaded photos and documents are stored in Amazon S3 in the Asia Pacific (Sydney) region. When the AI features are on, the data described in section 6 is sent to Amazon Bedrock, which may process it in any AWS region where the model runs, including regions outside Australia and Malaysia. Data is transmitted over encrypted HTTPS connections, and your sign-in token is held in your device's secure storage.</p>
+    <p>Account and work records are stored on our servers. Uploaded photos and documents are stored in Amazon S3 in the Asia Pacific (Sydney) region. When the AI features are on, the data described in section 6 is sent to Anthropic, which processes it outside Malaysia, including in the United States. Data is transmitted over encrypted HTTPS connections, and your sign-in token is held in your device's secure storage.</p>
 
     <h2>8. How long we keep it</h2>
 
