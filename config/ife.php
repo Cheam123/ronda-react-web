@@ -216,8 +216,10 @@ return [
      | on Amazon Bedrock instead, with a Bedrock API key or an access key
      | pair. Leave the credentials empty to run without AI: the features
      | then fall back to a plain template, and Ask Ronda says it is not set
-     | up. `model` defaults to claude-opus-5-5 (anthropic.claude-opus-5 on
-     | Bedrock). `assistant_effort` is how hard Claude thinks for the rep
+     | up. `model` defaults to claude-opus-5-5 on the Claude API and to
+     | global.anthropic.claude-haiku-4-5-20251001-v1:0 (Claude Haiku 4.5) on Bedrock;
+     | BEDROCK_REGION is the Region Ronda calls, e.g. ap-southeast-2 for
+     | Sydney. `assistant_effort` is how hard Claude thinks for the rep
      | assistant's quick answers (low | medium | high).
      */
     'claude' => [

@@ -2,7 +2,7 @@
 
 namespace App\Services\Ai;
 
-use Anthropic\Bedrock\MantleClient;
+use Anthropic\Bedrock\Client as BedrockClient;
 use Anthropic\Client;
 use Anthropic\Core\Exceptions\AnthropicException;
 
@@ -13,7 +13,9 @@ use Anthropic\Core\Exceptions\AnthropicException;
  *
  * By default it calls the Claude API with a key from the Claude Console
  * (ANTHROPIC_API_KEY). With CLAUDE_PROVIDER=bedrock it calls Claude on
- * Amazon Bedrock instead. Settings live in config/ife.php (claude.*).
+ * Amazon Bedrock instead, through the bedrock-runtime endpoint, which takes
+ * the global and geo model IDs (global.…, au.…) in every Region that offers
+ * Claude. Settings live in config/ife.php (claude.*).
  * isConfigured() is false when the chosen provider has no credentials;
  * callers then use their template fallback rather than calling out, so the
  * app works without AI.
@@ -23,8 +25,25 @@ class ClaudeClient
     /** The Claude API model when CLAUDE_MODEL is not set. */
     private const DEFAULT_MODEL = 'claude-opus-5-5';
 
-    /** The Bedrock model when CLAUDE_MODEL is not set. */
-    private const DEFAULT_BEDROCK_MODEL = 'anthropic.claude-opus-5';
+    /**
+     * The Bedrock model when CLAUDE_MODEL is not set: Claude Haiku 4.5, the
+     * lowest-cost Claude this AWS account has access to, through the global
+     * profile (AWS may answer from any Region). The au. profile keeps
+     * requests in Australia; global.anthropic.claude-haiku-5-5 costs a tenth
+     * as much once the account has access to it.
+     */
+    private const DEFAULT_BEDROCK_MODEL = 'global.anthropic.claude-haiku-4-5-20251001-v1:0';
+
+    /**
+     * Models that reject output_config.effort without a beta header: Haiku
+     * 4.5, Sonnet 4.5, Opus 4.5 and older. They answer at their own default.
+     */
+    private const NO_EFFORT = '/claude-(3|haiku-4-5|sonnet-4-5|sonnet-4-2|opus-4-1|opus-4-2|opus-4-5)/';
+
+    /** @param array<string, mixed> $requestOptions SDK request options (tests pass a fake transport here). */
+    public function __construct(private array $requestOptions = [])
+    {
+    }
 
     /**
      * On the Claude API, a request Claude declines for policy reasons is
@@ -76,7 +95,7 @@ class ClaudeClient
      *
      * @param string[] $system
      * @param array<int, array{role: string, content: string}> $messages
-     * @param string|null $effort low | medium | high; null leaves the model's default
+     * @param string|null $effort low | medium | high; null leaves the model's default (always, on models in NO_EFFORT)
      * @param int|null $maxTokens the answer's ceiling, thinking included; null is claude.max_tokens
      * @return array{text: string, input_tokens: int, output_tokens: int, cache_read_tokens: int, model: string, stop_reason: string}
      * @throws \RuntimeException as complete()
@@ -96,14 +115,14 @@ class ClaudeClient
             'maxTokens'    => $maxTokens ?? (int) config('ife.claude.max_tokens', 16000),
             'messages'     => $messages,
             'model'        => $this->model(),
-            'outputConfig' => $effort ? ['effort' => $effort] : null,
+            'outputConfig' => $effort && !preg_match(self::NO_EFFORT, $this->model()) ? ['effort' => $effort] : null,
             'system'       => $blocks,
         ];
 
         try {
             $message = $this->onBedrock()
                 ? $this->bedrockClient()->messages->create(...$request)
-                : (new Client(apiKey: (string) config('ife.claude.api_key')))->beta->messages->create(
+                : (new Client(apiKey: (string) config('ife.claude.api_key'), requestOptions: $this->requestOptions))->beta->messages->create(
                     ...$request,
                     fallbacks: 'default',
                     betas: [self::FALLBACK_BETA],
@@ -144,17 +163,22 @@ class ClaudeClient
         return config('ife.claude.provider') === 'bedrock';
     }
 
-    private function bedrockClient(): MantleClient
+    /** A Bedrock API key when there is one (sent as a bearer token), else the access key pair (SigV4). */
+    private function bedrockClient(): BedrockClient
     {
         $config = config('ife.claude.bedrock', []);
-        $apiKey = ($config['api_key'] ?? null) ?: null;
+        $region = ($config['region'] ?? null) ?: 'us-east-1';
 
-        return new MantleClient(
-            apiKey             : $apiKey,
-            awsAccessKey       : $apiKey ? null : (($config['key'] ?? null) ?: null),
-            awsSecretAccessKey : $apiKey ? null : (($config['secret'] ?? null) ?: null),
-            awsSessionToken    : $apiKey ? null : (($config['session'] ?? null) ?: null),
-            awsRegion          : ($config['region'] ?? null) ?: 'us-east-1',
+        if (!empty($config['api_key'])) {
+            return BedrockClient::withApiKey((string) $config['api_key'], $region, requestOptions: $this->requestOptions);
+        }
+
+        return BedrockClient::withCredentials(
+            (string) $config['key'],
+            (string) $config['secret'],
+            $region,
+            ($config['session'] ?? null) ?: null,
+            requestOptions: $this->requestOptions,
         );
     }
 }
