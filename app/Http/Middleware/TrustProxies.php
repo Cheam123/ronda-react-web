@@ -2,11 +2,30 @@
 
 namespace App\Http\Middleware;
 
+use Closure;
 use Illuminate\Http\Middleware\TrustProxies as Middleware;
 use Illuminate\Http\Request;
 
 class TrustProxies extends Middleware
 {
+    /**
+     * With an https APP_URL, every request counts as HTTPS. Visitors reach
+     * CloudFront over HTTPS, but CloudFront calls the server over plain HTTP
+     * and sends no X-Forwarded-Proto, so without this the request looks like
+     * http:// and so does everything built from its URL: the paginator's
+     * page links (blocked by the browser as mixed content, so changing page
+     * failed) and the page to return to after signing in. The port follows
+     * (443), because CloudFront passes on the visitor's Host header.
+     */
+    public function handle(Request $request, Closure $next)
+    {
+        if (str_starts_with((string) config('app.url'), 'https://')) {
+            $request->server->set('HTTPS', 'on');
+        }
+
+        return parent::handle($request, $next);
+    }
+
     /**
      * The trusted proxies for this application.
      *
