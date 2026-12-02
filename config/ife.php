@@ -13,6 +13,27 @@ return [
     'currency' => env('APP_CURRENCY', 'RM'),
 
     /*
+     | Who starts the timed jobs (daily digest, risk check, clean-ups).
+     | "cron": Laravel's scheduler, run every minute from the server's crontab.
+     | "eventbridge": Amazon EventBridge Scheduler puts a message on the SQS
+     | queue at each time and the queue worker runs the command
+     | (App\Queue\ScheduledCommand); the server's scheduler then leaves those
+     | commands alone, so none runs twice. `php artisan eventbridge:schedules`
+     | prints the schedules to create.
+     */
+    'schedule_source' => env('SCHEDULE_SOURCE', 'cron'),
+
+    /*
+     | The Morning Round-Up. With `email` on, the scheduled digest:daily run
+     | also emails it to every active manager and admin (through the queue,
+     | sent by Amazon SES on the server). Regenerating from the dashboard
+     | never emails.
+     */
+    'digest' => [
+        'email' => (bool) env('DIGEST_EMAIL', false),
+    ],
+
+    /*
      | A New / In Progress task is "at risk" when it is not overdue yet but
      | is due within `hours`, or has used up `elapsed` of its start -> due
      | window. See App\Services\TaskRisk.

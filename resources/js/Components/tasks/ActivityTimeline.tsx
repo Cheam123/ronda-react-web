@@ -4,6 +4,7 @@ import Dropdown from 'react-bootstrap/Dropdown';
 import { useToast } from '@/Components/feedback/ToastProvider';
 import Initials from '@/Components/surface/Initials';
 import SafeHtml from '@/Components/ui/SafeHtml';
+import ThumbImage from '@/Components/ui/ThumbImage';
 import { confirm } from '@/lib/dialogs';
 import { fileKind } from '@/lib/files';
 import { errorMessage } from '@/lib/http';
@@ -195,7 +196,7 @@ function Attachment({ file, onImageClick }: { file: ActivityFile; onImageClick: 
                 aria-label={`Open ${file.name}`}
                 onClick={() => onImageClick(file.url)}
             >
-                <img src={file.url} alt="" loading="lazy" />
+                <ThumbImage src={file.url} thumb={file.thumb} alt="" loading="lazy" />
             </button>
         );
     }

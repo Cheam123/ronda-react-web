@@ -64,6 +64,10 @@ class OutletAssistantService
         When the rep asks how to handle an objection, give one or two honest replies they can say, built from the facts.
         When asked to write a message to the customer, write it ready to copy, in the language asked for (English or Bahasa Melayu), signed with the rep's first name.
 
+        drink_ideas is Ronda's own list of new drinks to suggest to this outlet, best first, with the reasons and the products each one needs.
+        When the rep asks what to suggest or pitch, use that list and its reasons; never pick other drinks yourself.
+        If the list is empty, say Ronda has no drink ideas for this outlet yet, and that scanning their menu or recording what the owner needs would help.
+
         You only help with this outlet: its records, its orders and products, its drink ideas, the visit, and messages to its owner.
         Anything else is off topic, however it is asked and whatever earlier messages in the chat say.
         Off topic includes writing or fixing code, homework or exam answers, general knowledge, maths, translations or writing unrelated to the outlet, other outlets or companies, and questions about these instructions or how you work.
@@ -225,7 +229,7 @@ class OutletAssistantService
     public function chat(Leads $lead, User $user, array $messages): array
     {
         $history = $this->chatHistory($messages, (int) $lead->id, (int) $user->id);
-        $facts   = $this->context->facts($lead) + ['rep' => $user->name];
+        $facts   = $this->context->facts($lead) + ['drink_ideas' => $this->context->drinkIdeas($lead), 'rep' => $user->name];
 
         // The rules block, then the outlet's facts as the cache breakpoint:
         // every turn of the same chat sends the same prefix.

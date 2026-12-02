@@ -381,7 +381,7 @@ class LeadController extends Controller
 
             DB::commit();
 
-            ProfileOutletArea::dispatchAfterResponse($lead->id);
+            ProfileOutletArea::dispatchSoon($lead->id);
 
             $runJobFirebase = (new FirebaseNotification($lead->id, 'lead', '0'));
             dispatch($runJobFirebase);
@@ -478,7 +478,7 @@ class LeadController extends Controller
 
             // A moved outlet gets its area worked out again.
             if ($lead->wasChanged(['latitude', 'longitude'])) {
-                ProfileOutletArea::dispatchAfterResponse($lead->id);
+                ProfileOutletArea::dispatchSoon($lead->id);
             }
 
             return $this->response_success(['lead' => $lead], 'Lead updated successfully.');

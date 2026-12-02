@@ -27,6 +27,13 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
+        // With SCHEDULE_SOURCE=eventbridge, Amazon EventBridge Scheduler starts
+        // these through SQS (App\Queue\ScheduledCommand, same times), so the
+        // server's own scheduler leaves them alone and nothing runs twice.
+        if (config('ife.schedule_source') === 'eventbridge') {
+            return;
+        }
+
         $schedule->command('zip:clear')->dailyAt('01:30');
         // Attachments upload before a form is submitted, so abandoning a
         // half-filled form leaves the bytes behind with nothing pointing at them.

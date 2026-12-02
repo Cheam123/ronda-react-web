@@ -18,7 +18,8 @@ export type Ability =
     | 'manage_product'
     | 'manage_area'
     | 'record_order'
-    | 'manage_order';
+    | 'manage_order'
+    | 'system_health';
 
 export interface AuthUser {
     id: number;

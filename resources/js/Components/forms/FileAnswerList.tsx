@@ -1,3 +1,4 @@
+import ThumbImage from '@/Components/ui/ThumbImage';
 import { fileItems } from '@/lib/forms/schema';
 
 interface FileAnswerListProps {
@@ -19,7 +20,7 @@ export default function FileAnswerList({ value, onImageClick }: FileAnswerListPr
                         title="Click to zoom"
                         onClick={() => onImageClick?.(file.url)}
                     >
-                        <img src={file.url} alt={file.name} />
+                        <ThumbImage src={file.url} thumb={file.thumb} alt={file.name} />
                     </button>
                 ) : file.linkable ? (
                     <a

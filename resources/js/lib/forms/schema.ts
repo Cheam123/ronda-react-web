@@ -145,6 +145,8 @@ export function peopleFor(element: FieldElement, people: Person[]): Person[] {
 
 export interface FileItem {
     url: string;
+    /** A small preview of a photo, when the server sent one. */
+    thumb: string | null;
     name: string;
     /** A web link (http/https or root-relative), so it can be opened. */
     linkable: boolean;
@@ -166,6 +168,7 @@ export function fileItems(value: unknown): FileItem[] {
 
             return {
                 url,
+                thumb: typeof file === 'object' ? (file.thumb ?? null) : null,
                 name: name || 'File',
                 linkable,
                 image: linkable && /\.(jpe?g|png|gif|webp|bmp|svg)$/i.test(path),

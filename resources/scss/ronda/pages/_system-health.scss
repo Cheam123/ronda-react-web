@@ -1,0 +1,108 @@
+// Admin → System health (Pages/Admin/SystemHealth.tsx): alarm chips, metric
+// tiles with sparklines, failed jobs and the log's recent errors.
+
+.sh-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+// The alarms, two abreast on a wide screen.
+.sh-alarms {
+    display: grid;
+    column-gap: 32px;
+
+    @media (min-width: 992px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    > li {
+        justify-content: space-between;
+    }
+}
+
+// A row's words: a title, a quiet line, and an error message that may wrap.
+.sh-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+
+    &__title {
+        color: $rd-ink;
+        font-weight: 600;
+    }
+
+    &__sub {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        color: $rd-muted;
+        font-size: 13px;
+    }
+
+    &__message {
+        margin-top: 2px;
+        color: $rd-body;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+    }
+}
+
+.sh-list > li {
+    align-items: flex-start;
+}
+
+.sh-more {
+    color: $rd-muted;
+    font-size: 13px;
+}
+
+.sh-readings {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    // A panel title's size, on the grey ground above the tiles.
+    &__title {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+
+    &__sub {
+        margin-top: 2px;
+        font-size: 13px;
+        color: $rd-muted;
+    }
+}
+
+// The sparkline beside a tile's figure (Chart.js needs a sized box).
+.sh-spark {
+    position: relative;
+    flex-shrink: 0;
+    width: 112px;
+    height: 40px;
+}
+
+// On a phone the tiles stay two abreast (rd-kpis--pair), so the sparkline
+// goes under the figure, across the tile.
+@media (max-width: 575.98px) {
+    .sh-readings {
+        .rd-kpi__body {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 8px;
+        }
+
+        .rd-kpi__value {
+            font-size: 26px;
+        }
+
+        .sh-spark {
+            width: 100%;
+            height: 32px;
+        }
+    }
+}

@@ -521,6 +521,7 @@ class Helper
                 'name'          => $upload->filename,
                 'size'          => $upload->size,
                 'file_path'     => $upload->getFileFullPathAttribute(),
+                'thumb'         => $upload->thumb_url,
                 'uploaded_by'   => User::find($upload->upload_by)->name ?? 'Unknown',
                 'created_at'    => $upload->created_at->toDateTimeString(),
                 'file_type'     => strtolower(pathinfo($upload->filename, PATHINFO_EXTENSION)),
@@ -556,6 +557,8 @@ class Helper
                 'name'          => $upload->filename,
                 'size'          => $upload->size,
                 'file_path'     => $upload->getFileFullPathAttribute(),
+                // A small preview for the phone's photo tiles (see Thumbnails).
+                'thumb'         => $upload->thumb_url,
                 'uploaded_by'   => User::find($upload->upload_by)->name ?? 'Unknown',
                 'created_at'    => $upload->created_at->toDateTimeString(),
                 'file_type'     => strtolower(pathinfo($upload->filename, PATHINFO_EXTENSION)),

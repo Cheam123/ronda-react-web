@@ -90,9 +90,9 @@
     <ul>
         <li><strong>Your employer</strong> — managers and administrators at your organisation can see your profile, your work records, your uploads and the Location Stamps on your forms and outlets. This is the purpose of the system.</li>
         <li><strong>Google (Firebase Cloud Messaging)</strong> — to deliver push notifications.</li>
-        <li><strong>Amazon Web Services</strong> — photos and documents are stored in Amazon S3 in the Asia Pacific (Sydney) region.</li>
+        <li><strong>Amazon Web Services</strong> — photos and documents are stored in Amazon S3 in the Asia Pacific (Sydney) region, where AWS Lambda also makes small preview copies of photos. Amazon SES sends Ronda's emails (sign-in details for new accounts, and the Morning Round-Up to managers), so it receives the recipient's name and email address and the email's content. Amazon SQS holds background jobs, such as a push notification or an email waiting to be sent, until the server sends them. Server logs, including error messages, are kept in Amazon CloudWatch for 14 days.</li>
         <li><strong>Amazon Web Services (Amazon Location Service)</strong> — to draw maps, search for places, find the address at an outlet's pin, and see what is around an outlet. Ronda sends the words you search for and outlet positions, not your name. Your device loads the map images directly from Amazon.</li>
-        <li><strong>Anthropic (Claude)</strong> — only if your employer has turned on Ronda's AI features. To write the Morning Round-Up for managers, Ronda sends a summary of the team's work: staff names, task titles, outlet names, and counts of tasks, visits, forms and orders. For visit briefs, follow-up drafts and Ask Ronda, it sends that outlet's records (its details, visit notes, orders, open tasks, the person in charge's name and the staff named on them) and the questions you type. Phone numbers, email addresses and street addresses are not sent. Anthropic's Claude model writes the answer. Anthropic states that it does not use data sent through its API to train its models.</li>
+        <li><strong>Anthropic (Claude)</strong> — only if your employer has turned on Ronda's AI features. To write the Morning Round-Up for managers, Ronda sends a summary of the team's work: staff names, task titles, outlet names, and counts of tasks, visits, forms and orders. For visit briefs, follow-up drafts and Ask Ronda, it sends that outlet's records (its details, visit notes, orders, open tasks, the person in charge's name and the staff named on them) and the questions you type. Ask Ronda also gets the drinks Ronda suggests for that outlet, with their products. Phone numbers, email addresses and street addresses are not sent. Anthropic's Claude model writes the answer. Anthropic states that it does not use data sent through its API to train its models.</li>
         <li><strong>Authorities</strong> — where we are legally required to disclose data.</li>
     </ul>
 
@@ -108,6 +108,7 @@
         <li><strong>While your account is active</strong>, your profile, uploads and work records — including the Location Stamps on them — are retained so the system can function and your employer can refer back to them.</li>
         <li><strong>When you request deletion</strong> (see section 9), your account is disabled immediately, and we erase your personal data — your name, email, mobile number, uploads and push token — within 30 days of verifying the request.</li>
         <li><strong>Records of work performed</strong> — tasks, outlets and orders, visit reports and form submissions, including the Location Stamps on them — are retained after that as your employer's business records, with your identifying details removed.</li>
+        <li><strong>Server logs</strong> in Amazon CloudWatch are deleted automatically after 14 days.</li>
         <li>We may keep data longer where the law requires it, or where it is needed to resolve a dispute.</li>
     </ul>
 

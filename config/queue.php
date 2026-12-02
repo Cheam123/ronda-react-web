@@ -49,6 +49,10 @@ return [
             'block_for' => 0,
         ],
 
+        // Amazon SQS on the server (QUEUE_CONNECTION=sqs, SQS_PREFIX=https://sqs.ap-southeast-2.amazonaws.com/<account id>,
+        // SQS_QUEUE=ronda-jobs); a worker (ronda-worker.service) runs the jobs. Without AWS keys the
+        // EC2 instance role signs the calls. after_commit: a job dispatched inside a database
+        // transaction is only sent once the transaction commits, and never if it rolls back.
         'sqs' => [
             'driver' => 'sqs',
             'key' => env('AWS_ACCESS_KEY_ID'),
@@ -57,6 +61,7 @@ return [
             'queue' => env('SQS_QUEUE', 'your-queue-name'),
             'suffix' => env('SQS_SUFFIX'),
             'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
+            'after_commit' => true,
         ],
 
         'redis' => [

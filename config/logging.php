@@ -54,6 +54,17 @@ return [
             'days' => 14,
         ],
 
+        // One JSON line per measured event (e.g. each Claude call's tokens).
+        // The CloudWatch agent ships it to /ronda/metrics, where metric
+        // filters turn the numbers into CloudWatch metrics.
+        'metrics' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/metrics.log'),
+            'level' => 'info',
+            'days' => 14,
+            'formatter' => \Monolog\Formatter\JsonFormatter::class,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

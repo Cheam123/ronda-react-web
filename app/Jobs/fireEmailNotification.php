@@ -18,6 +18,10 @@ class fireEmailNotification implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public      $timeout = 120;
+    // On the queue, an email that fails (SES throttled or unreachable) is
+    // tried again after 1 and 5 minutes before it lands in failed_jobs.
+    public      $tries = 3;
+    public      $backoff = [60, 300];
     protected   $eventType = 0;
     protected   $password;
     protected   $user;

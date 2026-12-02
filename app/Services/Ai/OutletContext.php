@@ -8,7 +8,9 @@ use App\Models\Leads;
 use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\Product;
+use App\Models\Recipe;
 use App\Models\Tasks;
+use App\Services\Menu\MenuScanService;
 use App\Services\TaskRisk;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -173,6 +175,35 @@ class OutletContext
             })
             ->values()
             ->all();
+    }
+
+    /**
+     * Ronda's own drink ideas for the outlet, best first, as the Drink ideas
+     * tab shows them: the reasons, the products each needs and what the rep
+     * answered so far. Ask Ronda explains this list; it never picks drinks.
+     */
+    public function drinkIdeas(Leads $lead): array
+    {
+        $found   = app(MenuScanService::class)->ideasFor($lead);
+        $answers = $found['answers']['drink_feedback'] ?? [];
+
+        return [
+            'based_on' => $found['based_on'],
+            'ideas'    => array_map(fn (array $idea) => array_filter([
+                'drink'       => $idea['name'],
+                'kind'        => Recipe::CATEGORIES[$idea['category']] ?? null,
+                'description' => $idea['description'] ? Str::limit(trim($idea['description']), self::DESCRIPTION_LIMIT) : null,
+                'why'         => $idea['reasons'],
+                'products'    => array_map(fn (array $product) => [
+                    'product'          => $product['name'],
+                    'monthly_quantity' => trim(self::quantity((float) $product['quantity']) . ' ' . $product['unit']),
+                    'price'            => $product['unit_price'],
+                    'already_buys'     => $product['already_buys'],
+                ], $idea['products']),
+                'monthly_value_of_products_they_lack' => $idea['est_monthly_value'],
+                'rep_answer'  => $answers[$idea['recipe_id']] ?? null,
+            ], fn ($value) => $value !== null), $found['ideas']),
+        ];
     }
 
     /** Every active product; descriptions only for the ones this outlet buys. */

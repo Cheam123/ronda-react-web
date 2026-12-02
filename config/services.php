@@ -24,10 +24,13 @@ return [
         'token' => env('POSTMARK_TOKEN'),
     ],
 
+    // Amazon SES (MAIL_MAILER=ses). Without AWS keys the EC2 instance role
+    // signs the calls (it needs ses:SendRawEmail). SES_REGION only when SES
+    // lives in another region than the rest.
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),
-        'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
+        'region' => env('SES_REGION', env('AWS_DEFAULT_REGION', 'us-east-1')),
     ],
 
     'fcm' => [

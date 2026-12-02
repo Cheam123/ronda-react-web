@@ -73,6 +73,13 @@ Route::prefix('recipe')->group(__DIR__ . '/api/recipe.php');
 # IFE Area Group
 Route::prefix('area')->group(__DIR__ . '/api/area.php');
 
+# System health (admins): CloudWatch alarms and metrics, failed jobs, recent
+# log errors. Refresh is limited per admin in the controller.
+Route::middleware('auth')->prefix('system-health')->group(function () {
+    Route::get('/', [App\Http\Controllers\SystemHealthController::class, 'index'])->name('systemHealth.index');
+    Route::post('/refresh', [App\Http\Controllers\SystemHealthController::class, 'refresh'])->name('systemHealth.refresh');
+});
+
 # The pages used to live under /v1. Old links (bookmarks, emails, a page left
 # open during a deploy) go to the same address without it, keeping the method
 # and the query string (308 keeps a POST a POST).

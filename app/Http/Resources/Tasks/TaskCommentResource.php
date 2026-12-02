@@ -38,6 +38,7 @@ class TaskCommentResource extends JsonResource
                 'filename' => $document->filename,
                 'name'     => $document->display_name,
                 'url'      => route('lead.file.download', ['doc_id' => $document->id]),
+                'thumb'    => $document->thumb_url,
             ])->values()->all(),
             // Photos of the IFE report a converted visit posted as this comment.
             'report_photos' => $this->ife_report_id && $this->ifeReport
@@ -46,6 +47,7 @@ class TaskCommentResource extends JsonResource
                     'filename' => $document->filename,
                     'name'     => $document->filename,
                     'url'      => $document->file_full_path,
+                    'thumb'    => $document->thumb_url,
                 ])->values()->all()
                 : [],
         ];

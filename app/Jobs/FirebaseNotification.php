@@ -31,6 +31,10 @@ class FirebaseNotification implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public      $timeout = 120;
+    // On the queue, a push that fails (Firebase down, a bad token) is tried
+    // again after 30 s and 2 min before it lands in failed_jobs.
+    public      $tries = 3;
+    public      $backoff = [30, 120];
     protected   $mode;
     protected   $messageType;
     protected   $message;

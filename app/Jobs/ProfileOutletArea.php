@@ -27,6 +27,20 @@ class ProfileOutletArea implements ShouldQueue
         $this->afterCommit = true;
     }
 
+    /**
+     * Profile the outlet soon: through the queue when there is one (SQS on
+     * the server), otherwise right after the response so the rep isn't kept
+     * waiting for the place lookup.
+     */
+    public static function dispatchSoon(int $leadId): void
+    {
+        if (config('queue.default') === 'sync') {
+            static::dispatchAfterResponse($leadId);
+        } else {
+            static::dispatch($leadId);
+        }
+    }
+
     public function handle(AreaProfiler $profiler): void
     {
         try {

@@ -44,10 +44,13 @@ class UserCreated extends Notification
     public function toMail($notifiable)
     {
         return (new MailMessage)
-                    ->line("{$notifiable->name}, Welcome to ".config('app.name')." !")
-                    ->line("Your email is {$notifiable->email}")
-                    ->line("Your password is {$this->password}")
-                    ->line("Please do update your password here ".config('app.url')."/login");
+            ->subject('Your ' . config('app.name') . ' account')
+            ->greeting("Hi {$notifiable->name},")
+            ->line('An account has been set up for you on ' . config('app.name') . '.')
+            ->line("Email: {$notifiable->email}")
+            ->line("Temporary password: {$this->password}")
+            ->action('Sign in', url('/login'))
+            ->line('Please change your password after you sign in.');
     }
 
     /**

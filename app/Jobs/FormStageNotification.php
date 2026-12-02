@@ -54,6 +54,10 @@ class FormStageNotification implements ShouldQueue
 
     public $timeout = 60;
 
+    // On the queue, tried again after 30 s and 2 min before it lands in failed_jobs.
+    public $tries = 3;
+    public $backoff = [30, 120];
+
     protected int $submissionId;
     protected string $mode;      // stage | cc | outcome
     protected ?int $stageId;     // form_submission_approvals id (stage/cc modes)

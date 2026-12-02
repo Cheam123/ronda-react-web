@@ -1,0 +1,26 @@
+# Ronda's queue worker: takes jobs off the Amazon SQS queue (ronda-jobs) and runs them.
+# Install on the server:
+#   sudo cp /var/www/ronda/aws/server/ronda-worker.service /etc/systemd/system/ronda-worker.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now ronda-worker
+# deploy.sh runs "php artisan queue:restart": the worker finishes its job, exits, and systemd starts it on the new code.
+
+[Unit]
+Description=Ronda queue worker (Amazon SQS)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/var/www/ronda
+# --max-time: exit every hour (systemd starts a fresh one), so memory never builds up.
+ExecStart=/usr/bin/php /var/www/ronda/artisan queue:work sqs --sleep=3 --tries=3 --max-time=3600
+Restart=always
+RestartSec=5
+# The CloudWatch agent ships this file to the /ronda/worker log group.
+StandardOutput=append:/var/log/ronda-worker.log
+StandardError=append:/var/log/ronda-worker.log
+
+[Install]
+WantedBy=multi-user.target

@@ -21,6 +21,8 @@ class DocumentResource extends JsonResource
             'uploaded_by' => optional($this->uploadBy)->name,
             'size'        => $this->size,
             'url'         => $this->file_full_path,
+            // A small preview for galleries; null for non-photos and in local dev.
+            'thumb'       => $this->thumb_url,
         ];
     }
 }

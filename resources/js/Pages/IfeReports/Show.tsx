@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import PageHeader from '@/Components/surface/PageHeader';
 import SurfacePage from '@/Components/surface/SurfacePage';
 import ImageLightbox from '@/Components/ui/ImageLightbox';
+import ThumbImage from '@/Components/ui/ThumbImage';
 import { useAuth } from '@/hooks/useAuth';
 import AppLayout from '@/Layouts/AppLayout';
 import { confirm } from '@/lib/dialogs';
@@ -36,7 +37,8 @@ interface IfeReport {
     email: string | null;
     next_followup_date: string | null;
     next_followup_plan: string | null;
-    photos: { id: number; url: string }[];
+    /** `thumb` is a small preview; the lightbox opens the full `url`. */
+    photos: { id: number; url: string; thumb?: string | null }[];
 }
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
@@ -196,7 +198,7 @@ export default function ShowIfeReport({ report, filters }: ShowIfeReportProps) {
                                             aria-label={`Open photo ${index + 1}`}
                                             onClick={() => setPhoto(document.url)}
                                         >
-                                            <img src={document.url} alt="" />
+                                            <ThumbImage src={document.url} thumb={document.thumb} alt="" />
                                         </button>
                                     ))}
                                 </div>

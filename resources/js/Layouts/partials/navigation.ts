@@ -84,8 +84,8 @@ export const NAVIGATION: NavGroup[] = [
     {
         label: 'Admin',
         icon: 'mdi mdi-tune-variant',
-        active: ['users*', 'product*', 'recipe*', 'area*'],
-        abilities: ['manage_user', 'manage_product', 'manage_area'],
+        active: ['users*', 'product*', 'recipe*', 'area*', 'system-health*'],
+        abilities: ['manage_user', 'manage_product', 'manage_area', 'system_health'],
         children: [
             { label: 'Users', href: () => route('users.index'), active: ['users*'], abilities: ['manage_user'] },
             {
@@ -101,6 +101,12 @@ export const NAVIGATION: NavGroup[] = [
                 abilities: ['manage_product'],
             },
             { label: 'IFE areas', href: () => route('area.index'), active: ['area*'], abilities: ['manage_area'] },
+            {
+                label: 'System health',
+                href: () => route('systemHealth.index'),
+                active: ['system-health*'],
+                abilities: ['system_health'],
+            },
         ],
     },
 ];

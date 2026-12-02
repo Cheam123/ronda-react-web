@@ -4,6 +4,7 @@ namespace App\Services\Ai;
 
 use Anthropic\Client;
 use Anthropic\Core\Exceptions\AnthropicException;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Claude, through the Claude API and the official Anthropic PHP SDK. Used for
@@ -105,6 +106,8 @@ class ClaudeClient
             throw new \RuntimeException('Claude returned no text (stop reason: ' . ($message->stopReason ?? 'unknown') . ').');
         }
 
+        $this->measure($message);
+
         return [
             'text'              => trim($text),
             'input_tokens'      => (int) $message->usage->inputTokens,
@@ -114,5 +117,24 @@ class ClaudeClient
             // "max_tokens" when the answer hit its ceiling and was cut short.
             'stop_reason'       => (string) ($message->stopReason ?? ''),
         ];
+    }
+
+    /**
+     * One line in the metrics log per call, which CloudWatch turns into the
+     * ClaudeInputTokens / ClaudeOutputTokens metrics. A logging problem never
+     * costs the rep their answer.
+     */
+    private function measure(object $message): void
+    {
+        try {
+            Log::channel('metrics')->info('claude', [
+                'model'             => (string) ($message->model ?: $this->model()),
+                'input_tokens'      => (int) $message->usage->inputTokens,
+                'output_tokens'     => (int) $message->usage->outputTokens,
+                'cache_read_tokens' => (int) ($message->usage->cacheReadInputTokens ?? 0),
+            ]);
+        } catch (\Throwable) {
+            // Nothing to do: the answer matters more than the measurement.
+        }
     }
 }

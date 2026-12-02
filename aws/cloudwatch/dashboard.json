@@ -1,0 +1,101 @@
+{
+  "widgets": [
+    {
+      "type": "alarm",
+      "x": 0, "y": 0, "width": 24, "height": 3,
+      "properties": {
+        "title": "Ronda alarms",
+        "alarms": [
+          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-ec2-status",
+          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-ec2-cpu",
+          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-ec2-memory",
+          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-ec2-disk",
+          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-rds-cpu",
+          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-rds-storage",
+          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-dlq-messages",
+          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-queue-stuck",
+          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-lambda-errors",
+          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-laravel-errors"
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0, "y": 3, "width": 12, "height": 6,
+      "properties": {
+        "title": "Server: CPU, memory and disk (%)",
+        "region": "ap-southeast-2",
+        "view": "timeSeries",
+        "stat": "Average",
+        "period": 300,
+        "yAxis": { "left": { "min": 0, "max": 100 } },
+        "metrics": [
+          ["AWS/EC2", "CPUUtilization", "InstanceId", "INSTANCE_ID", { "label": "CPU" }],
+          ["CWAgent", "mem_used_percent", "InstanceId", "INSTANCE_ID", { "label": "Memory" }],
+          ["CWAgent", "disk_used_percent", "InstanceId", "INSTANCE_ID", { "label": "Disk" }]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12, "y": 3, "width": 12, "height": 6,
+      "properties": {
+        "title": "Database: CPU (%) and free storage (GB)",
+        "region": "ap-southeast-2",
+        "view": "timeSeries",
+        "period": 300,
+        "metrics": [
+          ["AWS/RDS", "CPUUtilization", "DBInstanceIdentifier", "DB_INSTANCE_ID", { "label": "CPU %", "stat": "Average" }],
+          [{ "expression": "m2 / 1073741824", "label": "Free storage GB", "yAxis": "right" }],
+          ["AWS/RDS", "FreeStorageSpace", "DBInstanceIdentifier", "DB_INSTANCE_ID", { "id": "m2", "stat": "Minimum", "visible": false }]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0, "y": 9, "width": 12, "height": 6,
+      "properties": {
+        "title": "Job queue: waiting jobs and oldest job (s)",
+        "region": "ap-southeast-2",
+        "view": "timeSeries",
+        "period": 300,
+        "metrics": [
+          ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", "ronda-jobs", { "label": "Waiting", "stat": "Maximum" }],
+          ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", "ronda-jobs-dlq", { "label": "Dead-letter", "stat": "Maximum" }],
+          ["AWS/SQS", "ApproximateAgeOfOldestMessage", "QueueName", "ronda-jobs", { "label": "Oldest (s)", "stat": "Maximum", "yAxis": "right" }]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12, "y": 9, "width": 12, "height": 6,
+      "properties": {
+        "title": "Photo thumbnails (Lambda) and app errors",
+        "region": "ap-southeast-2",
+        "view": "timeSeries",
+        "stat": "Sum",
+        "period": 300,
+        "metrics": [
+          ["AWS/Lambda", "Invocations", "FunctionName", "ronda-thumbnails", { "label": "Thumbnails made" }],
+          ["AWS/Lambda", "Errors", "FunctionName", "ronda-thumbnails", { "label": "Thumbnail errors" }],
+          ["Ronda", "LaravelErrors", { "label": "App errors" }]
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0, "y": 15, "width": 24, "height": 6,
+      "properties": {
+        "title": "Claude tokens per hour",
+        "region": "ap-southeast-2",
+        "view": "timeSeries",
+        "stat": "Sum",
+        "period": 3600,
+        "metrics": [
+          ["Ronda", "ClaudeInputTokens", { "label": "Input" }],
+          ["Ronda", "ClaudeOutputTokens", { "label": "Output" }]
+        ]
+      }
+    }
+  ]
+}
