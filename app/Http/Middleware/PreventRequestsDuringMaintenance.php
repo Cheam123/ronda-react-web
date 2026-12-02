@@ -12,6 +12,7 @@ class PreventRequestsDuringMaintenance extends Middleware
      * @var array
      */
     protected $except = [
-        //
+        // The uptime check answers "maintenance" during a deploy instead of an error.
+        'up',
     ];
 }

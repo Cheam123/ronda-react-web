@@ -267,7 +267,7 @@ class SystemHealth
                     if ($slot < 0 || $slot >= $slots || !isset($point[$definition['stat']])) {
                         continue;
                     }
-                    $value = (float) $point[$definition['stat']];
+                    $value = (float) $point[$definition['stat']] * ($definition['scale'] ?? 1);
                     $values[$slot] = ($values[$slot] ?? 0) + $value;
                     $partTotal += $value;
                 }
@@ -287,6 +287,8 @@ class SystemHealth
         $value = match ($definition['summary']) {
             // Sums with no datapoints mean nothing happened: CloudWatch keeps no zeros.
             'total'  => array_sum($known),
+            // The share of checks that passed; no checks, no figure.
+            'uptime' => $known ? array_sum($known) / count($known) : null,
             default  => $known ? end($known) : null,
         };
 
@@ -354,7 +356,6 @@ class SystemHealth
         $database = config('cloudwatch.rds_instance') ?: null;
         $queue = (string) config('cloudwatch.queue');
         $deadLetters = (string) config('cloudwatch.dead_letter_queue');
-        $lambda = (string) config('cloudwatch.lambda');
         $agent = (string) config('cloudwatch.agent.namespace', 'CWAgent');
         $logs = (string) config('cloudwatch.log_namespace', 'Ronda');
 
@@ -405,15 +406,18 @@ class SystemHealth
                 'namespace' => 'AWS/SQS', 'series' => ['ApproximateNumberOfMessagesVisible'], 'stat' => 'Maximum',
                 'dimensions' => $deadLetters !== '' ? ['QueueName' => $deadLetters] : null,
             ],
-            'thumbnails' => [
-                'label' => 'Photo thumbnails made', 'icon' => 'mdi-image-multiple-outline', 'unit' => 'count', 'summary' => 'total',
-                'namespace' => 'AWS/Lambda', 'series' => ['Invocations'], 'stat' => 'Sum',
-                'dimensions' => $lambda !== '' ? ['FunctionName' => $lambda] : null,
+            // The ronda-uptime Lambda opens https://ronda.asia/up every 5 minutes
+            // and records 1 (up) or 0 (down): the share of checks that passed.
+            'website_up' => [
+                'label' => 'Website up', 'icon' => 'mdi-heart-pulse', 'unit' => 'percent', 'summary' => 'uptime',
+                'namespace' => $logs, 'series' => ['WebsiteUp'], 'stat' => 'Average', 'scale' => 100,
+                'dimensions' => [],
             ],
-            'thumbnail_errors' => [
-                'label' => 'Thumbnail errors', 'icon' => 'mdi-image-broken-variant', 'unit' => 'count', 'summary' => 'total',
+            // Every Lambda in the account (ronda-uptime and ronda-error-alerts), added up.
+            'lambda_errors' => [
+                'label' => 'Lambda errors', 'icon' => 'mdi-lambda', 'unit' => 'count', 'summary' => 'total',
                 'namespace' => 'AWS/Lambda', 'series' => ['Errors'], 'stat' => 'Sum',
-                'dimensions' => $lambda !== '' ? ['FunctionName' => $lambda] : null,
+                'dimensions' => [],
             ],
             'app_errors' => [
                 'label' => 'App errors', 'icon' => 'mdi-alert-circle-outline', 'unit' => 'count', 'summary' => 'total',
@@ -452,7 +456,8 @@ class SystemHealth
                 ? ['label' => 'Jobs that gave up', 'unit' => 'count']
                 : ['label' => 'Jobs waiting', 'unit' => 'count'],
             'AWS/SQS/ApproximateAgeOfOldestMessage'      => ['label' => 'Oldest waiting job', 'unit' => 'seconds'],
-            'AWS/Lambda/Errors'                          => ['label' => 'Thumbnail errors', 'unit' => 'count'],
+            'AWS/Lambda/Errors'                          => ['label' => 'Lambda errors', 'unit' => 'count'],
+            "$logs/WebsiteUp"                            => ['label' => 'Website up', 'unit' => 'count'],
             'AWS/CloudFront/5xxErrorRate'                => ['label' => 'Website server errors', 'unit' => 'percent'],
             "$logs/LaravelErrors"                        => ['label' => 'App errors', 'unit' => 'count'],
             default                                      => null,

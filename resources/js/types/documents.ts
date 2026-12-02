@@ -10,6 +10,4 @@ export interface DocumentFile {
     /** In KB. */
     size: number;
     url: string;
-    /** A small JPEG preview of a photo; null for other files and in local dev. */
-    thumb?: string | null;
 }

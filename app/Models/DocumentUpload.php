@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Support\Thumbnails;
 use App\Traits\Paginatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -58,11 +57,5 @@ class DocumentUpload extends Model
     public function getFileFullPathAttribute()
     {
         return config('app.aws_s3_path') .'/'. $this->file_path .'/'. $this->filename;
-    }
-
-    /** The photo's small preview (see Thumbnails), or null for other files and without AWS_URL. */
-    public function getThumbUrlAttribute(): ?string
-    {
-        return Thumbnails::url($this->file_path . '/' . $this->filename);
     }
 }

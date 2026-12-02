@@ -14,8 +14,6 @@ export interface ActivityFile {
     filename: string;
     name: string;
     url: string;
-    /** A small JPEG preview of a photo; null for other files and in local dev. */
-    thumb?: string | null;
 }
 
 /** One follow-up on a task's timeline (TaskCommentResource). */

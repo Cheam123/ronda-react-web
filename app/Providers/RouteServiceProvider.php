@@ -38,6 +38,9 @@ class RouteServiceProvider extends ServiceProvider
         $this->configureRateLimiting();
 
         $this->routes(function () {
+            // The uptime check (ronda-uptime Lambda): no middleware group, so no session or cookies.
+            Route::get('up', \App\Http\Controllers\HealthController::class)->name('health');
+
             Route::prefix('api')
                 ->middleware('api')
                 ->namespace($this->namespace)

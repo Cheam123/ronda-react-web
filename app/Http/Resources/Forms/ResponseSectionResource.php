@@ -3,7 +3,6 @@
 namespace App\Http\Resources\Forms;
 
 use App\Services\FormSchemaService;
-use App\Support\Thumbnails;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
@@ -32,8 +31,7 @@ class ResponseSectionResource extends JsonResource
                     'id'         => $answer['id'] ?? ($element['id'] ?? null),
                     'type'       => $type,
                     'label'      => $element['label'] ?? ($answer['label'] ?? 'Field'),
-                    // A file answer's photos also carry `thumb`, a small preview.
-                    'value'      => $type === 'file' ? Thumbnails::withAnswerThumbs($value) : $value,
+                    'value'      => $value,
                     'options'    => $type === 'checkbox'
                         ? array_values(array_filter($element['values'] ?? [], fn ($option) => $option && is_scalar($option)))
                         : null,

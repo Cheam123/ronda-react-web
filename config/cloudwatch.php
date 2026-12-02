@@ -36,16 +36,15 @@ return [
         'disk_dimensions'   => env('CLOUDWATCH_DISK_DIMENSIONS'),
     ],
 
-    // The job queue and its dead-letter queue (SQS), and the thumbnail Lambda.
+    // The job queue and its dead-letter queue (SQS).
     'queue'             => env('CLOUDWATCH_QUEUE', 'ronda-jobs'),
     'dead_letter_queue' => env('CLOUDWATCH_DEAD_LETTER_QUEUE', 'ronda-jobs-dlq'),
-    'lambda'            => env('CLOUDWATCH_LAMBDA', 'ronda-thumbnails'),
 
     // Only alarms whose names start with this are shown.
     'alarm_prefix' => env('CLOUDWATCH_ALARM_PREFIX', 'ronda-'),
 
-    // The log metric filters' namespace (LaravelErrors, ClaudeInputTokens,
-    // ClaudeOutputTokens).
+    // Ronda's own metrics: the log metric filters (LaravelErrors,
+    // ClaudeInputTokens, ClaudeOutputTokens) and the uptime check (WebsiteUp).
     'log_namespace' => env('CLOUDWATCH_LOG_NAMESPACE', 'Ronda'),
 
     // How long one reading is kept. Refresh on the page clears it.

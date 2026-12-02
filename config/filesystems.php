@@ -54,11 +54,6 @@ return [
             // upload is rolled back and the person is told, instead of a saved
             // record pointing at a file that never reached the bucket.
             'throw' => true,
-            // Photo thumbnails: the ronda-thumbnails Lambda (aws/lambda/thumbnails)
-            // writes a small JPEG of each uploaded photo to thumbs/<key>, and
-            // `php artisan thumbs:backfill` asks it for photos that have none.
-            // It runs in the bucket's region, AWS_DEFAULT_REGION.
-            'thumbnails_function' => env('THUMBNAILS_FUNCTION', 'ronda-thumbnails'),
         ],
 
     ],

@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Services\FormUploadService;
-use App\Support\Thumbnails;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
@@ -55,12 +54,6 @@ class FormSubmissionDocumentUpload extends Model
         $fpath = FormUploadService::ROOT . "/{$this->form_submission_id}/{$this->filename}";
 
         return config('app.aws_s3_path') . '/' . $fpath;
-    }
-
-    /** The photo's small preview (see Thumbnails), or null for other files and without AWS_URL. */
-    public function getThumbUrlAttribute(): ?string
-    {
-        return Thumbnails::url(FormUploadService::ROOT . "/{$this->form_submission_id}/{$this->filename}");
     }
 
     /**

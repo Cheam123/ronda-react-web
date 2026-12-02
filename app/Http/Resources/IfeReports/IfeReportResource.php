@@ -44,9 +44,8 @@ class IfeReportResource extends JsonResource
             'next_followup_date'   => $this->next_followup_date ? date('j M Y', strtotime($this->next_followup_date)) : null,
             'next_followup_plan'   => $this->next_followup_plan,
             'photos'               => $this->documentUploads->map(fn ($document) => [
-                'id'    => $document->id,
-                'url'   => $document->file_full_path,
-                'thumb' => $document->thumb_url,
+                'id'  => $document->id,
+                'url' => $document->file_full_path,
             ])->values()->all(),
         ];
     }

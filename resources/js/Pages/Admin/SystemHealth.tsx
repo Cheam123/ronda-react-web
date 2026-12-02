@@ -40,8 +40,11 @@ interface Metric {
     label: string;
     icon: string;
     unit: MetricUnit;
-    /** latest: the newest reading (a gauge); total: everything added up (a count of events). */
-    summary: 'latest' | 'total';
+    /**
+     * latest: the newest reading (a gauge); total: everything added up (a
+     * count of events); uptime: the share of the uptime checks that passed.
+     */
+    summary: 'latest' | 'total' | 'uptime';
     /** hours: the last three, in five-minute steps; today: since midnight, by the hour. */
     window: 'hours' | 'today';
     set_up: boolean;
@@ -174,11 +177,21 @@ function Sparkline({ metric }: { metric: Metric }) {
     );
 }
 
+/** The uptime check failed last time it ran. */
+function downNow(metric: Metric): boolean {
+    const known = metric.points.filter((point): point is number => point !== null);
+    return metric.summary === 'uptime' && known.length > 0 && known[known.length - 1] === 0;
+}
+
 /** What goes under a tile's figure. */
 function metricNote(metric: Metric, connected: boolean): string {
     if (!connected) return 'Not connected';
     if (!metric.set_up) return 'Not set up here';
     if (metric.parts) return `${compactNumber(metric.parts[0] ?? 0)} in · ${compactNumber(metric.parts[1] ?? 0)} out`;
+    if (metric.summary === 'uptime') {
+        if (metric.value === null) return 'No checks in the last 3 hours';
+        return downNow(metric) ? 'Down at the last check' : 'Of checks in the last 3 hours';
+    }
     if (metric.value === null) return 'No readings in the last 3 hours';
     if (metric.summary === 'total') return 'In the last 3 hours';
 
@@ -189,19 +202,21 @@ function metricNote(metric: Metric, connected: boolean): string {
 }
 
 function MetricTile({ metric, connected }: { metric: Metric; connected: boolean }) {
+    const down = connected && downNow(metric);
+
     return (
         <KpiTile
             icon={metric.icon}
-            tone={metric.in_alarm ? 'critical' : metric.set_up && connected ? 'brand' : 'neutral'}
+            tone={metric.in_alarm || down ? 'critical' : metric.set_up && connected ? 'brand' : 'neutral'}
             label={metric.label}
             value={metric.value === null ? '—' : formatMetric(metric.value, metric.unit)}
             note={metricNote(metric, connected)}
             aside={connected ? <Sparkline metric={metric} /> : undefined}
             foot={
-                metric.in_alarm ? (
+                metric.in_alarm || down ? (
                     <span className="rd-status rd-status--critical">
                         <i className="mdi mdi-alert-outline" aria-hidden="true" />
-                        In alarm
+                        {down ? 'Website down' : 'In alarm'}
                     </span>
                 ) : undefined
             }

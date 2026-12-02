@@ -70,15 +70,14 @@
       "type": "metric",
       "x": 12, "y": 9, "width": 12, "height": 6,
       "properties": {
-        "title": "Photo thumbnails (Lambda) and app errors",
+        "title": "Website up (uptime check), Lambda errors and app errors",
         "region": "ap-southeast-2",
         "view": "timeSeries",
-        "stat": "Sum",
         "period": 300,
         "metrics": [
-          ["AWS/Lambda", "Invocations", "FunctionName", "ronda-thumbnails", { "label": "Thumbnails made" }],
-          ["AWS/Lambda", "Errors", "FunctionName", "ronda-thumbnails", { "label": "Thumbnail errors" }],
-          ["Ronda", "LaravelErrors", { "label": "App errors" }]
+          ["Ronda", "WebsiteUp", { "label": "Website up (1 = up, 0 = down)", "stat": "Minimum", "yAxis": "right" }],
+          ["AWS/Lambda", "Errors", { "label": "Lambda errors (all functions)", "stat": "Sum" }],
+          ["Ronda", "LaravelErrors", { "label": "App errors", "stat": "Sum" }]
         ]
       }
     },

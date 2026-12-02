@@ -25,18 +25,6 @@
       "Effect": "Allow",
       "Action": ["cloudwatch:DescribeAlarms", "cloudwatch:GetMetricStatistics"],
       "Resource": "*"
-    },
-    {
-      "Sid": "ThumbnailBackfill",
-      "Effect": "Allow",
-      "Action": "lambda:InvokeFunction",
-      "Resource": "arn:aws:lambda:ap-southeast-2:ACCOUNT_ID:function:ronda-thumbnails"
-    },
-    {
-      "Sid": "ThumbnailBackfillList",
-      "Effect": "Allow",
-      "Action": "s3:ListBucket",
-      "Resource": "arn:aws:s3:::BUCKET_NAME"
     }
   ]
 }

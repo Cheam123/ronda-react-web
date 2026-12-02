@@ -176,13 +176,8 @@ export interface GpsAnswer {
     captured_at: string;
 }
 
-/**
- * A stored file answer; older answers use url/name, newer file_path/file_name.
- * A record's answers also carry `thumb`, a small preview of a photo.
- */
-export type FileAnswer =
-    | string
-    | { file_path?: string; url?: string; name?: string; file_name?: string; thumb?: string | null };
+/** A stored file answer; older answers use url/name, newer file_path/file_name. */
+export type FileAnswer = string | { file_path?: string; url?: string; name?: string; file_name?: string };
 
 export type AnswerValue = string | number | string[] | GpsAnswer | FileAnswer[] | null;
 
