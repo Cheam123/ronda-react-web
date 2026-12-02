@@ -26,6 +26,7 @@ use Illuminate\Validation\ValidationException;
 use App\Jobs\FirebaseNotification;
 use App\Jobs\ProfileOutletArea;
 use App\Services\OrderService;
+use App\Services\Recommendation\Area\AreaScan;
 use Log;
 use Throwable;
 
@@ -238,6 +239,8 @@ class LeadController extends Controller
                 // Customer once it has a customer ID; a prospect before that.
                 'customer_id'           => $lead->customer_id,
                 'kind'                  => $lead->customer_id ? 'customer' : 'prospect',
+                // "Scan surroundings": only with Amazon Location set up and a pin to ask about.
+                'area_scan'             => AreaScan::flags($lead),
             ];
 
             return $this->response_success($data, 'Lead retrieved successfully.');
@@ -592,6 +595,26 @@ class LeadController extends Controller
         RecommendationFeedback::record($lead, $request->user(), $data);
 
         return $this->response_success(RecommendationFeedback::answersFor($lead), 'Saved.');
+    }
+
+    /**
+     * "Scan surroundings" on the outlet details screen: looks up what is
+     * around the outlet's pin on Amazon Location again. Same rules as the web
+     * outlet page (AreaScan): at most once per outlet in five minutes.
+     */
+    public function scanArea(Request $request, AreaScan $scan)
+    {
+        $lead = $this->visibleLead($request);
+        if (!$lead) {
+            return $this->response_failed('We could not find this outlet.');
+        }
+
+        $result = $scan->requested($lead, $request->user()->id);
+        if (!$result['ok']) {
+            return response()->json(['status' => 'error', 'message' => $result['message']], $result['status']);
+        }
+
+        return $this->response_success(['area' => $result['area']], $result['message']);
     }
 
     /** The lead named by lead_id (or leadID), if the caller may see it. */

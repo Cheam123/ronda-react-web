@@ -27,6 +27,9 @@ Route::group(['middleware' => ['auth']], function () {
     Route::post('/{id}/menu-scans', 'API\V1\MenuScanController@store')->name('lead.menuScans.store');
     Route::post('/menu-scans/{scan}/confirm', 'API\V1\MenuScanController@confirm')->name('lead.menuScans.confirm');
 
+    # "Scan surroundings": look up what is around the outlet again (Amazon Location)
+    Route::post('/{id}/area-scan', 'API\V1\AreaScanController@store')->name('lead.areaScan');
+
     # What the rep did with a drink idea
     Route::post('/{id}/recommendations/feedback', 'API\V1\RecommendationFeedbackController@store')->name('lead.recommendations.feedback');
 

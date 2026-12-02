@@ -28,7 +28,7 @@ import type {
 } from '@/types/leads';
 import AskRonda from './Partials/AskRonda';
 import FollowUpDialog from './Partials/FollowUpDialog';
-import AreaCard from './Partials/AreaCard';
+import AreaCard, { type AreaScanState } from './Partials/AreaCard';
 import MenuTab from './Partials/MenuTab';
 import { OrderHistory, VisitHistory } from './Partials/OutletActivity';
 import TaskHistories from './Partials/TaskHistories';
@@ -51,6 +51,8 @@ interface ShowLeadProps extends LeadFormOptions {
     brief: Brief | null;
     /** Whether Claude is set up for the rep assistant. */
     assistant: { available: boolean };
+    /** Whether "Scan surroundings" can run here. */
+    areaScan: AreaScanState;
 }
 
 type Tab = 'tasks' | 'visits' | 'orders' | 'menu';
@@ -85,6 +87,7 @@ export default function ShowLead({
     drinkIdeas,
     brief,
     assistant,
+    areaScan,
     ...options
 }: ShowLeadProps) {
     const { can } = useAuth();
@@ -235,7 +238,7 @@ export default function ShowLead({
                 </dl>
             </Panel>
 
-            <AreaCard area={lead.area} />
+            <AreaCard leadId={lead.id} area={lead.area} scan={areaScan} />
 
             {lead.remark && (
                 <Panel title="Remark">

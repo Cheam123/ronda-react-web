@@ -21,13 +21,9 @@ class ScheduledCommand
 {
     /** The schedule's name in EventBridge => [command, EventBridge cron expression]. Times are in the app's timezone. */
     public const SCHEDULES = [
-        'ronda-zip-clear'                 => ['zip:clear', 'cron(30 1 * * ? *)'],
         'ronda-form-clear-orphan-uploads' => ['form:clear-orphan-uploads', 'cron(45 1 * * ? *)'],
-        'ronda-task-reset-submit-count'   => ['task:reset-submit-count', 'cron(15 2 * * ? *)'],
-        'ronda-digest-daily'              => ['digest:daily', 'cron(0 7 * * ? *)'],
+        'ronda-digest-daily'            => ['digest:daily', 'cron(0 7 * * ? *)'],
         'ronda-tasks-check-risk'          => ['tasks:check-risk', 'cron(0 * * * ? *)'],
-        // Only when the monthly area refresh is on (AREA_LIVE_MONTHLY_REFRESH): every lookup is paid for.
-        'ronda-area-profile-monthly'      => ['area:profile --live --stale=30', 'cron(0 3 1 * ? *)'],
     ];
 
     /** Seconds a scheduled command may run before the worker stops it. */

@@ -121,8 +121,8 @@ return [
             'live' => [
                 'enabled' => (bool) env('AREA_LIVE_LOOKUP', true),
                 'radius'  => (int) env('AREA_LIVE_RADIUS', 1000),
-                // A monthly batch refresh of every outlet. Off: every refresh is paid for.
-                'monthly_refresh' => (bool) env('AREA_LIVE_MONTHLY_REFRESH', false),
+                // No timed refresh: places are looked up only when someone adds
+                // an outlet or moves its pin (every lookup is paid for).
             ],
 
             // Amazon Location Service. The key is an

@@ -98,13 +98,13 @@ cd /var/www/ronda && php artisan eventbridge:schedules
 
 2. For each one listed, go to EventBridge → Scheduler → Schedules → **Create schedule**:
    - Name as listed (for example `ronda-digest-daily`).
-   - Recurring schedule, **Cron-based**, the expression as listed (e.g. `cron(0 7 * * ? *)`).
+   - Recurring schedule, **Cron-based**, the expression as listed (e.g. `cron(0 7 * * ? *)`). The console has a box for each part: minutes, hours, day of month, month, day of week, year (for `cron(0 7 * * ? *)`: 0, 7, *, *, ?, *).
    - Time zone **Asia/Kuala_Lumpur**, flexible time window **Off**.
    - Target: **Amazon SQS SendMessage**, queue `ronda-jobs`, message body = the Message JSON printed for it.
    - Permissions: on the first schedule choose **Create new role for this schedule**. On the others, choose that same role. It only needs `iam/scheduler-send-to-queue-policy.json`.
 
-   Skip `ronda-area-profile-monthly` unless the monthly area refresh is on; every lookup is paid for.
-3. **Test it once:** create a **One-time schedule** two minutes from now, with the `ronda-digest-daily` message. When it fires, the dashboard's Morning Round-Up updates, and `/var/log/ronda-worker.log` shows `App\Queue\ScheduledCommand`.
+   It lists three. Outlet areas need no schedule: nearby places are looked up only when someone adds an outlet or moves its pin. Task references need none either: they restart at 0001 on each day's first task by themselves.
+3. **Test it once:** create a **One-time schedule** two minutes from now (time zone Asia/Kuala_Lumpur too, or the time is read as UTC), with the `ronda-digest-daily` message, the same role, and "Action after schedule completion" set to Delete. When it fires, the dashboard's Morning Round-Up updates, and `/var/log/ronda-worker.log` shows `App\Queue\ScheduledCommand`.
 4. Hand the timed jobs over to EventBridge. Add `SCHEDULE_SOURCE=eventbridge` to `.env`, then:
 
 ```bash

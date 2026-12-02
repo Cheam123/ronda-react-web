@@ -217,6 +217,8 @@ class LeadController extends Controller
             'drinkIdeas'     => $menus->ideasFor($customerDetail),
             'brief'          => $assistant->briefPayload($customerDetail),
             'assistant'      => ['available' => $assistant->isAvailable()],
+            // "Scan surroundings": only with a live lookup to ask, and a pin to ask about.
+            'areaScan'       => \App\Services\Recommendation\Area\AreaScan::flags($customerDetail),
         ]);
     }
 

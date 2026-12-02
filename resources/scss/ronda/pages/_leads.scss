@@ -407,6 +407,46 @@
     }
 }
 
+// "Scan surroundings" at the foot of the Area card.
+.area-scan {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding-top: 14px;
+    border-top: 1px solid $rd-line-soft;
+
+    &__hint {
+        margin: 0;
+        color: $rd-muted;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+
+    &__done,
+    &__fallback {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    &__done {
+        color: $rd-good;
+    }
+
+    // The seeded list stood in for Amazon: worth knowing, not a success.
+    &__fallback {
+        color: $rd-body;
+    }
+
+    &__error {
+        margin: 0;
+    }
+}
+
 // Why a product suits the outlet: chips under its name, and on the Area card.
 .lead-reasons {
     display: flex;

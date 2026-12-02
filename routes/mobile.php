@@ -47,6 +47,8 @@ Route::group(['middleware' => ['api'], 'prefix' => 'mobile'], function () {
       Route::get('/leads/orders', 'MobileApp\LeadController@getLeadOrders')->name('leads.orders');
       Route::post('/leads/orders/create', 'MobileApp\LeadController@addLeadOrder')->name('leads.orders.create');
       Route::post('/leads/recommendations/feedback', 'MobileApp\LeadController@addRecommendationFeedback')->name('leads.recommendations.feedback');
+      // "Scan surroundings": nearby places again from Amazon Location, when the rep asks
+      Route::post('/leads/area-scan', 'MobileApp\LeadController@scanArea')->name('leads.areaScan');
 
     // Menu scans: the phone reads the photos, the server matches them to drinks.
       Route::get('/leads/menu', 'MobileApp\MenuScanController@show')->name('leads.menu');

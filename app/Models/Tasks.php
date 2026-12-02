@@ -114,16 +114,27 @@ class Tasks extends Model
 
     /**
      * Next task reference, e.g. T-20260927-0001. The running number lives in
-     * general_settings (task_submit_cnt) and is reset daily by
-     * ResetAppSubmitCount. Call inside a transaction: the row is locked.
+     * general_settings (task_submit_cnt) and restarts at 1 on the first task
+     * of each day: the row's updated_at says which day it last counted.
+     * Call inside a transaction: the row is locked.
+     *
+     * No timed reset job: one that ran after midnight let a task created
+     * before it carry yesterday's count under today's date, and the count
+     * reaching that number again later clashed with the unique reference.
      */
     public static function nextReference()
     {
+        $now     = now();
         $counter = GeneralSetting::where('key', 'task_submit_cnt')->lockForUpdate()->firstOrFail();
-        $counter->value = (int) $counter->value + 1;
+
+        $countedToday   = $counter->updated_at !== null && $counter->updated_at->isSameDay($now);
+        $counter->value = ($countedToday ? (int) $counter->value : 0) + 1;
+        // Set explicitly: a new day's 1 can equal yesterday's value, and an
+        // unchanged row would not be saved, leaving it dated yesterday.
+        $counter->updated_at = $now;
         $counter->save();
 
-        $date   = now()->format('Ymd');
+        $date   = $now->format('Ymd');
         $number = str_pad($counter->value, 4, '0', STR_PAD_LEFT);
 
         return "T-{$date}-{$number}";

@@ -3,7 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\Leads;
-use App\Services\Recommendation\Area\AreaProfiler;
+use App\Services\Recommendation\Area\AreaScan;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -41,7 +41,7 @@ class ProfileOutletArea implements ShouldQueue
         }
     }
 
-    public function handle(AreaProfiler $profiler): void
+    public function handle(AreaScan $scan): void
     {
         try {
             $lead = Leads::find($this->leadId);
@@ -50,12 +50,7 @@ class ProfileOutletArea implements ShouldQueue
             }
 
             // A moved outlet needs fresh places, so the old counts are not reused.
-            $profile = $profiler->profile([
-                'latitude'  => $lead->latitude,
-                'longitude' => $lead->longitude,
-            ]);
-
-            Leads::withoutTimestamps(fn () => Leads::whereKey($lead->id)->update(Leads::areaColumns($profile)));
+            $scan->rescan($lead);
         } catch (\Throwable $e) {
             Log::warning('ProfileOutletArea failed', ['lead_id' => $this->leadId, 'error' => $e->getMessage()]);
         }

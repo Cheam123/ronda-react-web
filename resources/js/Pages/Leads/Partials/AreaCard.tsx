@@ -1,5 +1,15 @@
+import { useState } from 'react';
+import { writtenWhen } from '@/lib/assistant';
 import { formatDistance, pluralize } from '@/lib/format';
+import { errorMessage, postJson } from '@/lib/http';
+import type { ApiEnvelope } from '@/types';
 import type { AreaProfile, AreaTypeShown } from '@/types/leads';
+
+/** Whether "Scan surroundings" can run: a live lookup is set up, and the outlet has a pin. */
+export interface AreaScanState {
+    available: boolean;
+    located: boolean;
+}
 
 function sourceNote(area: AreaProfile): string {
     switch (area.source) {
@@ -29,14 +39,43 @@ function Level({ type }: { type: AreaTypeShown }) {
     );
 }
 
+interface AreaCardProps {
+    leadId: number;
+    area: AreaProfile | null;
+    scan: AreaScanState;
+}
+
 /** What is known about where an outlet trades, and who it serves. */
-export default function AreaCard({ area }: { area: AreaProfile | null }) {
+export default function AreaCard({ leadId, area: initial, scan }: AreaCardProps) {
+    const [area, setArea] = useState(initial);
+    const [scanning, setScanning] = useState(false);
+    // What the last scan found; `live` is false when the seeded list stood in for Amazon.
+    const [done, setDone] = useState<{ message: string; live: boolean } | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
     const customers = area?.customer_groups ?? [];
     const types = area?.types ?? [];
     const places = area?.places ?? [];
 
+    // Looks up what is around the pin again, on Amazon Location, only when asked.
+    const rescan = async () => {
+        setScanning(true);
+        setDone(null);
+        setError(null);
+        try {
+            const response = await postJson<ApiEnvelope<{ area: AreaProfile | null }>>(route('lead.areaScan', leadId));
+            const scanned = response.data?.area ?? null;
+            setArea(scanned);
+            setDone({ message: response.message ?? 'Scanned.', live: scanned?.source === 'amazon' });
+        } catch (caught) {
+            setError(errorMessage(caught, 'The scan did not finish. Please try again.'));
+        } finally {
+            setScanning(false);
+        }
+    };
+
     return (
-        <section className="rd-panel lead-card">
+        <section className="rd-panel lead-card" aria-busy={scanning}>
             <div className="lead-card__head">
                 <h2 className="rd-panel__title">Area</h2>
                 {area?.mixed_use && <span className="rd-chip rd-chip--brand">Mixed-use</span>}
@@ -115,8 +154,44 @@ export default function AreaCard({ area }: { area: AreaProfile | null }) {
                             </ul>
                         </details>
                     )}
-                    <p className="lead-profile__note">{sourceNote(area)}</p>
+                    <p className="lead-profile__note">
+                        {sourceNote(area)} Last looked up {writtenWhen(area.profiled_at)}.
+                    </p>
                 </>
+            )}
+            {scan.available && (
+                <div className="area-scan">
+                    <button
+                        type="button"
+                        className="rd-btn"
+                        onClick={rescan}
+                        disabled={scanning || !scan.located}
+                        aria-describedby={scan.located ? undefined : 'area-scan-hint'}
+                    >
+                        <i className={`mdi ${scanning ? 'mdi-loading mdi-spin' : 'mdi-radar'}`} aria-hidden="true" />
+                        {scanning ? 'Scanning…' : 'Scan surroundings'}
+                    </button>
+                    {!scan.located && (
+                        <p id="area-scan-hint" className="area-scan__hint">
+                            Stamp or pick the outlet&apos;s location first.
+                        </p>
+                    )}
+                    {done && !scanning && (
+                        <p className={done.live ? 'area-scan__done' : 'area-scan__fallback'} role="status">
+                            <i
+                                className={`mdi ${done.live ? 'mdi-check-circle-outline' : 'mdi-information-outline'}`}
+                                aria-hidden="true"
+                            />
+                            {done.message}
+                        </p>
+                    )}
+                    {error && (
+                        <p className="rd-field__error area-scan__error" role="alert">
+                            <i className="mdi mdi-alert-circle-outline" aria-hidden="true" />
+                            {error}
+                        </p>
+                    )}
+                </div>
             )}
         </section>
     );
