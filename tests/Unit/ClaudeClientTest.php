@@ -75,6 +75,23 @@ class ClaudeClientTest extends TestCase
         $this->assertArrayNotHasKey('fallbacks', $body, 'Haiku 5.5 has no server-side fallback');
     }
 
+    public function test_each_call_writes_its_tokens_to_the_metrics_log()
+    {
+        $dir = storage_path('framework/testing/metrics-' . uniqid());
+        config(['logging.channels.metrics.path' => $dir . '/metrics.log']);
+
+        $this->ask();
+
+        $files = glob($dir . '/metrics*.log');
+        $this->assertCount(1, $files, 'The daily metrics file was written');
+        $line = json_decode(trim(file_get_contents($files[0])), true);
+        $this->assertSame('claude', $line['message']);
+        $this->assertSame(['model' => 'claude-haiku-5-5', 'input_tokens' => 1200, 'output_tokens' => 40, 'cache_read_tokens' => 1000], $line['context']);
+
+        array_map('unlink', $files);
+        rmdir($dir);
+    }
+
     public function test_effort_goes_only_to_models_that_take_it()
     {
         [, $request] = $this->ask('claude-haiku-4-5');

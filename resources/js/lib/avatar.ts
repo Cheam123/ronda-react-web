@@ -1,6 +1,10 @@
-/** "Mei Ling Tan" -> "MT", "Administrator" -> "AD" */
+/** "Mei Ling Tan" -> "MT", "Administrator" -> "AD", "Lestari Cafe 10629" -> "LC" */
 export function initialsOf(name: string | null | undefined): string {
-    const words = (name ?? '').trim().split(/\s+/).filter(Boolean);
+    const all = (name ?? '').trim().split(/\s+/).filter(Boolean);
+    // Branch numbers and codes ("10629", "SS2" stays) make poor initials: use
+    // the words that start with a letter when there are any.
+    const lettered = all.filter((word) => /^\p{L}/u.test(word));
+    const words = lettered.length > 0 ? lettered : all;
     if (words.length === 0) return '?';
     if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
     return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();

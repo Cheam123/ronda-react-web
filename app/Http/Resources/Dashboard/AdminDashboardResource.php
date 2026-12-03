@@ -18,7 +18,7 @@ class AdminDashboardResource extends JsonResource
         $summary = $this->resource;
         $now     = Carbon::parse($summary['generated_at']);
 
-        $summary['generated_label'] = $now->format('g:i a');
+        $summary['generated_label'] = $now->format('g:i A');
         $summary['date_label']      = $now->format('l, j F Y');
 
         $summary['sales']['daily'] = array_map(fn (array $day) => $day + [
@@ -46,13 +46,13 @@ class AdminDashboardResource extends JsonResource
     private function whenLabel(Carbon $at, Carbon $now): string
     {
         if ($at->isSameDay($now)) {
-            return $at->format('g:i a');
+            return $at->format('g:i A');
         }
 
         if ($at->isSameDay($now->copy()->subDay())) {
-            return 'Yesterday, ' . $at->format('g:i a');
+            return 'Yesterday, ' . $at->format('g:i A');
         }
 
-        return $at->format('j M, g:i a');
+        return $at->format('j M, g:i A');
     }
 }

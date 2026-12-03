@@ -31,6 +31,30 @@ body[data-layout="horizontal"][data-surface="grey"] {
     }
 }
 
+// The browser's own pieces, in the palette: a thin scrollbar in the line
+// colour (the default is a heavy light-grey bar with arrows, even in dark),
+// and a selection in the brand tint. scrollbar-color inherits; the width does
+// not, so the panes that scroll take it themselves.
+:root {
+    scrollbar-color: $rd-control transparent;
+}
+
+::selection {
+    background: $rd-brand-soft;
+    color: $rd-ink;
+}
+
+.rd-tabs,
+.rd-scroll,
+.rd-menu,
+.rd-drawer .offcanvas-body,
+.builder-palette,
+.builder__stage,
+.builder__settings,
+.process-board__aside {
+    scrollbar-width: thin;
+}
+
 // The shell (_shell.scss) pads the page; .rd only spaces what is on it.
 .rd {
     display: flex;

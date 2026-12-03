@@ -18,7 +18,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class TaskListItemResource extends JsonResource
 {
-    private const DATE_TIME = 'j M Y, g:i a';
+    private const DATE_TIME = 'j M Y, g:i A';
 
     public function toArray($request): array
     {
@@ -129,7 +129,7 @@ class TaskListItemResource extends JsonResource
 
         return [
             'date'    => $at->format('j M Y'),
-            'time'    => $this->due_time ? $at->format('g:i a') : null,
+            'time'    => $this->due_time ? $at->format('g:i A') : null,
             'overdue' => in_array((int) $this->status, TaskRisk::OPEN_STATUSES, true) && $at->isPast(),
         ];
     }

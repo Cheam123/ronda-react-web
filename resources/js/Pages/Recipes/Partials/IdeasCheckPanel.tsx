@@ -13,6 +13,9 @@ const WHEN = new Intl.DateTimeFormat('en-GB', {
     hour12: true,
 });
 
+/** "3 Dec 2026, 2:30 PM": en-GB writes "pm", the brand writes "PM". */
+const when = (iso: string) => WHEN.format(new Date(iso)).replace(/\b([ap]m)$/i, (half) => half.toUpperCase());
+
 /**
  * "How the drink ideas behave": the newest ideas check across every outlet,
  * and what reps answered. Fit is how well the top ideas meet what the owner
@@ -37,7 +40,7 @@ export default function IdeasCheckPanel({ check }: { check: IdeasCheck | null })
                     </h2>
                     <p className="rd-panel__sub">
                         {check
-                            ? `Checked across ${check.outlets} outlets on ${WHEN.format(new Date(check.checked_at))}.`
+                            ? `Checked across ${check.outlets} outlets on ${when(check.checked_at)}.`
                             : 'Run a check to see how the ideas behave across every outlet.'}
                     </p>
                 </div>

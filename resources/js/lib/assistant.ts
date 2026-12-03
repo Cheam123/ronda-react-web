@@ -25,7 +25,8 @@ export function assistantError(error: unknown, fallback: string): string {
     return errorMessage(error, fallback);
 }
 
-const TIME = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
+// en-US for the time alone: "2:30 PM", as the brand writes it (en-GB says "2:30 pm").
+const TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** "at 8:42 am today" or "on 3 Oct 2026". */

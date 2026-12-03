@@ -62,7 +62,9 @@ export async function check(url, { fetchImpl = fetch, timeoutMs = 10000 } = {}) 
     if (response.status === 200 && body?.status === 'maintenance') return { status: 'maintenance', httpStatus: 200, ms, detail: 'in maintenance mode' };
 
     const why =
-      body?.status === 'down'
+      body?.status === 'down' && body?.reason === 'demo'
+        ? "a demo outage started from Ronda's System health page (the site itself is working)"
+        : body?.status === 'down'
         ? "Ronda is running but its database didn't answer"
         : response.status >= 500 && !body
           ? 'the server or CloudFront returned an error page'

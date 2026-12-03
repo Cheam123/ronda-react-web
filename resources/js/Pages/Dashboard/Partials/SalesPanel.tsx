@@ -80,6 +80,11 @@ function ByDay({ sales, currency }: Omit<SalesPanelProps, 'className'>) {
         [colors, currency, daily, lastIndex],
     );
 
+    // An empty month draws a bare 0-to-1 axis; say it in words, as the other tabs do.
+    if (daily.every((day) => day.value === 0)) {
+        return <p className="rd-muted dash-sales">No confirmed orders this month yet.</p>;
+    }
+
     const data = {
         // Label every 7th day and today; the tooltip names each bar in full.
         labels: daily.map((day, index) => (index === lastIndex ? 'Today' : index % 7 === 0 ? day.day : '')),

@@ -78,6 +78,11 @@ Route::prefix('area')->group(__DIR__ . '/api/area.php');
 Route::middleware('auth')->prefix('system-health')->group(function () {
     Route::get('/', [App\Http\Controllers\SystemHealthController::class, 'index'])->name('systemHealth.index');
     Route::post('/refresh', [App\Http\Controllers\SystemHealthController::class, 'refresh'])->name('systemHealth.refresh');
+    // Demo tools: set off the alerts on purpose (App\Services\Cloud\DemoTools).
+    Route::post('/demo/error', [App\Http\Controllers\SystemHealthController::class, 'demoError'])->name('systemHealth.demo.error');
+    Route::post('/demo/outage', [App\Http\Controllers\SystemHealthController::class, 'demoOutage'])->name('systemHealth.demo.outage');
+    Route::post('/demo/outage/end', [App\Http\Controllers\SystemHealthController::class, 'demoOutageEnd'])->name('systemHealth.demo.outageEnd');
+    Route::post('/demo/failing-job', [App\Http\Controllers\SystemHealthController::class, 'demoFailingJob'])->name('systemHealth.demo.failingJob');
 });
 
 # The pages used to live under /v1. Old links (bookmarks, emails, a page left

@@ -50,4 +50,10 @@ return [
     // How long one reading is kept. Refresh on the page clears it.
     'cache_seconds' => 300,
 
+    // The page's demo tools (App\Services\Cloud\DemoTools): set off the alerts
+    // on purpose, to show them working. Admins only; each ends by itself. A
+    // demo outage makes /up answer "down" for this many minutes.
+    'demo_tools'          => (bool) env('CLOUDWATCH_DEMO_TOOLS', true),
+    'demo_outage_minutes' => 10,
+
 ];

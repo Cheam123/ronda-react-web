@@ -66,7 +66,6 @@ export default function PhoneCanvas({
     return (
         <div className="phone">
             <div className="phone__head">
-                <span className="phone__eyebrow">Preview on a phone</span>
                 <span className="phone__title">{formName.trim() || 'New form'}</span>
             </div>
             <SortableContext

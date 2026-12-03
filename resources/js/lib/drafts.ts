@@ -49,6 +49,6 @@ const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
 /** "10:42 am", or "23 Oct, 10:42 am" for an earlier day. */
 export function draftTime(savedAt: number): string {
     const saved = new Date(savedAt);
-    const time = TIME.format(saved).replace(/\s?([AP]M)$/i, (_, half: string) => ` ${half.toLowerCase()}`);
+    const time = TIME.format(saved).replace(/\s?([AP]M)$/i, (_, half: string) => ` ${half.toUpperCase()}`);
     return saved.toDateString() === new Date().toDateString() ? time : `${DAY.format(saved)}, ${time}`;
 }

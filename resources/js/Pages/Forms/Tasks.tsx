@@ -76,6 +76,10 @@ export default function FormTasks({ tasks }: { tasks: FormTask[] }) {
                                     const fill = isFill(task);
                                     const meta = STEP_META[fill ? 'fill' : 'approval'];
                                     const href = route('form.records.show', task.record_id);
+                                    const verb = fill ? 'Fill in' : 'Approve';
+                                    // A step left with its default name ("Approval") adds nothing to the verb.
+                                    const stage =
+                                        task.stage_name && task.stage_name !== meta.label ? task.stage_name : null;
 
                                     return (
                                         <tr key={task.submission_id}>
@@ -104,7 +108,7 @@ export default function FormTasks({ tasks }: { tasks: FormTask[] }) {
                                             </td>
                                             <td data-label="Waiting for you to">
                                                 <span className={tagClass(meta.hue)}>
-                                                    {fill ? 'Fill in' : 'Approve'}: {task.stage_name ?? meta.label}
+                                                    {stage ? `${verb}: ${stage}` : verb}
                                                 </span>
                                             </td>
                                             <td className="rd-col-actions">

@@ -17,11 +17,12 @@ body[data-layout="horizontal"] {
     margin-left: auto;
 }
 
+// Phones: the old theme also set a 2.4 line height and a fixed grey text
+// here, which leaked into anything drawn outside a surface page (menus and
+// dialogs portalled to <body>).
 @media (max-width: 500px) {
     body {
         font-size: 0.9rem;
-        line-height: 2.4;
-        color: #495057;
         background-color: $rd-ground;
     }
 }
@@ -40,23 +41,42 @@ body[data-layout="horizontal"] {
     font-size: 13px;
 }
 
-// Bottom-right "back to top" button
+// Bottom-right "back to top" button. A quiet raised button, not a red one:
+// red is for danger and overdue, and a red disc sitting over a page's Save or
+// Next read as an alert.
 .scroll-to-top {
     position: fixed;
     right: 20px;
     bottom: 20px;
     z-index: 100;
-    width: 48px;
-    height: 48px;
-    border: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid $rd-line;
     border-radius: 50%;
-    background-color: rgb(178, 8, 8);
-    color: #fff;
-    font-size: 22px;
+    background-color: $rd-raised;
+    box-shadow: $rd-shadow-float;
+    color: $rd-ink-2;
+    font-size: 20px;
     opacity: 0;
-    transform: translateY(100px);
-    transition: all 0.5s ease;
+    transform: translateY(12px);
+    transition:
+        opacity 0.2s ease-out,
+        transform 0.2s ease-out,
+        color 0.15s;
     pointer-events: none;
+
+    &:hover {
+        color: $rd-ink;
+    }
+
+    &:focus-visible {
+        outline: 2px solid $rd-brand;
+        outline-offset: 2px;
+    }
 
     &.visible {
         opacity: 1;

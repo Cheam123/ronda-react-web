@@ -374,8 +374,132 @@ function RecentErrorsPanel({ errors }: { errors: LogError[] }) {
     );
 }
 
+/** The demo tools' state (App\Services\Cloud\DemoTools), read fresh on every visit. */
+interface DemoState {
+    enabled: boolean;
+    outage_minutes: number;
+    /** While a demo outage runs: until when, and that time in words. */
+    outage_until: string | null;
+    outage_label: string | null;
+    /** Jobs go through a queue here (SQS); with sync there is nothing to show. */
+    queue: boolean;
+}
+
+type DemoAction = 'error' | 'outage' | 'outageEnd' | 'failingJob';
+
+const DEMO_ROUTES: Record<DemoAction, string> = {
+    error: 'systemHealth.demo.error',
+    outage: 'systemHealth.demo.outage',
+    outageEnd: 'systemHealth.demo.outageEnd',
+    failingJob: 'systemHealth.demo.failingJob',
+};
+
+/**
+ * Set off Ronda's alerts on purpose, to show the AWS monitoring working
+ * (the viva) without opening a terminal. Each one is harmless and ends by itself.
+ */
+function DemoPanel({ demo }: { demo: DemoState }) {
+    const [busy, setBusy] = useState<DemoAction | null>(null);
+
+    const run = (action: DemoAction) => {
+        router.post(
+            route(DEMO_ROUTES[action]),
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setBusy(action),
+                onFinish: () => setBusy(null),
+            },
+        );
+    };
+
+    const button = (action: DemoAction, label: string, icon: string, disabled = false) => (
+        <button
+            type="button"
+            className="rd-btn"
+            disabled={busy !== null || disabled}
+            onClick={() => run(action)}
+        >
+            {busy === action ? (
+                <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+            ) : (
+                <i className={`mdi ${icon}`} aria-hidden="true" />
+            )}
+            {label}
+        </button>
+    );
+
+    return (
+        <section className="rd-panel" aria-labelledby="demo-title">
+            <div className="rd-panel__head">
+                <div>
+                    <h2 id="demo-title" className="rd-panel__title">
+                        Demo tools
+                    </h2>
+                    <p className="rd-panel__sub">
+                        Set off the alerts on purpose, to show them working. Each is harmless and ends by itself; the
+                        emails go to the <code>ronda-alerts</code> topic.
+                    </p>
+                </div>
+            </div>
+
+            <ul className="rd-rows sh-list sh-demo">
+                <li>
+                    <div className="sh-row">
+                        <span className="sh-row__title">Log a test error</span>
+                        <span className="sh-row__message">
+                            Writes one error line. The <strong>ronda-error-alerts</strong> Lambda emails it within about
+                            a minute, and the <strong>ronda-laravel-errors</strong> alarm goes off within about two. It
+                            also tops Recent errors above.
+                        </span>
+                    </div>
+                    {button('error', 'Log a test error', 'mdi-bug-outline')}
+                </li>
+                <li>
+                    <div className="sh-row">
+                        <span className="sh-row__title">
+                            Fail the uptime check
+                            {demo.outage_until && (
+                                <span className="rd-chip rd-chip--critical ms-2">
+                                    <span className="rd-dot" />
+                                    Failing until <time dateTime={demo.outage_until}>{demo.outage_label}</time>
+                                </span>
+                            )}
+                        </span>
+                        <span className="sh-row__message">
+                            For {pluralize(demo.outage_minutes, 'minute')}, <code>/up</code> answers “down” while the
+                            site keeps working. Press <strong>Test</strong> twice on the <strong>ronda-uptime</strong>{' '}
+                            Lambda, or wait for its 5-minute schedule, for the “Ronda is down” email; end it for
+                            “Ronda is back up”.
+                        </span>
+                    </div>
+                    {demo.outage_until
+                        ? button('outageEnd', 'End it now', 'mdi-stop-circle-outline')
+                        : button('outage', `Start a ${demo.outage_minutes}-minute outage`, 'mdi-lan-disconnect')}
+                </li>
+                <li>
+                    <div className="sh-row">
+                        <span className="sh-row__title">Queue a job that fails</span>
+                        <span className="sh-row__message">
+                            {demo.queue ? (
+                                <>
+                                    Goes through <strong>Amazon SQS</strong> to the worker, which tries it three times
+                                    over about half a minute, then lists it under Failed jobs. Press Refresh to see it.
+                                </>
+                            ) : (
+                                <>Jobs run inside the request here (no queue), so there is nothing to show.</>
+                            )}
+                        </span>
+                    </div>
+                    {button('failingJob', 'Queue a failing job', 'mdi-tray-alert', !demo.queue)}
+                </li>
+            </ul>
+        </section>
+    );
+}
+
 /** Admin → System health: what CloudWatch says about Ronda, plus Ronda's own failed jobs and errors. */
-export default function SystemHealth({ health }: { health: Health }) {
+export default function SystemHealth({ health, demo }: { health: Health; demo: DemoState }) {
     const [refreshing, setRefreshing] = useState(false);
     const { connected, message } = health.cloudwatch;
 
@@ -455,6 +579,8 @@ export default function SystemHealth({ health }: { health: Health }) {
                     <FailedJobsPanel failed={health.failed_jobs} />
                     <RecentErrorsPanel errors={health.recent_errors} />
                 </div>
+
+                {demo.enabled && <DemoPanel demo={demo} />}
             </SurfacePage>
         </AppLayout>
     );

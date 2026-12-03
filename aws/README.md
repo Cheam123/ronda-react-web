@@ -141,56 +141,99 @@ cd /var/www/ronda && php artisan tinker --execute="Mail::raw('SES works for Rond
 ```
 Then create a staff account in Users → Create: the new person gets their sign-in email. The next 07:00 Round-Up also reaches managers and admins.
 
-## 5. CloudWatch: logs, metrics, alarms and dashboard
+## 5. CloudWatch: logs, metrics and alarms
 
-1. Install the agent and give it Ronda's settings:
+Done when Ronda's logs show up in CloudWatch, the nine alarms exist, and a test error sends you an alarm email and then an OK email. Do this after step 2, so the queues exist for their alarms.
 
+### Part A: on the server (SSH terminal)
+
+The CloudWatch agent is a small program that runs on the EC2 server. It sends Ronda's log files and the server's memory and disk use to CloudWatch.
+
+1. In the console, check IAM → Roles → `ronda-server` → Permissions lists **CloudWatchAgentServerPolicy** (added in step 1). Without it the agent runs but can't send anything.
+2. Check what kind of server it is. It must print `x86_64` (the download below is for that kind):
+```bash
+uname -m
+```
+3. Download the agent:
 ```bash
 wget -q https://amazoncloudwatch-agent.s3.amazonaws.com/ubuntu/amd64/latest/amazon-cloudwatch-agent.deb -O /tmp/amazon-cloudwatch-agent.deb
 ```
+4. Install it:
 ```bash
 sudo dpkg -i /tmp/amazon-cloudwatch-agent.deb
 ```
+5. Copy in Ronda's settings (which logs to send, plus memory and disk):
 ```bash
 sudo cp /var/www/ronda/aws/cloudwatch/agent.json /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
 ```
+6. Load the settings and start the agent:
 ```bash
 sudo /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
 ```
+7. Check it runs. It prints `"status": "running"`:
 ```bash
 sudo /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a status
 ```
-Within a few minutes, CloudWatch → Log groups shows `/ronda/laravel`, `/ronda/metrics`, `/ronda/worker` and `/ronda/nginx` (kept 14 days). Metrics → CWAgent → InstanceId shows `mem_used_percent` and `disk_used_percent`.
 
-2. **Metric filters** (Log groups → the group → Metric filters → Create metric filter), all in namespace **Ronda**:
+### Part B: in the console, check the data arrives
 
-| Log group | Filter pattern | Metric name | Metric value | Default value |
-|---|---|---|---|---|
-| `/ronda/laravel` | `"production.ERROR"` | `LaravelErrors` | `1` | `0` |
-| `/ronda/metrics` | `{ $.message = "claude" }` | `ClaudeInputTokens` | `$.context.input_tokens` | (none) |
-| `/ronda/metrics` | `{ $.message = "claude" }` | `ClaudeOutputTokens` | `$.context.output_tokens` | (none) |
+Wait about 5 minutes after Part A.
 
-3. **Alarms** (CloudWatch → Alarms → Create alarm). For each one: notification **In alarm** and **OK** → `ronda-alerts`, and missing data treated as **not breaching**.
+- CloudWatch → **Logs → Log groups** lists `/ronda/laravel` and `/ronda/nginx`. `/ronda/worker` and `/ronda/metrics` appear the first time something is written to them (a job runs, Claude is called). All are kept 14 days.
+- CloudWatch → **Metrics → All metrics** → **CWAgent** → **InstanceId** lists `mem_used_percent` and `disk_used_percent`.
 
-| Name | Metric | Statistic, period | Condition |
-|---|---|---|---|
-| `ronda-ec2-status` | EC2 › Per-Instance › StatusCheckFailed | Maximum, 5 min | ≥ 1 for 1 period |
-| `ronda-ec2-cpu` | EC2 › Per-Instance › CPUUtilization | Average, 5 min | > 80 for 3 periods |
-| `ronda-ec2-memory` | CWAgent › InstanceId › mem_used_percent | Average, 5 min | > 85 for 3 periods |
-| `ronda-ec2-disk` | CWAgent › InstanceId › disk_used_percent | Maximum, 5 min | > 80 for 1 period |
-| `ronda-rds-cpu` | RDS › DBInstanceIdentifier › CPUUtilization | Average, 5 min | > 80 for 3 periods |
-| `ronda-rds-storage` | RDS › DBInstanceIdentifier › FreeStorageSpace | Minimum, 5 min | < 2147483648 (2 GB) for 1 period |
-| `ronda-dlq-messages` | SQS › `ronda-jobs-dlq` › ApproximateNumberOfMessagesVisible | Maximum, 5 min | ≥ 1 for 1 period |
-| `ronda-queue-stuck` | SQS › `ronda-jobs` › ApproximateAgeOfOldestMessage | Maximum, 5 min | > 300 for 2 periods |
-| `ronda-lambda-errors` | Lambda › Across All Functions › Errors | Sum, 5 min | ≥ 1 for 1 period |
-| `ronda-laravel-errors` | Ronda › LaravelErrors | Sum, 5 min | ≥ 1 for 1 period |
+### Part C: metric filters (log lines become numbers)
 
-That's the free tier's 10 alarms. All `ronda-` names, which Ronda's System health page looks for.
+Make the three filters in the table. For each one:
 
-4. **Dashboard:** CloudWatch → Dashboards → **Create dashboard** `Ronda` → Actions → **View/edit source**. Paste `cloudwatch/dashboard.json` with your IDs filled in.
+1. CloudWatch → **Logs → Log groups** → click the log group's name → **Metric filters** tab → **Create metric filter**.
+2. **Filter pattern**: as in the table → **Next**.
+3. **Filter name**, **Metric namespace**, **Metric name**, **Metric value** and **Default value**: as in the table. Leave Unit and Dimensions empty → **Next** → **Create metric filter**.
 
-5. **Check:** force an error and watch the alarm email arrive within about 5 minutes, then the OK email once it clears:
+| # | Log group | Filter pattern | Filter name | Namespace | Metric name | Metric value | Default value |
+|---|---|---|---|---|---|---|---|
+| 1 | `/ronda/laravel` | `"production.ERROR"` | `laravel-errors` | `Ronda` | `LaravelErrors` | `1` | `0` |
+| 2 | `/ronda/metrics` | `{ $.message = "claude" }` | `claude-input` | `Ronda` | `ClaudeInputTokens` | `$.context.input_tokens` | leave empty |
+| 3 | `/ronda/metrics` | `{ $.message = "claude" }` | `claude-output` | `Ronda` | `ClaudeOutputTokens` | `$.context.output_tokens` | leave empty |
 
+`/ronda/metrics` not listed yet? In Ronda, open an outlet and press **Write a visit brief** (it calls Claude), wait 5 minutes, then make filters 2 and 3.
+
+Then write one test error, so the `LaravelErrors` metric exists for the alarm in Part D. Within 5 minutes, Metrics → All metrics → **Ronda** → **Metrics with no dimensions** lists `LaravelErrors`:
+```bash
+cd /var/www/ronda && php artisan tinker --execute="Log::error('Alarm test from the CloudWatch setup');"
+```
+
+### Part D: nine alarms
+
+Each alarm emails you through `ronda-alerts` when something goes wrong, and again when it's back to normal. The wizard is the same for all nine:
+
+1. CloudWatch → **Alarms → All alarms** → **Create alarm** → **Select metric**.
+2. On the **Browse** tab, click through as the "Find the metric" column says, tick the one row, then **Select metric**.
+3. Under *Metric*: **Statistic** and **Period** as in the table.
+4. Under *Conditions*: threshold type **Static**, then the comparison and the number from the "Alarm when" column.
+5. Open **Additional configuration**: **Datapoints to alarm** as in the table; **Missing data treatment**: *Treat missing data as good (not breaching threshold)* → **Next**.
+6. *Notification*: **In alarm** → **Select an existing SNS topic** → `ronda-alerts`. Click **Add notification**, choose **OK** → `ronda-alerts` → **Next**.
+7. **Alarm name** from the table → **Next** → **Create alarm**.
+
+| Alarm name | Find the metric (Browse tab) | Statistic | Period | Alarm when | Datapoints |
+|---|---|---|---|---|---|
+| `ronda-ec2-status` | EC2 → Per-Instance Metrics → your instance's **StatusCheckFailed** | Maximum | 5 minutes | Greater/Equal **1** | 1 out of 1 |
+| `ronda-ec2-cpu` | EC2 → Per-Instance Metrics → your instance's **CPUUtilization** | Average | 5 minutes | Greater **80** | 3 out of 3 |
+| `ronda-ec2-memory` | CWAgent → InstanceId → **mem_used_percent** | Average | 5 minutes | Greater **85** | 3 out of 3 |
+| `ronda-ec2-disk` | CWAgent → InstanceId → **disk_used_percent** | Maximum | **1 minute** | Greater **80** | 1 out of 1 |
+| `ronda-rds-cpu` | RDS → Per-Database Metrics → your database's **CPUUtilization** | Average | 5 minutes | Greater **80** | 3 out of 3 |
+| `ronda-rds-storage` | RDS → Per-Database Metrics → your database's **FreeStorageSpace** | Minimum | 5 minutes | Lower **2147483648** (2 GB, in bytes) | 1 out of 1 |
+| `ronda-dlq-messages` | SQS → Queue Metrics → `ronda-jobs-dlq` **ApproximateNumberOfMessagesVisible** | Maximum | 5 minutes | Greater/Equal **1** | 1 out of 1 |
+| `ronda-queue-stuck` | SQS → Queue Metrics → `ronda-jobs` **ApproximateAgeOfOldestMessage** | Maximum | 5 minutes | Greater **300** (seconds) | 2 out of 2 |
+| `ronda-laravel-errors` | Ronda → Metrics with no dimensions → **LaravelErrors** | Sum | **1 minute** | Greater/Equal **1** | 1 out of 1 |
+
+`ronda-ec2-disk` and `ronda-laravel-errors` use a 1-minute period (their data arrives every minute), so they react within a couple of minutes: that is what makes them demonstrable live. The viva demo script is in the plan doc.
+
+The tenth alarm (`ronda-lambda-errors`) and the dashboard come in step 6, once the Lambdas exist. Ten is the free tier's limit, and Ronda's System health page shows every alarm whose name starts with `ronda-`.
+
+### Part E: test
+
+Run the test error again. Within about 5 minutes `ronda-laravel-errors` turns red (*In alarm*) and an email arrives; about 5 minutes after that it turns green and an OK email arrives:
 ```bash
 cd /var/www/ronda && php artisan tinker --execute="Log::error('Alarm test from the CloudWatch setup');"
 ```
@@ -224,7 +267,16 @@ curl -s https://ronda.asia/up
 
 7. **Send it Laravel's errors.** CloudWatch → Log groups → `/ronda/laravel` → **Subscription filters** tab → Create → **Create Lambda subscription filter**: function `ronda-error-alerts`, log format **Other**, subscription filter pattern `?"production.ERROR" ?"production.CRITICAL" ?"production.ALERT" ?"production.EMERGENCY"`, filter name `ronda-error-alerts` → **Start streaming**. The console gives CloudWatch Logs permission to call the function.
 
-8. **Check both:**
+8. **The tenth alarm**, with the wizard from step 5 Part D: name `ronda-lambda-errors`, Browse **Lambda → Across All Functions → Errors** (listed once a function has run), Statistic **Sum**, Greater/Equal **1**, Datapoints 1 out of 1.
+
+9. **The dashboard.** On your PC, open `aws/cloudwatch/dashboard.json` in Notepad and use Replace All (Ctrl+H) in this order:
+   - `DB_INSTANCE_ID` → your RDS DB identifier (first, since it contains `INSTANCE_ID`)
+   - `INSTANCE_ID` → your EC2 instance ID (`i-…`)
+   - `ACCOUNT_ID` → your account ID (12 digits)
+
+   Then CloudWatch → **Dashboards → Create dashboard** → name `Ronda` → Create dashboard → close the "Add widget" box → **Actions → View/edit source** → delete everything in the box, paste the file → **Update** → **Save**.
+
+10. **Check both:**
    - Error email: run this, and within a minute or two an email "Ronda error: Error email test" arrives. Run it again straight away: no second email for 15 minutes.
 
 ```bash
@@ -249,6 +301,8 @@ The queue names, alarm prefix and namespaces already default to the names in thi
 ```bash
 cd /var/www/ronda && php artisan config:cache && sudo systemctl reload php8.3-fpm
 ```
+
+At the bottom of the page, **Demo tools** set off the alerts on purpose, to show them working (the viva): log a test error, fail the uptime check for 10 minutes while the site keeps working, and queue a job that fails. Each is harmless and ends by itself. Hide them with `CLOUDWATCH_DEMO_TOOLS=false`.
 
 ## Undoing a step
 

@@ -26,7 +26,7 @@ class IfeReportListResource extends JsonResource
             'company_name'   => $this->company_name,
             'shop_name'      => $this->shop_name,
             'filed_date'     => $filed->format('j M Y'),
-            'filed_time'     => $filed->format('g:i a'),
+            'filed_time'     => $filed->format('g:i A'),
             'location'       => $this->location,
             // A report becomes a task once; after that it links to it.
             'has_task'       => (bool) $this->task_id,

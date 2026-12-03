@@ -1,6 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 import clsx from 'clsx';
-import { useMemo, useRef, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import BasicInfoStep, { type Access, type BasicInfo, type InfoProblem } from '@/Components/forms/builder/BasicInfoStep';
 import DesignStep from '@/Components/forms/builder/DesignStep';
 import ProcessStep from '@/Components/forms/builder/ProcessStep';
@@ -174,9 +174,41 @@ export default function Builder({
         </button>
     );
 
+    // Details opens on the full bar with each step's hint. Fields and Process
+    // need the height for their work area, so the steps shrink to a row of
+    // pills beside the title there.
+    const compactSteps = step > 1;
+    const steps = (
+        <nav className={clsx('form-steps', compactSteps && 'form-steps--compact')} aria-label="Form builder steps">
+            {STEPS.map(({ step: target, label, hint }) => {
+                const done = target < step;
+                const current = target === step;
+                return (
+                    <Fragment key={target}>
+                        {compactSteps && target > 1 && <span className="form-steps__rule" aria-hidden="true" />}
+                        <button
+                            type="button"
+                            className={clsx('form-steps__step', current && 'is-current', done && 'is-done')}
+                            aria-current={current ? 'step' : undefined}
+                            onClick={() => go(target)}
+                        >
+                            <span className="form-steps__mark" aria-hidden="true">
+                                {done ? <i className="mdi mdi-check" /> : target}
+                            </span>
+                            <span className="form-steps__text">
+                                <span className="form-steps__label">{label}</span>
+                                {!compactSteps && <span className="form-steps__hint">{hint}</span>}
+                            </span>
+                        </button>
+                    </Fragment>
+                );
+            })}
+        </nav>
+    );
+
     return (
         <AppLayout title={form ? `Edit ${form.name}` : 'New form'}>
-            <SurfacePage className="form-builder">
+            <SurfacePage className={clsx('form-builder', compactSteps && 'form-builder--work')}>
                 <PageHeader
                     crumbs={[
                         { label: 'Home', href: '/index' },
@@ -184,31 +216,10 @@ export default function Builder({
                         { label: form ? form.name : 'New form' },
                     ]}
                     title={form ? `Edit ${form.name}` : 'New form'}
+                    actions={compactSteps ? steps : undefined}
                 />
 
-                <nav className="form-steps" aria-label="Form builder steps">
-                    {STEPS.map(({ step: target, label, hint }) => {
-                        const done = target < step;
-                        const current = target === step;
-                        return (
-                            <button
-                                key={target}
-                                type="button"
-                                className={clsx('form-steps__step', current && 'is-current', done && 'is-done')}
-                                aria-current={current ? 'step' : undefined}
-                                onClick={() => go(target)}
-                            >
-                                <span className="form-steps__mark" aria-hidden="true">
-                                    {done ? <i className="mdi mdi-check" /> : target}
-                                </span>
-                                <span className="form-steps__text">
-                                    <span className="form-steps__label">{label}</span>
-                                    <span className="form-steps__hint">{hint}</span>
-                                </span>
-                            </button>
-                        );
-                    })}
-                </nav>
+                {!compactSteps && steps}
 
                 <ErrorSummary />
 

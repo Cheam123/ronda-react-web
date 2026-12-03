@@ -22,14 +22,14 @@ class RecordRowResource extends JsonResource
             'title'            => $summary['title'],
             'form_name'        => optional($this->form)->name ?? 'N/A',
             'submitted_by'     => optional($this->submittedBy)->name ?? 'Unknown',
-            'created_at'       => optional($this->created_at)->format('d M Y'),
+            'created_at'       => optional($this->created_at)->format('j M Y'),
             'closed'           => !$this->isRecordOpen(),
             // Says at a glance that this is a return visit, and onto which case.
             'parent_reference' => $this->parent ? $this->parent->recordReference() : null,
             'stage_name'       => $summary['stage_name'],
             'waiting_on'       => $summary['waiting_on'],
             'status'           => $summary['status'],
-            'updated_at'       => optional($summary['updated_at'])->format('d M Y H:i'),
+            'updated_at'       => optional($summary['updated_at'])->format('j M Y, g:i A'),
         ];
     }
 }

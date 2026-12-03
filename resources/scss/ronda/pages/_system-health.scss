@@ -53,6 +53,21 @@
     align-items: flex-start;
 }
 
+// Demo tools: what each does on the left, its button on the right (below it on a phone).
+.sh-demo > li {
+    justify-content: space-between;
+    gap: 16px;
+
+    .rd-btn {
+        flex-shrink: 0;
+    }
+
+    @media (max-width: 575.98px) {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
 .sh-more {
     color: $rd-muted;
     font-size: 13px;

@@ -97,22 +97,101 @@
         white-space: nowrap;
     }
 
+    // Phones: every step keeps its name (a bare "2" says nothing, and a hidden
+    // name is hidden from screen readers too); only the hints go.
     @media (max-width: 767.98px) {
         &__step {
             justify-content: center;
-            padding: 12px 8px 9px;
+            gap: 8px;
+            padding: 12px 6px 9px;
+        }
+
+        &__mark {
+            width: 26px;
+            height: 26px;
+            font-size: 13px;
+
+            i {
+                font-size: 16px;
+            }
+        }
+
+        &__label {
+            font-size: 14px;
         }
 
         &__hint {
             display: none;
         }
+    }
 
-        &__text {
-            display: none;
+    // Fields and Process: a row of pills beside the page title, so the work
+    // area below gets the height.
+    &--compact {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        overflow: visible;
+        border: 0;
+        border-radius: 0;
+        background: none;
+
+        .form-steps__step {
+            gap: 8px;
+            height: 40px;
+            padding: 0 14px 0 6px;
+            border: 0;
+            border-radius: 999px;
+
+            &:focus-visible {
+                outline-offset: 0;
+            }
+
+            &.is-current {
+                background: $rd-brand-tint;
+
+                &:hover {
+                    background: $rd-brand-tint;
+                }
+            }
         }
 
-        .is-current .form-steps__text {
-            display: flex;
+        // The rule between two steps.
+        .form-steps__rule {
+            width: 20px;
+            height: 1px;
+            background: $rd-control;
+        }
+
+        .form-steps__mark {
+            width: 28px;
+            height: 28px;
+            font-size: 13px;
+
+            i {
+                font-size: 16px;
+            }
+        }
+
+        .form-steps__label {
+            font-size: 14px;
+        }
+
+        .is-current .form-steps__label {
+            color: $rd-brand-ink;
+        }
+
+        @media (max-width: 767.98px) {
+            gap: 2px;
+
+            .form-steps__step {
+                padding: 0 10px 0 4px;
+            }
+
+            .form-steps__rule {
+                width: 8px;
+            }
         }
     }
 }
@@ -229,11 +308,17 @@
 
 // ----- Fields: field list, phone preview, settings ------------------------------------
 
+// The work area of Fields and Process fills the window under the header
+// (bar 65 + page top 28 + header 62 + gap 24) and leaves room for the tally
+// and Back / Next under it (gap 24 + 44 + page foot 48), so Back and Next
+// show without scrolling the page as well as the panes.
+$builder-chrome: 296px;
+
 .builder {
     display: grid;
-    grid-template-columns: 276px minmax(0, 1fr) 360px;
-    height: calc(100vh - 260px);
-    min-height: 620px;
+    grid-template-columns: clamp(276px, 24vw, 320px) minmax(0, 1fr) 360px;
+    height: calc(100vh - #{$builder-chrome});
+    min-height: 560px;
     overflow: hidden;
     border: 1px solid $rd-line;
     border-radius: 16px;
@@ -242,11 +327,32 @@
 
     &__stage {
         display: flex;
-        justify-content: center;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
         min-width: 0;
-        padding: 28px 24px;
+        padding: 20px 24px 28px;
         overflow-y: auto;
         background: $rd-track;
+    }
+
+    // What the stage is, above the phone rather than inside it, so the phone
+    // shows the form as the person filling it in will see it.
+    &__caption {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        max-width: 380px;
+        margin: 0;
+        color: $rd-muted;
+        font-size: 12px;
+        line-height: 1.4;
+        text-align: center;
+
+        i {
+            flex-shrink: 0;
+            font-size: 15px;
+        }
     }
 
     &__settings {
@@ -294,7 +400,7 @@
     flex-direction: column;
     gap: 16px;
     min-width: 0;
-    padding: 20px;
+    padding: 20px 16px;
     overflow-y: auto;
     border-right: 1px solid $rd-line;
 
@@ -377,8 +483,8 @@
 // The form as it shows on a phone.
 .phone {
     display: flex;
+    flex-shrink: 0;
     flex-direction: column;
-    align-self: flex-start;
     width: 380px;
     max-width: 100%;
     overflow: hidden;
@@ -390,13 +496,8 @@
     &__head {
         display: flex;
         flex-direction: column;
-        padding: 18px 20px 14px;
+        padding: 16px 20px;
         border-bottom: 1px solid $rd-line;
-    }
-
-    &__eyebrow {
-        color: $rd-muted;
-        font-size: 12px;
     }
 
     &__title {
@@ -657,18 +758,12 @@
         border-bottom: 1px solid $rd-line;
     }
 
-    &__title {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
+    &__title.builder-pane__title {
         min-width: 0;
-
-        .builder-pane__title {
-            overflow: hidden;
-            font-size: 16px;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
+        overflow: hidden;
+        font-size: 16px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     &__body {
@@ -888,8 +983,8 @@
 .process-board {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 340px;
-    height: calc(100vh - 260px);
-    min-height: 640px;
+    height: calc(100vh - #{$builder-chrome});
+    min-height: 560px;
     overflow: hidden;
     border: 1px solid $rd-line;
     border-radius: 16px;

@@ -18,8 +18,8 @@ class IfeReportResource extends JsonResource
             'id'                   => $this->id,
             'salesperson'          => optional($this->createdBy)->name,
             // "12 Oct 2026, 4:21 am", as dates read across the app.
-            'created_at'           => $this->created_at->format('j M Y, g:i a'),
-            'updated_at'           => $this->updated_at->format('j M Y, g:i a'),
+            'created_at'           => $this->created_at->format('j M Y, g:i A'),
+            'updated_at'           => $this->updated_at->format('j M Y, g:i A'),
             'task_title'           => optional($this->task)->title,
             // The report page links to its outlet (unless it was deleted) and its task, or offers to make one.
             'lead_id'              => $this->lead && !$this->lead->trashed() ? $this->lead_id : null,

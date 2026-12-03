@@ -51,6 +51,10 @@ export default function DesignStep({ builder, formName, people, invalid, error }
                     <WidgetPalette onAdd={builder.add} />
 
                     <div className="builder__stage">
+                        <p className="builder__caption">
+                            <i className="mdi mdi-cellphone" aria-hidden="true" />
+                            How it looks on a phone. Click a field to change it.
+                        </p>
                         <PhoneCanvas
                             design={design}
                             formName={formName}

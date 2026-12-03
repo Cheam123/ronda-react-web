@@ -21,7 +21,7 @@ class CaseLinkResource extends JsonResource
             'title'        => app(FormRecordService::class)->titleFor($this->resource),
             'status'       => $this->status,
             'open'         => $this->isRecordOpen(),
-            'created_at'   => optional($this->created_at)->format('d M Y, h:i A'),
+            'created_at'   => optional($this->created_at)->format('j M Y, g:i A'),
             // Only where it was loaded: the follow-up picker lists many cases.
             'submitted_by' => $this->whenLoaded('submittedBy', fn () => optional($this->submittedBy)->name ?? 'Unknown'),
         ];

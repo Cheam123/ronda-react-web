@@ -66,6 +66,7 @@ export default function ProductShow({ product, stats, monthly, lines }: ProductS
     const [retiring, setRetiring] = useState(false);
     const neverOrdered = product.order_lines_count === 0;
     const lastMonth = monthly.length - 1;
+    const noMonthlySales = monthly.every((month) => month.value === 0);
     const colors = chartColors(useTheme().theme);
 
     const options = useMemo(
@@ -226,15 +227,23 @@ export default function ProductShow({ product, stats, monthly, lines }: ProductS
                                     </p>
                                 </div>
                             </div>
-                            <div className="rd-chart">
-                                <Bar
-                                    data={chartData}
-                                    options={options}
-                                    aria-label="Sales per month, last six months"
-                                    role="img"
-                                />
-                            </div>
-                            <details className="rd-chart-table">
+                            {noMonthlySales ? (
+                                // Six empty months draw a bare 0-to-1 axis; say it in words.
+                                <p className="rd-muted">
+                                    No confirmed orders for this product from {monthly[0]?.label} to{' '}
+                                    {monthly[lastMonth]?.label}.
+                                </p>
+                            ) : (
+                                <div className="rd-chart">
+                                    <Bar
+                                        data={chartData}
+                                        options={options}
+                                        aria-label="Sales per month, last six months"
+                                        role="img"
+                                    />
+                                </div>
+                            )}
+                            <details className="rd-chart-table" hidden={noMonthlySales}>
                                 <summary>Show as table</summary>
                                 <table className="rd-table mt-2">
                                     <thead>

@@ -304,7 +304,8 @@ interface LeadRowProps {
 function LeadRow({ lead, selectable, ticked, onToggle, onDelete }: LeadRowProps) {
     const { can } = useAuth();
     const title = lead.business_name || lead.name || 'Unnamed outlet';
-    const company = lead.business_name ? lead.name : null;
+    // The company under the shop name, unless it only repeats it.
+    const company = lead.business_name && lead.name !== lead.business_name ? lead.name : null;
     const canAddTask = can('add_task') && lead.taskable;
     const canOrder = can('record_order');
 

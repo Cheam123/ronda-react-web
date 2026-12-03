@@ -73,10 +73,7 @@ export default function SettingsPanel({
     return (
         <div className="builder-settings">
             <div className="builder-settings__head">
-                <span className="builder-settings__title">
-                    <span className="builder-pane__sub">Selected {noun}</span>
-                    <span className="builder-pane__title">{name || `Untitled ${noun}`}</span>
-                </span>
+                <h2 className="builder-settings__title builder-pane__title">{name || `Untitled ${noun}`}</h2>
                 <span className="rd-chip">{kind}</span>
             </div>
 

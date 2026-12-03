@@ -37,7 +37,7 @@ function when(date: string | null, time: string | null): string | null {
     const day = new Date(`${date.slice(0, 10)}T${time ? time.slice(0, 8) : '00:00:00'}`);
     if (Number.isNaN(day.getTime())) return date;
     return time
-        ? `${DAY.format(day)}, ${TIME.format(day).replace(/\s?([AP]M)$/i, (_, half: string) => ` ${half.toLowerCase()}`)}`
+        ? `${DAY.format(day)}, ${TIME.format(day).replace(/\s?([AP]M)$/i, (_, half: string) => ` ${half.toUpperCase()}`)}`
         : DAY.format(day);
 }
 

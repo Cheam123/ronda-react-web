@@ -232,6 +232,7 @@ function StepCard({ node }: { node: StepNode }) {
     const { badNodes, actions } = useFlow();
     const meta = STEP_META[node.type];
     const problem = badNodes[node.id];
+    const name = stepName(node);
 
     return (
         <div className={clsx('flow-step', problem && 'is-invalid')} data-node-id={node.id}>
@@ -240,12 +241,14 @@ function StepCard({ node }: { node: StepNode }) {
                     <span className={clsx(tagClass(meta.hue), 'flow-icon')} aria-hidden="true">
                         <i className={`mdi ${meta.icon}`} />
                     </span>
+                    {/* The name the admin gave it, then its kind; a step still called
+                        by its kind ("Approval") says it once. */}
                     <span className="flow-step__title">
-                        <span className="flow-step__kind">{meta.label}</span>
-                        <span className="flow-step__name">{stepName(node)}</span>
+                        <span className="flow-step__name">{name}</span>
+                        {name !== meta.label && <span className="flow-step__kind">{meta.label}</span>}
                     </span>
                 </button>
-                <NodeTools nodeId={node.id} label={stepName(node)} />
+                <NodeTools nodeId={node.id} label={name} />
             </div>
             <button type="button" className="flow-step__body" onClick={() => actions.open(node.id)}>
                 <StepWho node={node} />

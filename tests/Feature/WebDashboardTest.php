@@ -49,7 +49,7 @@ class WebDashboardTest extends TestCase
         $this->actingAs($this->manager())
             ->get('/index')
             ->assertInertia(fn (Assert $page) => $page
-                ->where('summary.time_label', fn ($label) => preg_match('/^\d{1,2}:\d{2} (am|pm)$/', $label) === 1));
+                ->where('summary.time_label', fn ($label) => preg_match('/^\d{1,2}:\d{2} (AM|PM)$/', $label) === 1));
     }
 
     public function test_the_admin_overview_sends_counts_not_the_people_and_automations_panels(): void

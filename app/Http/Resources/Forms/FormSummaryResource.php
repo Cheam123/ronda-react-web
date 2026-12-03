@@ -20,7 +20,7 @@ class FormSummaryResource extends JsonResource
             'name'        => $this->name,
             'description' => $this->description,
             'is_enabled'  => (bool) ($this->is_enabled ?? true),
-            'created_at'  => optional($this->created_at)->format('d M Y'),
+            'created_at'  => optional($this->created_at)->format('j M Y'),
             'field_count' => is_array($elements) ? count($elements) : 0,
         ];
     }

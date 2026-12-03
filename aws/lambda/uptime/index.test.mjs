@@ -24,6 +24,10 @@ test('a check reads ok, maintenance and the ways a site can be down', async () =
   assert.equal(database.status, 'down');
   assert.match(database.detail, /HTTP 503: Ronda is running but its database didn't answer/);
 
+  const demo = await check(URL, { fetchImpl: answer(503, { status: 'down', reason: 'demo' }) });
+  assert.equal(demo.status, 'down');
+  assert.match(demo.detail, /HTTP 503: a demo outage started from Ronda's System health page/);
+
   const gateway = await check(URL, { fetchImpl: async () => new Response('<html>502</html>', { status: 502 }) });
   assert.match(gateway.detail, /HTTP 502: the server or CloudFront returned an error page/);
 

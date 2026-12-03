@@ -232,7 +232,9 @@ export default function RecipesIndex({
                                                 ? recipe.customer_groups.map(groupLabel).join(', ')
                                                 : 'Any'}
                                         </td>
-                                        <td data-label="Price level">{tierLabel(recipe.price_tier) ?? 'Any'}</td>
+                                        <td data-label="Price level" className="text-nowrap">
+                                            {tierLabel(recipe.price_tier) ?? 'Any'}
+                                        </td>
                                         <td className="num" data-label={`Cost per serve (${currency})`}>
                                             {formatMoney(recipe.cost_per_serve)}
                                         </td>

@@ -92,10 +92,14 @@ export default function ShowLead({
 }: ShowLeadProps) {
     const { can } = useAuth();
     const { url } = usePage();
-    // ?tab=menu opens a tab directly.
+    // ?tab=menu opens a tab directly. Otherwise the page opens on the first of
+    // tasks, visits and orders that has something in it, not on an empty list.
     const [tab, setTab] = useState<Tab>(() => {
         const wanted = new URLSearchParams(url.split('?')[1] ?? '').get('tab') as Tab | null;
-        return wanted && TABS.includes(wanted) ? wanted : 'tasks';
+        if (wanted && TABS.includes(wanted)) return wanted;
+        if (tasks.length === 0 && visits.length > 0) return 'visits';
+        if (tasks.length === 0 && visits.length === 0 && orders.length > 0) return 'orders';
+        return 'tasks';
     });
     const [asking, setAsking] = useState(false);
     const [followingUp, setFollowingUp] = useState(false);
