@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\FormApprovalService;
 use App\Services\FormRecordService;
 use App\Services\TaskRisk;
+use App\Services\TodaysRound;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -58,6 +59,9 @@ class HomeController extends Controller
             ],
             'listOfPermissions' => $listOfPermissions,
             'today'             => $this->dayAtAGlance($user),
+            // The outlets on the caller's round today, as the web dashboard shows them
+            // (TodaysRound); null for someone who sees everyone's records.
+            'round'             => $user->seesAllRecords() ? null : app(TodaysRound::class)->for($user),
         ];
 
         return $this->response_ok($data, 'Dashboard summary retrieved successfully.');

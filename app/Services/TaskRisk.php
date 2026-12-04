@@ -81,6 +81,52 @@ final class TaskRisk
         );
     }
 
+    /**
+     * What a task's page and list row flag: null while it is on track or
+     * no longer open, otherwise its level, a chip label ("Overdue · 2 days",
+     * "At risk · due within 5 h") and the reason on its own.
+     *
+     * @return array{level: string, label: string, reason: ?string}|null
+     */
+    public function flag(Tasks $task, Carbon $now): ?array
+    {
+        if (!in_array((int) $task->status, self::OPEN_STATUSES, true)) {
+            return null;
+        }
+
+        $risk = $this->assessTask($task, $now);
+
+        return match ($risk['level']) {
+            self::OVERDUE => [
+                'level'  => self::OVERDUE,
+                'label'  => 'Overdue · ' . self::lateBy(-$risk['hours_left']),
+                'reason' => null,
+            ],
+            self::AT_RISK => [
+                'level'  => self::AT_RISK,
+                'label'  => 'At risk · ' . lcfirst($risk['reason']),
+                'reason' => $risk['reason'],
+            ],
+            default => null,
+        };
+    }
+
+    /** How long past due: "40 min", "5 h", "1 day", "3 days". */
+    public static function lateBy(float $hours): string
+    {
+        if ($hours < 1) {
+            return max(1, (int) round($hours * 60)) . ' min';
+        }
+
+        if ($hours < 24) {
+            return (int) floor($hours) . ' h';
+        }
+
+        $days = (int) floor($hours / 24);
+
+        return $days . ($days === 1 ? ' day' : ' days');
+    }
+
     /** A date column plus an optional time column; the default time fills a missing one. */
     public static function combine($date, $time, string $defaultTime): ?Carbon
     {

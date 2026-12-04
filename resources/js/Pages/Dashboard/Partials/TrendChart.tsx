@@ -3,13 +3,15 @@ import clsx from 'clsx';
 import { useMemo } from 'react';
 import { Bar } from 'react-chartjs-2';
 import { BAR_STYLE, barOptions, chartColors } from '@/lib/chartTheme';
+import { formatDayMonth } from '@/lib/dates';
 import { useTheme } from '@/lib/theme';
 import type { TrendDay } from '../types';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip);
 
+/** "21 Nov", as the rest of the app writes a day (not the browser's "Nov 21"). */
 function shortDate(date: string): string {
-    return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    return formatDayMonth(date);
 }
 
 /** Which colour is which. */

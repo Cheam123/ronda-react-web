@@ -469,6 +469,21 @@ $forms-columns: 40px minmax(0, 1fr) 96px 96px 132px 136px;
         }
     }
 
+    // The outlet, chosen by starting from its page, with Change beside it.
+    &__outlet {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        min-height: 44px;
+        padding: 6px 6px 6px 12px;
+        border: 1px solid $rd-line;
+        border-radius: 8px;
+        background: $rd-row-alt;
+        color: $rd-ink;
+        font-size: 15px;
+    }
+
     &__parent {
         display: flex;
         flex-wrap: wrap;

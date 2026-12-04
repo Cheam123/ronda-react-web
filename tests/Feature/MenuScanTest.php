@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\DocumentUpload;
 use App\Models\Leads;
+use App\Models\MenuIgnoredLine;
 use App\Models\MenuScan;
 use App\Models\Product;
 use App\Models\Recipe;
@@ -510,5 +511,36 @@ class MenuScanTest extends TestCase
         // The next scan of the same menu recognises it.
         $next = $this->actingAs($this->rep)->postJson(route('lead.menuScans.store', $this->lead->id), ['text' => $text])->json('data.scan');
         $this->assertSame(['Latte', 'Iced Vanilla Latte'], array_column($next['matched'], 'drink'));
+    }
+
+    public function test_food_lines_and_lines_marked_not_a_drink_stay_off_the_unrecognised_list(): void
+    {
+        $admin = User::withoutEvents(fn () => User::factory()->create(['type' => User::TYPE_ADMIN, 'status' => 1]));
+        $text  = "Latte 10\nKaya Toast 6.50\nChendol Special 8.90";
+
+        $scan = $this->actingAs($this->rep)->postJson(route('lead.menuScans.store', $this->lead->id), ['text' => $text])->json('data.scan');
+        $this->actingAs($this->rep)->postJson(route('lead.menuScans.confirm', $scan['id']), [])->assertOk();
+
+        $unrecognised = fn () => $this->withoutVite()->actingAs($admin)->get(route('recipe.index'))->viewData('page')['props'];
+
+        // Kaya Toast looks like food, so only Chendol Special asks to be sorted out.
+        $props = $unrecognised();
+        $this->assertContains('Chendol Special', array_column($props['unrecognised'], 'text'));
+        $this->assertNotContains('Kaya Toast', array_column($props['unrecognised'], 'text'));
+
+        // A rep can't mark it; an admin can, whatever the case, and it lands once.
+        $this->actingAs($this->rep)->post(route('recipe.notDrink'), ['text' => 'Chendol Special']);
+        $this->assertSame(0, MenuIgnoredLine::where('name', 'chendol special')->count());
+        $this->actingAs($admin)->post(route('recipe.notDrink'), ['text' => 'Chendol Special'])->assertRedirect();
+        $this->actingAs($admin)->post(route('recipe.notDrink'), ['text' => 'CHENDOL SPECIAL'])->assertRedirect();
+        $this->assertSame(1, MenuIgnoredLine::where('name', 'chendol special')->count());
+
+        $props = $unrecognised();
+        $this->assertNotContains('Chendol Special', array_column($props['unrecognised'], 'text'));
+        $this->assertSame(['Chendol Special'], collect($props['notDrinks'])->pluck('text')->all());
+
+        // Put back, it shows again.
+        $this->actingAs($admin)->post(route('recipe.notDrink.putBack', $props['notDrinks'][0]['id']))->assertRedirect();
+        $this->assertContains('Chendol Special', array_column($unrecognised()['unrecognised'], 'text'));
     }
 }

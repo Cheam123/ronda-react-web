@@ -1,10 +1,13 @@
 import type { Answers } from '@/types/forms';
+import { formatDayMonth, formatTime } from '@/lib/dates';
 
 /** Answers to a form not yet submitted, kept in this browser (files are not). */
 export interface FormDraft {
     answers: Answers;
     title: string;
     parent: string;
+    /** The outlet chosen, on a form whose records are about one (older drafts have none). */
+    lead?: string;
     /** When it was last written (ms since the epoch). */
     savedAt: number;
 }
@@ -43,12 +46,9 @@ export function clearDraft(key: string) {
     }
 }
 
-const TIME = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
-const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
-
-/** "10:42 am", or "23 Oct, 10:42 am" for an earlier day. */
+/** "10:42 AM", or "23 Oct, 10:42 AM" for an earlier day. */
 export function draftTime(savedAt: number): string {
     const saved = new Date(savedAt);
-    const time = TIME.format(saved).replace(/\s?([AP]M)$/i, (_, half: string) => ` ${half.toUpperCase()}`);
-    return saved.toDateString() === new Date().toDateString() ? time : `${DAY.format(saved)}, ${time}`;
+    const time = formatTime(saved);
+    return saved.toDateString() === new Date().toDateString() ? time : `${formatDayMonth(saved)}, ${time}`;
 }

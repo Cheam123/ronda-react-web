@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import clsx from 'clsx';
 import { useAuth } from '@/hooks/useAuth';
-import { formatNumber, pluralize } from '@/lib/format';
+import { money, pluralize } from '@/lib/format';
 import type { DashboardSummary } from '../types';
 import ChangeChip from '@/Components/surface/ChangeChip';
 
@@ -98,12 +98,10 @@ export default function FieldOutput({ summary, currency, className }: FieldOutpu
                     <div className="dash-output__row">
                         <div>
                             <div className="dash-output__label">Orders this month</div>
-                            <div className="dash-output__value">
-                                {currency} {formatNumber(orders.month_value)}
-                            </div>
+                            <div className="dash-output__value">{money(orders.month_value, currency)}</div>
                             <div className="dash-output__note">
-                                {pluralize(orders.month_count, 'order')} &middot; {currency}{' '}
-                                {formatNumber(orders.last_7d)} in the last 7 days
+                                {pluralize(orders.month_count, 'order')} &middot; {money(orders.last_7d, currency)} in
+                                the last 7 days
                             </div>
                         </div>
                     </div>

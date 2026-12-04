@@ -215,11 +215,15 @@ export default function LeadsIndex({ leads, ifeAreas, stats, counts, filters }: 
                                         </th>
                                     )}
                                     <th scope="col">Outlet</th>
-                                    <th scope="col">Customer ID</th>
+                                    <th scope="col" className="lead-table__wide-only">
+                                        Customer ID
+                                    </th>
                                     <th scope="col">Status</th>
                                     <th scope="col">IFE area</th>
                                     <th scope="col">Assigned to</th>
-                                    <th scope="col">Mobile</th>
+                                    <th scope="col" className="lead-table__wide-only">
+                                        Mobile
+                                    </th>
                                     <th scope="col" aria-sort="descending">
                                         <span className="rd-sorted">
                                             Created
@@ -339,7 +343,7 @@ function LeadRow({ lead, selectable, ticked, onToggle, onDelete }: LeadRowProps)
                     </span>
                 </div>
             </td>
-            <td data-label="Customer ID" className={lead.customer_id ? undefined : 'is-empty'}>
+            <td data-label="Customer ID" className={clsx('lead-table__wide-only', !lead.customer_id && 'is-empty')}>
                 {lead.customer_id ? <span className="rd-mono lead-table__id">{lead.customer_id}</span> : <Dash />}
             </td>
             <td data-label="Status">
@@ -372,7 +376,10 @@ function LeadRow({ lead, selectable, ticked, onToggle, onDelete }: LeadRowProps)
                     <Dash />
                 )}
             </td>
-            <td data-label="Mobile" className={clsx('rd-num text-nowrap', !lead.mobile && 'is-empty')}>
+            <td
+                data-label="Mobile"
+                className={clsx('rd-num text-nowrap lead-table__wide-only', !lead.mobile && 'is-empty')}
+            >
                 {lead.mobile ? formatPhone(lead.mobile) : <Dash />}
             </td>
             <td

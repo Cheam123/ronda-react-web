@@ -61,6 +61,8 @@ class FormsController extends Controller
             'name'                => $form->name,
             'description'         => $form->description,
             'number_of_elements'  => count($form->schema['elements'] ?? []),
+            // "Records are about an outlet": ask which outlet and send it as lead_id.
+            'asks_outlet'         => $form->asksOutlet(),
             // Section the form is filed under. null when it is ungrouped —
             // render those last, under a neutral heading.
             'group'               => $form->group ? [
@@ -151,10 +153,14 @@ class FormsController extends Controller
   {
     try {
       $user  = $request->user();
-      $query = $this->recordService->visibleFor($user)->with(['form.group', 'submittedBy', 'approvals']);
+      $query = $this->recordService->visibleFor($user)->with(['form.group', 'submittedBy', 'approvals', 'lead']);
 
       if ($request->filled('form_id')) {
         $query->where('form_id', $request->input('form_id'));
+      }
+      // One outlet's records, for its page in the app.
+      if ($request->filled('lead_id')) {
+        $query->where('lead_id', (int) $request->input('lead_id'));
       }
       if ($request->filled('group_id')) {
         $query->whereHas('form', fn ($q) => $q->where('form_group_id', $request->input('group_id')));
@@ -185,6 +191,8 @@ class FormsController extends Controller
           'title'            => $summary['title'],
           'form_id'          => $root->form_id,
           'form_name'        => optional($root->form)->name,
+          // The outlet it is about: {id, name, removed}, or null.
+          'outlet'           => $root->outletSummary(),
           // The form's group, so My Records can be sectioned or filtered the
           // same way Start is (?group_id= narrows this list).
           'group'            => optional($root->form)->group ? [
@@ -222,7 +230,7 @@ class FormsController extends Controller
   public function getRecord(Request $request, $id)
   {
     try {
-      $root = FormSubmission::with(['form.group', 'submittedBy', 'recordClosedBy', 'parent'])
+      $root = FormSubmission::with(['form.group', 'submittedBy', 'recordClosedBy', 'parent', 'lead'])
         ->find($id);
 
       if (!$root) {
@@ -249,6 +257,10 @@ class FormsController extends Controller
           'title'            => $this->recordService->titleFor($root),
           'form_id'          => $root->form_id,
           'form_name'        => optional($root->form)->name,
+          // The outlet it is about: {id, name, removed}, or null. asks_outlet with
+          // no outlet means it was sent without one and can be filed on the web.
+          'outlet'           => $root->outletSummary(),
+          'asks_outlet'      => (bool) optional($root->form)->asksOutlet(),
           'group'            => optional($root->form)->group ? [
             'id'   => $root->form->group->id,
             'name' => $root->form->group->name,
@@ -485,15 +497,15 @@ class FormsController extends Controller
         return $this->response_failed('form_data must be an array or JSON array string.');
       }
 
-      // Re-answering a file field replaces its attachments, same as any field.
-      $uploads = app(FormUploadService::class);
-      $byElement = $uploads->bundledFiles($request);
-      if ($byElement) {
-        $formData = $uploads->mergeIntoFormData($formData, $uploads->pendingAnswers($byElement));
-      }
-
       $form        = $submission->form;
       $schema      = $this->schemaService->normalize(optional($form)->form_elements);
+
+      // Re-answering a file field replaces its attachments, same as any field;
+      // otherwise only the ones this entry already holds may stay.
+      $uploads = app(FormUploadService::class);
+      [$answers, $byElement] = $uploads->trustedFileAnswers($formData, $uploads->bundledFiles($request), $schema, $submission);
+      $formData = $uploads->mergeIntoFormData($answers, []);
+
       $deferredIds = $form
           ? $this->processService->deferredFieldIds($form->process, $schema, $this->schemaService)
           : [];
@@ -555,6 +567,10 @@ class FormsController extends Controller
       }
 
       $submission->update(['status' => 'cancelled']);
+
+      // Whoever it was waiting on no longer has it as a task; the badge
+      // count is cached per user.
+      $this->approvalService->bustTaskCaches($submission->load('approvals'));
 
       return $this->response_ok([
         'entry_id'  => $submission->id,
@@ -698,17 +714,23 @@ class FormsController extends Controller
         }
       }
 
-      // Attachments travel with the submission, like IFE and Task. Written to
-      // disk first so a mandatory `file` field has a real value to validate.
+      // Attachments travel with the submission, like IFE and Task. Validated
+      // against the filenames for now: the real values need the folder, which
+      // is named after the submission id, so they cannot exist yet. An
+      // attachment answer can only come from a file posted now.
+      $schema  = $form->schema;
       $uploads = app(FormUploadService::class);
-      $byElement = $uploads->bundledFiles($request);
-      if ($byElement) {
-        // Validate against the filenames: the real values need the folder,
-        // which is named after the submission id, so they cannot exist yet.
-        $formData = $uploads->mergeIntoFormData($formData, $uploads->pendingAnswers($byElement));
+      [$answers, $byElement] = $uploads->trustedFileAnswers($formData, $uploads->bundledFiles($request), $schema);
+      $formData = $uploads->mergeIntoFormData($answers, []);
+
+      // The outlet, when the form asks for one. Optional from the app: versions that
+      // don't know the field send none, and the record is filed later on the web.
+      // Someone else's outlet is always refused.
+      [$lead, $outletRefusal] = $this->recordService->outletFor($form, $request->input('lead_id'), $request->user(), false);
+      if ($outletRefusal) {
+        return $this->response_failed($outletRefusal, ['lead_id' => [$outletRefusal]]);
       }
 
-      $schema      = $form->schema;
       $deferredIds = $this->processService->deferredFieldIds($form->process, $schema, $this->schemaService);
       $result      = $this->schemaService->sanitizeAnswers($schema, $formData, $deferredIds);
 
@@ -719,10 +741,11 @@ class FormsController extends Controller
 
       $submission = null;
       try {
-        DB::transaction(function () use ($form, $result, $request, $parentCase, $byElement, $uploads, &$submission) {
+        DB::transaction(function () use ($form, $result, $request, $parentCase, $lead, $byElement, $uploads, &$submission) {
           $submission = FormSubmission::create([
             'form_id'              => $form->id,
             'parent_submission_id' => optional($parentCase)->id,
+            'lead_id'              => optional($lead)->id,
             'record_title'         => trim((string) $request->input('record_title')) ?: null,
             'submitted_by'         => $request->user()->id,
             'form_elements'        => $result['snapshot'],
@@ -850,12 +873,19 @@ class FormsController extends Controller
 
       // Accept either [{id, value}, ...] or {el_id: value, ...}, then fold in
       // any attachments posted with the stage — a handler's section can own a
-      // `file` field just as a submitter's can.
-      $uploads = app(FormUploadService::class);
-      $byElement = $uploads->bundledFiles($request);
+      // `file` field just as a submitter's can. Files are kept only for the
+      // fields this person's section fills right now.
+      $uploads   = app(FormUploadService::class);
+      $editable  = $this->approvalService->editableFieldIds($submission, $request->user());
+      $byElement = array_intersect_key($uploads->bundledFiles($request), array_flip($editable));
       // Placeholder values so a mandatory `file` field in this stage passes;
       // the real ones are written once the stage is accepted.
-      $updates   = array_merge($uploads->keyAnswers($formData), $uploads->pendingAnswers($byElement));
+      [$updates, $byElement] = $uploads->trustedFileAnswers(
+        $formData,
+        $byElement,
+        $this->schemaService->normalize(optional($submission->form)->form_elements),
+        $submission
+      );
 
       $result = $this->approvalService->completeFill($submission, $request->user(), $updates, $this->assigneeIdsFrom($request));
 
@@ -937,6 +967,9 @@ class FormsController extends Controller
                                  ->values()
                                  ->all(),
       'schema_version'      => $schema['schema_version'],
+      // "Records are about an outlet": ask which outlet first and send it as lead_id
+      // (one of the caller's outlets). Optional here, so older app versions still submit.
+      'asks_outlet'         => $form->asksOutlet(),
       // The category this form is filed under (see form_groups on GET /forms).
       'group'               => $form->group ? [
         'id'   => $form->group->id,
@@ -1045,7 +1078,8 @@ class FormsController extends Controller
         'node_id' => $node['node_id'] ?? null,
         'name'    => $node['name'] ?? 'Handler',
       ],
-      'candidates' => User::orderBy('name')->get(['id', 'name'])
+      // Only people who can act: a deactivated pick would be refused.
+      'candidates' => User::where('status', 1)->orderBy('name')->get(['id', 'name'])
                         ->map(fn ($user) => ['id' => $user->id, 'name' => $user->name])
                         ->values(),
     ]);

@@ -125,6 +125,8 @@ body[data-layout="horizontal"][data-surface="grey"] {
         font-size: 14px;
         line-height: 1.5;
         color: $rd-ink-2;
+        // No single word left on a line of its own.
+        text-wrap: pretty;
     }
 
     &__meta {
@@ -361,6 +363,11 @@ body[data-layout="horizontal"][data-surface="grey"] {
     gap: 28px;
     overflow-x: auto;
     overflow-y: hidden;
+
+    // Small laptops: closer tabs, so eight of them still fit without a scrollbar.
+    @media (min-width: 768px) and (max-width: 1099.98px) {
+        gap: 20px;
+    }
     box-shadow: inset 0 -1px 0 $rd-line;
 
     &__tab {
@@ -508,6 +515,7 @@ body[data-layout="horizontal"][data-surface="grey"] {
         margin-top: 2px;
         font-size: 13px;
         color: $rd-muted;
+        text-wrap: pretty;
     }
 
     &--flush {
@@ -1788,6 +1796,7 @@ body[data-layout="horizontal"][data-surface="grey"] {
 
 .rd-muted {
     color: $rd-muted;
+    text-wrap: pretty;
 }
 
 .rd-label {

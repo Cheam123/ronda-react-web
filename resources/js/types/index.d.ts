@@ -126,6 +126,8 @@ export interface SelectOption<V extends string | number = string | number> {
     label: string;
     /** Listed but not choosable (native selects only). */
     disabled?: boolean;
+    /** A muted note after the label in a SearchSelect's list ("RM 75.00 / kg"), not in the chosen value. */
+    detail?: string;
 }
 
 /** The {status, message, data} envelope Controller::response_* returns. */

@@ -4,6 +4,7 @@ namespace App\Http\Resources\Tasks;
 
 use App\Http\Resources\DocumentResource;
 use App\Models\Tasks;
+use App\Services\TaskRisk;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Carbon;
 
@@ -39,6 +40,8 @@ class TaskResource extends JsonResource
             'start_time'       => $this->start_time,
             'due_date'         => $this->due_date,
             'due_time'         => $this->due_time,
+            // Overdue or at risk while open (TaskRisk); null on track.
+            'risk'             => TaskRisk::fromConfig()->flag($this->resource, now()),
             'appointment_date' => optional($appointment)->format('Y-m-d'),
             'appointment_time' => optional($appointment)->format('H:i:s'),
             'invoice_no'       => $this->invoice_no,

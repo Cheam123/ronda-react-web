@@ -6,7 +6,8 @@ import PageHeader from '@/Components/surface/PageHeader';
 import SurfacePage from '@/Components/surface/SurfacePage';
 import AppLayout from '@/Layouts/AppLayout';
 import { BAR_STYLE, barOptions, chartColors } from '@/lib/chartTheme';
-import { compactNumber, formatMoney, formatNumber, formatQuantity } from '@/lib/format';
+import { formatMonthYear } from '@/lib/dates';
+import { compactNumber, formatMoney, formatNumber, formatQuantity, money } from '@/lib/format';
 import { useTheme } from '@/lib/theme';
 import ChangeChip from '@/Components/surface/ChangeChip';
 import type { PageProps } from '@/types';
@@ -22,6 +23,8 @@ interface ProductPageData extends Product {
     unit: string;
     unit_price: number;
     order_lines_count: number;
+    drinks: string[];
+    recipes_count: number;
     created_label: string | null;
     updated_label: string | null;
 }
@@ -76,10 +79,7 @@ export default function ProductShow({ product, stats, monthly, lines }: ProductS
                 format: (value) => `${currency} ${formatMoney(value)}`,
                 formatTick: (value) => compactNumber(value),
                 titles: monthly.map((month, index) => {
-                    const title = new Date(`${month.month}-01T00:00:00`).toLocaleDateString(undefined, {
-                        month: 'long',
-                        year: 'numeric',
-                    });
+                    const title = formatMonthYear(`${month.month}-01`);
                     return `${title}${index === lastMonth ? ' (so far)' : ''} · ${formatQuantity(month.quantity)} ${product.unit}`;
                 }),
             }),
@@ -173,9 +173,7 @@ export default function ProductShow({ product, stats, monthly, lines }: ProductS
                         <section className="rd-panel rd-panel--flush prod-figures" aria-label="Last 30 days">
                             <div>
                                 <span className="prod-figures__label">Sold, last 30 days</span>
-                                <span className="prod-figures__value">
-                                    {currency} {formatNumber(stats.sold_value)}
-                                </span>
+                                <span className="prod-figures__value">{money(stats.sold_value, currency)}</span>
                                 <span className="prod-figures__note d-flex align-items-center gap-2">
                                     {stats.change_pct !== null ? (
                                         <>
@@ -200,13 +198,14 @@ export default function ProductShow({ product, stats, monthly, lines }: ProductS
                             <div>
                                 <span className="prod-figures__label">Outlets buying</span>
                                 <span className="prod-figures__value">
-                                    {stats.outlets} <span className="rd-kpi__of">of {stats.customers}</span>
+                                    {formatNumber(stats.outlets)}{' '}
+                                    <span className="rd-kpi__of">of {formatNumber(stats.customers)}</span>
                                 </span>
                                 <span className="prod-figures__note">customers ordered it in 30 days</span>
                             </div>
                             <div>
                                 <span className="prod-figures__label">Order lines</span>
-                                <span className="prod-figures__value">{product.order_lines_count}</span>
+                                <span className="prod-figures__value">{formatNumber(product.order_lines_count)}</span>
                                 <span className="prod-figures__note">
                                     {neverOrdered
                                         ? 'never ordered, so it can be deleted'

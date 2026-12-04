@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 class IFEReport extends Model
 {
@@ -34,6 +35,19 @@ class IFEReport extends Model
         'created_at',
         'updated_at',
     ];
+
+    /**
+     * When a task made from this report falls due: the visit's next
+     * follow-up at 5 PM, or two days from now when there is none or it has
+     * passed, so the task is never overdue the moment it is made.
+     */
+    public function followUpTaskDue(): Carbon
+    {
+        $now = Carbon::now();
+        $due = $this->next_followup_date ? Carbon::parse($this->next_followup_date)->setTime(17, 0) : null;
+
+        return $due && $due->gt($now) ? $due : $now->copy()->addDays(2)->setTime(17, 0);
+    }
 
     public function documentUploads()
     {

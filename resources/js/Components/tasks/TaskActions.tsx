@@ -125,6 +125,8 @@ interface TaskActionsProps {
     names: TaskPeopleNames;
     /** The list's filters, so the list opens the way it was left. */
     filters: TaskFilters;
+    /** The next step as an ordinary button: the page's own main button is something else (Save changes). */
+    secondary?: boolean;
 }
 
 /**
@@ -132,7 +134,7 @@ interface TaskActionsProps {
  * along the way as the main button, the rest under More. Each opens a dialog
  * that says what happens and who acts next.
  */
-export default function TaskActions({ taskId, actions, names, filters }: TaskActionsProps) {
+export default function TaskActions({ taskId, actions, names, filters, secondary = false }: TaskActionsProps) {
     const available = [...FORWARD, ...ASIDE].filter((action) => actions[action.flag]);
     const main = FORWARD.find((action) => actions[action.flag]) ?? null;
     const others = available.filter((action) => action !== main);
@@ -171,7 +173,11 @@ export default function TaskActions({ taskId, actions, names, filters }: TaskAct
                 </Dropdown>
             )}
             {main && (
-                <button type="button" className="rd-btn rd-btn--primary rd-btn--lg" onClick={() => setOpen(main)}>
+                <button
+                    type="button"
+                    className={secondary ? 'rd-btn rd-btn--lg' : 'rd-btn rd-btn--primary rd-btn--lg'}
+                    onClick={() => setOpen(main)}
+                >
                     <i className={`mdi ${main.icon}`} aria-hidden="true" />
                     {main.label}
                 </button>

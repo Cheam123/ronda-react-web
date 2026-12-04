@@ -6,16 +6,9 @@
       "properties": {
         "title": "Ronda alarms",
         "alarms": [
-          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-ec2-status",
-          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-ec2-cpu",
+          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-laravel-errors",
           "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-ec2-memory",
-          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-ec2-disk",
-          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-rds-cpu",
-          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-rds-storage",
-          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-dlq-messages",
-          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-queue-stuck",
-          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-lambda-errors",
-          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-laravel-errors"
+          "arn:aws:cloudwatch:ap-southeast-2:ACCOUNT_ID:alarm:ronda-ec2-disk"
         ]
       }
     },

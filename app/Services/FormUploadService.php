@@ -20,8 +20,8 @@ use Illuminate\Support\Facades\Storage;
  * The ordering matches IFE as well: the parent row is saved first, because the
  * folder is named after its id. The one thing forms need that IFE does not is
  * validation of a mandatory `file` field, which runs before the submission
- * exists - pendingAnswers() covers that gap, and applyToSnapshot() writes the
- * real values once the files are down.
+ * exists - trustedFileAnswers() answers with the posted files' names for that
+ * check, and applyToSnapshot() writes the real values once the files are down.
  */
 class FormUploadService
 {
@@ -65,20 +65,92 @@ class FormUploadService
     }
 
     /**
-     * Stand-in answers so a mandatory `file` field passes validation.
+     * Make every Attachment answer trustworthy before it is checked or saved.
      *
-     * The real values cannot exist yet: the folder is named after the
-     * submission id, which only exists after the insert. These are replaced
-     * wholesale by applyToSnapshot() once the files are written.
+     * An attachment answer is shown on the record page as a file to open, so
+     * it may only ever be one of two things:
+     *  - files posted with this request (answered for now with their names,
+     *    which storeFor() / applyToSnapshot() replace once they are written);
+     *  - the attachments this entry already holds for that field, sent back
+     *    as they were (matched on the stored value, or on the upload ids).
+     * Anything else — a made-up attachment pointing somewhere else, or the web
+     * page's "__files_attached__" marker with no file behind it — counts as no
+     * answer, so a required field says it is required.
      *
-     * @param  array<string, array<int, UploadedFile>> $byElement
-     * @return array<string, array<int, string>>
+     * Files posted under an id that is not an Attachment field are dropped.
+     *
+     * @param  array  $formData   the answers as sent: [{id, value}, ...] or {el_id: value}
+     * @param  array<string, array<int, UploadedFile>> $byElement  bundledFiles()
+     * @param  array  $schema     the form's normalized schema
+     * @param  FormSubmission|null $submission  the entry being edited or filled in, if any
+     * @return array{0: array<string, mixed>, 1: array<string, array<int, UploadedFile>>}
+     *               [answers by element id, the files worth keeping]
      */
-    public function pendingAnswers(array $byElement): array
+    public function trustedFileAnswers(array $formData, array $byElement, array $schema, ?FormSubmission $submission = null): array
     {
-        return collect($byElement)
-            ->map(fn ($files) => array_map(fn ($f) => $f->getClientOriginalName(), $files))
+        $answers = $this->keyAnswers($formData);
+
+        $fileIds = collect($schema['elements'] ?? [])
+            ->filter(fn ($e) => ($e['kind'] ?? 'field') === 'field' && ($e['type'] ?? '') === 'file')
+            ->pluck('id')
+            ->map(fn ($id) => (string) $id)
             ->all();
+
+        $byElement = array_intersect_key($byElement, array_flip($fileIds));
+        $stored    = $submission
+            ? app(FormSchemaService::class)->answersById($submission->form_elements, $schema)
+            : [];
+
+        foreach ($fileIds as $id) {
+            if (isset($byElement[$id])) {
+                $answers[$id] = array_map(fn ($file) => $file->getClientOriginalName(), $byElement[$id]);
+            } elseif (array_key_exists($id, $answers)) {
+                $answers[$id] = $this->savedAttachments($answers[$id], $stored[$id] ?? null, $submission, $id);
+            }
+        }
+
+        return [$answers, $byElement];
+    }
+
+    /**
+     * The attachments an entry already holds, when that is what was sent back;
+     * null for anything else.
+     */
+    private function savedAttachments($sent, $stored, ?FormSubmission $submission, string $elementId): ?array
+    {
+        if ($sent === null || $sent === '' || $sent === []) {
+            return null;
+        }
+
+        // Sent back exactly as stored (this also keeps older answer shapes).
+        if ($stored !== null && json_encode($sent) === json_encode($stored)) {
+            return is_array($stored) ? $stored : [$stored];
+        }
+
+        if (!$submission || !is_array($sent)) {
+            return null;
+        }
+
+        $items = array_is_list($sent) ? $sent : [$sent];
+        $ids   = [];
+        foreach ($items as $item) {
+            if (!is_array($item) || !isset($item['id']) || !is_numeric($item['id'])) {
+                return null;
+            }
+            $ids[] = (int) $item['id'];
+        }
+
+        $rows = FormSubmissionDocumentUpload::where('form_submission_id', $submission->id)
+            ->where('element_id', $elementId)
+            ->whereIn('id', $ids)
+            ->get()
+            ->keyBy('id');
+
+        if ($rows->count() !== count(array_unique($ids))) {
+            return null;
+        }
+
+        return array_map(fn ($id) => $rows[$id]->toAnswerValue(), array_values(array_unique($ids)));
     }
 
     /**

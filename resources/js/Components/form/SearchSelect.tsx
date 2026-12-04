@@ -40,6 +40,8 @@ interface BaseProps {
     searchable?: boolean;
     /** The 40px toolbar size instead of the 44px form size. */
     compact?: boolean;
+    /** Let the open list grow past a narrow field (px), for options with a detail. */
+    menuMinWidth?: number;
     className?: string;
 }
 
@@ -56,6 +58,7 @@ function commonProps(
         clearable = true,
         searchable = true,
         compact = false,
+        menuMinWidth,
         className,
     }: BaseProps,
     field: FieldState,
@@ -77,8 +80,18 @@ function commonProps(
         className: clsx('search-select', compact && 'search-select--compact', bad && 'is-invalid', className),
         classNamePrefix: 'rs',
         menuPortalTarget: typeof document !== 'undefined' ? document.body : undefined,
-        styles,
+        styles: menuMinWidth ? { ...styles, menu: (base) => ({ ...base, minWidth: menuMinWidth }) } : styles,
         components: { Input: DescribedInput },
+        // An option's detail shows in the list only; the chosen value keeps to its label.
+        formatOptionLabel: (option, { context }) =>
+            context === 'menu' && option.detail ? (
+                <span className="rs-option">
+                    <span>{option.label}</span>
+                    <span className="rs-option__detail">{option.detail}</span>
+                </span>
+            ) : (
+                option.label
+            ),
     };
 }
 

@@ -10,6 +10,7 @@ import AppLayout from '@/Layouts/AppLayout';
 import { formatMoney, formatNumber, pluralize, truncate } from '@/lib/format';
 import type { PageProps } from '@/types';
 import type { CategoryOption, Product } from '@/types/catalogue';
+import { drinksStopped } from './Partials/RetireDialog';
 
 interface ProductFormProps {
     /** A product without an id is a new one. */
@@ -67,6 +68,9 @@ function Section({ title, intro, children }: { title: string; intro: string; chi
 export default function ProductForm({ product, categories, units }: ProductFormProps) {
     const { currency } = usePage<PageProps>().props.app;
     const isNew = !product.id;
+    // Turning it off here skips the retire dialog, so the switch's hint says what it does to drink ideas.
+    const drinkCount = product.drinks?.length ?? 0;
+    const stopped = drinksStopped(product.drinks ?? []);
     const form = useForm({
         sku: product.sku ?? '',
         name: product.name ?? '',
@@ -356,8 +360,8 @@ export default function ProductForm({ product, categories, units }: ProductFormP
                                     <label htmlFor="is_active">{data.is_active ? 'Active' : 'Inactive'}</label>
                                     <p id="is_active-help">
                                         {data.is_active
-                                            ? 'Offered on the order form.'
-                                            : 'Hidden from the order form. Past orders keep it.'}
+                                            ? `Offered on the order form.${drinkCount > 0 ? ` Goes into ${pluralize(drinkCount, 'active drink')}.` : ''}`
+                                            : `Hidden from the order form. Past orders keep it.${stopped ? ` ${stopped}` : ''}`}
                                     </p>
                                 </div>
                             </div>

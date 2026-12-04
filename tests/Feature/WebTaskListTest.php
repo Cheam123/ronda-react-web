@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Leads;
+use App\Models\TaskComment;
 use App\Models\Tasks;
 use App\Models\TaskUsers;
 use App\Models\User;
@@ -120,6 +121,85 @@ class WebTaskListTest extends TestCase
                 ->where('task.people.owner_names', fn ($names) => collect($names)->sort()->values()->all() === ['Test Admin Owner', 'Test Manager'])
                 ->where('task.people.sub_subscriber_names', [])
                 ->missing('people'));
+    }
+
+    public function test_rows_flag_overdue_and_at_risk_with_the_reason(): void
+    {
+        $overdue = $this->makeTask(2, now()->subDay());
+        $atRisk  = $this->makeTask(1, now()->addHours(5));
+        $onTrack = $this->makeTask(2, now()->addDays(10), now()->subDay());
+
+        $this->actingAs($this->manager)
+            ->get(route('tasks.index2', ['search' => $this->marker]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('tasks.data', function ($rows) use ($overdue, $atRisk, $onTrack) {
+                $due = collect($rows)->keyBy('id')->map(fn ($row) => $row['due']);
+
+                return $due[$overdue->id]['overdue'] === true && $due[$overdue->id]['at_risk'] === false
+                    && $due[$atRisk->id]['at_risk'] === true && $due[$atRisk->id]['risk_reason'] === 'Due within 5 h'
+                    && $due[$onTrack->id]['overdue'] === false && $due[$onTrack->id]['at_risk'] === false;
+            }));
+    }
+
+    public function test_last_contact_counts_follow_ups_not_the_task_being_made_or_accepted(): void
+    {
+        // In progress since today, but nobody has logged a follow-up in its 3 days.
+        $waiting = $this->makeTask(2, now()->addDays(10));
+        $waiting->forceFill(['inprogress_date' => now()])->save();
+
+        $fresh = $this->makeTask(1, now()->addDays(10));
+        $fresh->forceFill(['creation_date' => now()])->save();
+
+        $contacted = $this->makeTask(2, now()->addDays(10));
+        TaskComment::create(['task_id' => $contacted->id, 'submit_by' => $this->rep->id, 'submit_date' => now()->toDateString(), 'message' => 'Called the owner']);
+
+        $this->actingAs($this->manager)
+            ->get(route('tasks.index2', ['search' => $this->marker]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('tasks.data', function ($rows) use ($waiting, $fresh, $contacted) {
+                $aging = collect($rows)->keyBy('id')->map(fn ($row) => $row['aging']);
+
+                return $aging[$waiting->id] === ['tone' => 'warn', 'label' => 'No contact · 3 days']
+                    && $aging[$fresh->id] === ['tone' => 'none', 'label' => 'No contact yet']
+                    && $aging[$contacted->id] === ['tone' => 'good', 'label' => 'Today'];
+            }));
+    }
+
+    public function test_the_task_page_offers_edit_to_its_owner_not_to_the_rep_doing_it(): void
+    {
+        $task = $this->makeTask(2, now()->addDays(3));
+        $kept = $this->makeTask(6, now()->addDays(3));
+
+        $this->actingAs($this->manager)->get(route('tasks.view', $task->id))
+            ->assertInertia(fn (Assert $page) => $page->where('canEdit', true));
+        $this->actingAs($this->rep)->get(route('tasks.view', $task->id))
+            ->assertInertia(fn (Assert $page) => $page->where('canEdit', false));
+
+        // A Keep-In-View task comes back through Edit task, so its owner is offered it too.
+        $this->actingAs($this->manager)->get(route('tasks.view', $kept->id))
+            ->assertInertia(fn (Assert $page) => $page->where('canEdit', true));
+    }
+
+    public function test_the_task_page_flags_an_open_task_that_is_late_or_close(): void
+    {
+        $overdue = $this->makeTask(2, now()->subDay()->subHour());
+        $atRisk  = $this->makeTask(2, now()->addHours(5));
+        $done    = $this->makeTask(3, now()->subDays(2));
+
+        $this->actingAs($this->manager)
+            ->get(route('tasks.view', $overdue->id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('task.risk', ['level' => 'overdue', 'label' => 'Overdue · 1 day', 'reason' => null]));
+
+        $this->actingAs($this->manager)
+            ->get(route('tasks.view', $atRisk->id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('task.risk', ['level' => 'at_risk', 'label' => 'At risk · due within 5 h', 'reason' => 'Due within 5 h']));
+
+        // A finished task is never late.
+        $this->actingAs($this->manager)
+            ->get(route('tasks.view', $done->id))
+            ->assertInertia(fn (Assert $page) => $page->where('task.risk', null));
     }
 
     private function makeUser(int $type, string $name): User

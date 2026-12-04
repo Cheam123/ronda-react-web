@@ -97,6 +97,20 @@
     margin-left: 6px;
 }
 
+// "Not suggested" and why, in the Status column.
+.rcp-table__status {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+.rcp-table__why {
+    color: $rd-muted;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
 .drink-card {
     display: flex;
     flex-direction: column;
@@ -162,13 +176,15 @@
         padding-top: 4px;
     }
 
-    // The outcome buttons share the card's width.
+    // The outcome buttons share the card's width, and wrap rather than
+    // spill out of a narrow card.
     .lead-outcome {
+        flex-wrap: wrap;
         width: 100%;
         margin-left: 0;
 
         .lead-outcome__btn {
-            flex: 1;
+            flex: 1 1 auto;
             justify-content: center;
         }
     }

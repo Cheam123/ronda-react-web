@@ -24,6 +24,8 @@ class IfeReportResource extends JsonResource
             // The report page links to its outlet (unless it was deleted) and its task, or offers to make one.
             'lead_id'              => $this->lead && !$this->lead->trashed() ? $this->lead_id : null,
             'task_id'              => $this->task_id,
+            // What "Make a task" would set as its due time, for the confirm.
+            'task_due'             => $this->task_id ? null : $this->resource->followUpTaskDue()->format('j M Y, g:i A'),
             'company_name'         => $this->company_name,
             // Filed from an existing lead it holds the lead's category id; typed in the app, free text.
             'nature_of_business'   => is_numeric($this->nature_of_business)

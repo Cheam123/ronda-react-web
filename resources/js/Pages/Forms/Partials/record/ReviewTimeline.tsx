@@ -65,7 +65,10 @@ export default function ReviewTimeline({ timeline, submittedBy, canAct, waitingF
                                     ? `Waiting on ${canAct ? 'you' : waitingFor.length ? waitingFor.join(', ') : 'the step'}`
                                     : 'Not started'}
                         </span>
-                        {rejected && stage.remark && <span className="form-progress__remark">{stage.remark}</span>}
+                        {/* What the approver wrote, whichever way they decided. */}
+                        {(rejected || done) && stage.remark && (
+                            <span className="form-progress__remark">{stage.remark}</span>
+                        )}
                     </Step>
                 );
             })}

@@ -91,6 +91,75 @@ class RecipePagesTest extends TestCase
         $this->assertFalse(Recipe::where('name', 'Test Inactive Drink')->exists());
     }
 
+    public function test_a_drink_keeps_a_product_retired_after_it_was_added(): void
+    {
+        $this->actingAs($this->admin)->post(route('recipe.store'), $this->drink(['name' => 'Test Kept Line']));
+        $recipe = Recipe::where('name', 'Test Kept Line')->firstOrFail();
+        $this->milk->update(['is_active' => false]);
+
+        // The edit page still offers the retired milk, marked inactive, so its line isn't blank.
+        $this->actingAs($this->admin)->get(route('recipe.edit', $recipe->id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Recipes/Form')
+                ->where('products', fn ($products) => collect($products)->contains(
+                    fn ($product) => $product['value'] === $this->milk->id && $product['is_active'] === false,
+                )));
+
+        // Saving other changes keeps the line...
+        $this->actingAs($this->admin)->post(route('recipe.update', $recipe->id), $this->drink(['name' => 'Test Kept Line', 'serve' => 'iced']))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('recipe.view', $recipe->id));
+        $this->assertSame([$this->espresso->id, $this->milk->id], $recipe->fresh()->ingredients->pluck('product_id')->all());
+
+        // ...but another drink still can't take it up.
+        $this->actingAs($this->admin)->post(route('recipe.store'), $this->drink(['name' => 'Test New With Retired']))
+            ->assertSessionHasErrors('ingredients.1.product_id');
+    }
+
+    public function test_an_active_drink_with_a_retired_product_says_it_is_not_suggested(): void
+    {
+        $this->actingAs($this->admin)->post(route('recipe.store'), $this->drink(['name' => 'Test Blocked Latte']));
+        $recipe = Recipe::where('name', 'Test Blocked Latte')->firstOrFail();
+        $this->milk->update(['is_active' => false]);
+
+        // Listed under "Not suggested", with the reason, and counted.
+        $this->actingAs($this->admin)->get(route('recipe.index', ['active' => 'blocked', 'search' => 'Test Blocked']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.active', 'blocked')
+                ->where('stats.blocked', fn ($count) => $count >= 1)
+                ->where('recipes', fn ($rows) => collect($rows)->pluck('not_suggested', 'id')->all() === [$recipe->id => 'Test Milk is inactive']));
+
+        $this->actingAs($this->admin)->get(route('recipe.view', $recipe->id))
+            ->assertInertia(fn (Assert $page) => $page->where('recipe.not_suggested', 'Test Milk is inactive'));
+
+        // Back in use, it is suggested again; an inactive drink only says it's inactive.
+        $this->milk->update(['is_active' => true]);
+        $this->actingAs($this->admin)->get(route('recipe.view', $recipe->id))
+            ->assertInertia(fn (Assert $page) => $page->where('recipe.not_suggested', null));
+
+        $recipe->update(['is_active' => false]);
+        $this->milk->update(['is_active' => false]);
+        $this->assertNull($recipe->fresh()->notSuggestedReason());
+    }
+
+    public function test_a_product_in_a_drink_is_deactivated_not_deleted_and_says_which_drinks_stop(): void
+    {
+        $this->actingAs($this->admin)->post(route('recipe.store'), $this->drink(['name' => 'Test Uses Milk']));
+
+        $this->actingAs($this->admin)->get(route('product.view', $this->milk->id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('product.drinks', ['Test Uses Milk'])
+                ->where('product.recipes_count', 1));
+
+        // Never ordered, but a drink uses it: deleting it would break the recipe.
+        $this->actingAs($this->admin)->post(route('product.delete'), ['id' => $this->milk->id]);
+
+        $this->assertNotSoftDeleted($this->milk->fresh());
+        $this->assertFalse($this->milk->fresh()->is_active);
+    }
+
     public function test_a_drink_needs_a_product_and_the_same_one_only_once(): void
     {
         $this->actingAs($this->admin)->post(route('recipe.store'), $this->drink(['ingredients' => []]))

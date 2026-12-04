@@ -65,6 +65,8 @@ export default function EditTask({ task, actions, people, canChangeSubscriber, f
                             actions={actions}
                             names={taskPeopleNames(task)}
                             filters={filters}
+                            // Save changes is this page's main button.
+                            secondary
                         />
                     }
                 />

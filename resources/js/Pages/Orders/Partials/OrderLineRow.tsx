@@ -55,6 +55,7 @@ export default function OrderLineRow({
                         id={productId}
                         ariaLabel={`Product on line ${number}`}
                         placeholder="Choose a product"
+                        menuMinWidth={440}
                         options={[]}
                         groups={productGroups}
                         value={line.product_id}

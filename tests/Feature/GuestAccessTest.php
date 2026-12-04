@@ -37,6 +37,15 @@ class GuestAccessTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->component('Auth/Login'));
     }
 
+    public function test_a_missing_page_gets_the_apps_own_page_even_while_debugging(): void
+    {
+        config(['app.debug' => true]);
+
+        $this->get('/no-such-page')
+            ->assertNotFound()
+            ->assertInertia(fn (Assert $page) => $page->component('Errors/Status')->where('status', 404));
+    }
+
     public function test_accounts_cannot_be_self_registered(): void
     {
         $this->get('/register')->assertNotFound();

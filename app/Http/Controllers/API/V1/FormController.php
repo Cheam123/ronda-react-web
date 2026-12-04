@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Form;
 use App\Models\FormGroup;
 use App\Models\FormSubmission;
+use App\Models\Leads;
 use App\Exports\FormSubmissionsExport;
 use App\Services\FormApprovalService;
 use App\Services\FormProcessService;
@@ -416,7 +417,45 @@ class FormController extends Controller
             'people'        => $this->schemaService->people(),
             'parentOptions' => CaseLinkResource::collection($parentOptions)->resolve(),
             'parentId'      => optional($parentCase)->id,
+            'outlet'        => $this->outletPicker($form, $request),
         ]);
+    }
+
+    /**
+     * "Records are about an outlet": the outlets the user may file for, and the
+     * one chosen already. ?lead= comes from the outlet page's "Fill a form";
+     * after a refusal the posted choice comes back. Null for other forms.
+     */
+    private function outletPicker(Form $form, Request $request): ?array
+    {
+        if (!$form->asksOutlet()) {
+            return null;
+        }
+
+        $options = $this->outletOptions();
+        $known   = $options->pluck('value');
+        $wanted  = (int) ($request->query('lead') ?: $request->old('lead_id'));
+
+        return [
+            'options'     => $options,
+            'lead_id'     => $known->contains($wanted) ? $wanted : null,
+            // Opened from that outlet's page: shown as chosen, with a way to change it.
+            'from_outlet' => $request->filled('lead') && $known->contains($wanted),
+        ];
+    }
+
+    /** The outlets the signed-in user may file records for, by name, with the customer id as a detail. */
+    private function outletOptions()
+    {
+        return Leads::visibleTo(auth()->user())
+            ->orderByRaw("COALESCE(NULLIF(business_name, ''), name)")
+            ->get(['id', 'name', 'business_name', 'customer_id'])
+            ->map(fn (Leads $lead) => [
+                'value'  => $lead->id,
+                'label'  => $lead->business_name ?: ($lead->name ?: 'Unnamed outlet'),
+                'detail' => $lead->customer_id,
+            ])
+            ->values();
     }
 
     public function submit(Request $request) {
@@ -431,9 +470,15 @@ class FormController extends Controller
 
         // Attachments arrive with the form, the same way the IFE and Task
         // pages post theirs. Written after the insert, because the folder is
-        // named after the entry id.
-        $uploads   = app(FormUploadService::class);
-        $byElement = $uploads->bundledFiles($request);
+        // named after the entry id. An attachment answer can only come from
+        // a file posted now (see trustedFileAnswers()).
+        $uploads = app(FormUploadService::class);
+        $schema  = $form->schema;
+        [$answers, $byElement] = $uploads->trustedFileAnswers(
+            json_decode($request->form_data, true) ?: [],
+            $uploads->bundledFiles($request),
+            $schema
+        );
 
         // Following up on an earlier case? Validated here and not only in the
         // picker: the id arrives in the POST and must never be taken on trust.
@@ -453,15 +498,21 @@ class FormController extends Controller
             }
         }
 
-        $schema      = $form->schema;
+        // The outlet, when the form asks for one: required here on the web.
+        [$lead, $outletRefusal] = $this->recordService->outletFor($form, $request->input('lead_id'), auth()->user(), true);
+        if ($outletRefusal) {
+            session()->flash('clone_prefill', json_decode($request->form_data, true) ?: []);
+
+            return redirect()->route('form.fill', $form->id)
+                ->withInput()
+                ->withErrors(['lead_id' => $outletRefusal]);
+        }
+
         $deferredIds = $this->processService->deferredFieldIds($form->process, $schema, $this->schemaService);
-        // Placeholder answers so a mandatory `file` field validates; the real
-        // values need the entry id and are written after the insert.
-        $formData    = $uploads->mergeIntoFormData(
-            json_decode($request->form_data, true) ?: [],
-            $uploads->pendingAnswers($byElement)
-        );
-        $result      = $this->schemaService->sanitizeAnswers($schema, $formData, $deferredIds);
+        // A file field answers with the posted files' names for now, so a
+        // mandatory one validates; the real values need the entry id and are
+        // written after the insert.
+        $result      = $this->schemaService->sanitizeAnswers($schema, $uploads->mergeIntoFormData($answers, []), $deferredIds);
 
         if (!empty($result['errors'])) {
             // Nothing has been written yet, so a refusal leaves nothing behind.
@@ -474,10 +525,11 @@ class FormController extends Controller
         $entry = null;
 
         try {
-            DB::transaction(function () use ($form, $result, $request, $parentCase, $byElement, $uploads, &$entry) {
+            DB::transaction(function () use ($form, $result, $request, $parentCase, $lead, $byElement, $uploads, &$entry) {
                 $entry = FormSubmission::create([
                     'form_id' => $form->id,
                     'parent_submission_id' => optional($parentCase)->id,
+                    'lead_id' => optional($lead)->id,
                     'record_title' => trim((string) $request->input('record_title')) ?: null,
                     'submitted_by' => auth()->id(),
                     'form_elements' => $result['snapshot'],
@@ -504,6 +556,7 @@ class FormController extends Controller
                     'form_data'            => (string) $request->form_data,
                     'parent_submission_id' => (string) $request->input('parent_submission_id'),
                     'record_title'         => (string) $request->input('record_title'),
+                    'lead_id'              => (string) $request->input('lead_id'),
                 ],
             ]);
 
@@ -537,13 +590,16 @@ class FormController extends Controller
      */
     private function recordList(Request $request, ?User $scopeUser, string $view, bool $isAdmin) {
         $query = $this->recordService->visibleFor($scopeUser)
-            ->with(['form', 'submittedBy', 'approvals']);
+            ->with(['form', 'submittedBy', 'approvals', 'lead']);
 
         if ($request->filled('form_id')) {
             $query->where('form_id', $request->form_id);
         }
         if ($request->filled('submitted_by')) {
             $query->where('submitted_by', $request->submitted_by);
+        }
+        if ($request->filled('lead_id')) {
+            $query->where('lead_id', (int) $request->lead_id);
         }
         if ($request->filled('date_start')) {
             $query->whereDate('created_at', '>=', $request->date_start);
@@ -595,10 +651,37 @@ class FormController extends Controller
             'records'      => $records->through(fn (FormSubmission $case) => RecordRowResource::make($case)->resolve()),
             'forms'        => Options::fromCollection(Form::orderBy('name')->get(['id', 'name'])),
             'users'        => Options::fromCollection($users),
+            // The Outlet column and filter, once any form's records are about an outlet.
+            'outlets'      => Form::get(['id', 'settings'])->contains(fn (Form $form) => $form->asksOutlet())
+                ? $this->outletOptions()
+                : null,
             'statusCounts' => $statusCounts,
             'isAdmin'      => $isAdmin,
             'filters'      => $request->query(),
         ]);
+    }
+
+    /**
+     * Set the outlet on a record saved without one (the phone app sends none
+     * yet). Only the submitter or a form admin, only on a form that asks for
+     * an outlet, and only an outlet they may see.
+     */
+    public function setOutlet(Request $request, $id) {
+        $case = FormSubmission::with('form')->findOrFail($id);
+        $user = auth()->user();
+
+        abort_unless($this->recordService->canView($case, $user) && $this->recordService->canSetOutlet($case, $user), 403);
+
+        [$lead, $refusal] = $this->recordService->outletFor($case->form, $request->input('lead_id'), $user, true);
+        if ($refusal) {
+            return redirect()->back()->withErrors(['lead_id' => $refusal]);
+        }
+
+        $case->update(['lead_id' => $lead->id]);
+
+        alert()->success('Success', 'This record is now filed under ' . ($lead->business_name ?: $lead->name) . '.')->showConfirmButton()->focusConfirm(true);
+
+        return redirect()->route('form.records.show', $case->id);
     }
 
     /** One case: its header, its answers, and how it relates to other cases. */
@@ -753,19 +836,23 @@ class FormController extends Controller
             'form_data' => 'required|json',
         ]);
 
-        $uploads   = app(FormUploadService::class);
-        $byElement = $uploads->bundledFiles($request);
-
-        $form        = $submission->form;
-        $schema      = $form->schema;
-        $deferredIds = $this->processService->deferredFieldIds($form->process, $schema, $this->schemaService);
-        $formData    = $uploads->mergeIntoFormData(
+        $form    = $submission->form;
+        $schema  = $form->schema;
+        $uploads = app(FormUploadService::class);
+        // New files replace a field's attachments; otherwise only the ones
+        // this entry already holds may stay (see trustedFileAnswers()).
+        [$answers, $byElement] = $uploads->trustedFileAnswers(
             json_decode($request->form_data, true) ?: [],
-            $uploads->pendingAnswers($byElement)
+            $uploads->bundledFiles($request),
+            $schema,
+            $submission
         );
-        // An edit may keep a Person answer whose person has left since.
+
+        $deferredIds = $this->processService->deferredFieldIds($form->process, $schema, $this->schemaService);
+        // An edit may keep a Person answer whose person has left since, and
+        // any answer it leaves as it was.
         $stored      = $this->schemaService->answersById($submission->form_elements, $schema);
-        $result      = $this->schemaService->sanitizeAnswers($schema, $formData, $deferredIds, $stored);
+        $result      = $this->schemaService->sanitizeAnswers($schema, $uploads->mergeIntoFormData($answers, []), $deferredIds, $stored);
 
         if (!empty($result['errors'])) {
             // Nothing has been written yet, so a refusal leaves nothing behind.
@@ -821,6 +908,10 @@ class FormController extends Controller
             ->findOrFail($id);
 
         $submission->update(['status' => 'cancelled']);
+
+        // Whoever it was waiting on no longer has it as a task; the badge
+        // count is cached per user.
+        $this->approvalService->bustTaskCaches($submission->load('approvals'));
 
         alert()->success('Cancelled', 'Your submission has been cancelled.')->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
         return redirect()->route('form.records.index');
@@ -1015,6 +1106,9 @@ class FormController extends Controller
                 ],
                 'submitted_by' => optional($submission->submittedBy)->name ?? 'Unknown',
                 'submitted_at' => $submission->created_at->format('j M Y, g:i A'),
+                // The outlet it is about, on a form that asks for one.
+                'outlet'       => $submission->outletSummary(),
+                'asks_outlet'  => (bool) optional($submission->form)->asksOutlet(),
                 'closed'       => $submission->isRecordOpen() ? null : [
                     'remark' => $submission->record_closed_remark,
                     'by'     => optional($submission->recordClosedBy)->name ?? 'an administrator',
@@ -1025,6 +1119,10 @@ class FormController extends Controller
             'childCases'     => CaseLinkResource::collection($childCases)->resolve(),
             'canFollowUp'    => $canFollowUp,
             'canClose'       => $canClose,
+            // A record without its outlet (saved before the form asked, or from the phone): the outlets it can go under.
+            'outletOptions'  => !$submission->lead_id && $this->recordService->canSetOutlet($submission, $user)
+                ? $this->outletOptions()
+                : null,
             'responses'      => [
                 'sections'     => ResponseSectionResource::collection($responseSections)->resolve(),
                 'fieldCount'   => $responseFieldCount,
@@ -1038,7 +1136,7 @@ class FormController extends Controller
                 'sections'    => ResponseSectionResource::collection($round['sections'])->resolve(),
             ])->values(),
             'timeline'       => [
-                'submitted_on'   => $submission->created_at->format('d M'),
+                'submitted_on'   => $submission->created_at->format('j M'),
                 'stages'         => ApprovalStageResource::collection($blockingStages)->resolve(),
                 // Nothing further down the chain is "in progress" once the case
                 // is no longer pending.
@@ -1083,14 +1181,21 @@ class FormController extends Controller
 
         $submission = FormSubmission::with(['form', 'approvals'])->findOrFail($id);
 
+        // Files are kept only for the fields this person's section fills
+        // right now — never for someone else's fields, and nothing at all
+        // from someone who cannot act on this stage.
         $uploads   = app(FormUploadService::class);
-        $byElement = $uploads->bundledFiles($request);
+        $editable  = $this->approvalService->editableFieldIds($submission, auth()->user());
+        $byElement = array_intersect_key($uploads->bundledFiles($request), array_flip($editable));
 
-        // Placeholder values so a mandatory `file` field in this stage passes;
-        // the real ones are written once the stage is accepted.
-        $updates = array_merge(
-            $uploads->keyAnswers(json_decode($request->form_data, true) ?: []),
-            $uploads->pendingAnswers($byElement)
+        // A file field answers with the posted files' names for now, so a
+        // mandatory one in this stage passes; the real values are written once
+        // the stage is accepted.
+        [$updates, $byElement] = $uploads->trustedFileAnswers(
+            json_decode($request->form_data, true) ?: [],
+            $byElement,
+            $this->schemaService->normalize(optional($submission->form)->form_elements),
+            $submission
         );
 
         $result = $this->approvalService->completeFill($submission, auth()->user(), $updates, $this->assigneeIdsFrom($request));
@@ -1107,20 +1212,21 @@ class FormController extends Controller
             return redirect()->route('form.records.show', $id);
         }
 
+        if (!$result['ok']) {
+            // Refused: nothing was saved, so no attachment may be written
+            // either — the rows would claim an answer that never changed.
+            alert()->error('Not saved', $result['message'])->showConfirmButton();
+
+            return redirect()->route('form.records.show', $id)->withErrors($result['errors'] ?? []);
+        }
+
         // Files last, like IFE, and only once the stage is accepted.
         $submission->refresh();
         $keep    = $uploads->keptBySnapshot($byElement, $submission->form_elements ?? []);
         $answers = $uploads->storeFor($submission, $keep, auth()->id());
         $uploads->applyToSnapshot($submission, $answers);
 
-        if ($result['ok']) {
-            alert()->success('Section submitted', $result['message'])->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
-        } else {
-            alert()->error('Not saved', $result['message'])->showConfirmButton();
-            if (!empty($result['errors'])) {
-                return redirect()->route('form.records.show', $id)->withErrors($result['errors']);
-            }
-        }
+        alert()->success('Section submitted', $result['message'])->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
 
         return redirect()->route('form.records.show', $id);
     }

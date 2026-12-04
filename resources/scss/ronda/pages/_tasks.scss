@@ -11,6 +11,11 @@
 
     &__tabs {
         gap: 24px;
+
+        // Eight statuses fit a small laptop without a scrollbar.
+        @media (min-width: 768px) and (max-width: 1099.98px) {
+            gap: 16px;
+        }
     }
 
     &__toolbar {
@@ -212,6 +217,33 @@
 .task-table {
     min-width: 1080px;
 
+    // Narrower desktops: the columns give a little, so the table fits its panel at 1200px.
+    @media (max-width: 1279.98px) {
+        min-width: 960px;
+    }
+
+    // Small laptops and tablets: it scrolls sideways, with the actions pinned at the right.
+    @media (min-width: 768px) and (max-width: 1099.98px) {
+        min-width: 880px;
+
+        // The task keeps room for its title; the contact preview gives it up.
+        .task-table__task {
+            width: 30%;
+        }
+
+        .task-table__contact {
+            width: 24%;
+        }
+
+        .task-table__actions {
+            position: sticky;
+            right: 0;
+            z-index: 1;
+            background: $rd-panel;
+            box-shadow: -8px 0 12px -10px rgba(var(--rd-shade), 0.35);
+        }
+    }
+
     &__task {
         width: 26%;
     }
@@ -248,6 +280,8 @@
 
         .rd-mono {
             color: $rd-ink-2;
+            // A reference reads as one token; it never breaks at its hyphens.
+            white-space: nowrap;
         }
     }
 
@@ -354,6 +388,12 @@
     &.is-overdue &__date,
     &.is-overdue &__time {
         color: $rd-critical;
+    }
+
+    // At risk keeps the date plain and colours only its note.
+    &.is-at-risk &__time {
+        color: $rd-serious;
+        font-weight: 500;
     }
 }
 
@@ -581,6 +621,11 @@
         &.is-overdue .task-panel__date,
         &.is-overdue .task-panel__time {
             color: $rd-critical;
+        }
+
+        &.is-at-risk .task-panel__time {
+            color: $rd-serious;
+            font-weight: 500;
         }
     }
 
@@ -1090,6 +1135,17 @@
     &__when {
         padding-top: 14px;
         border-top: 1px solid $rd-line-soft;
+    }
+
+    // The due date of an overdue or at-risk task; the header chip says why.
+    &__late {
+        color: $rd-critical;
+        font-weight: 500;
+    }
+
+    &__close {
+        color: $rd-serious;
+        font-weight: 500;
     }
 
     &__remark {

@@ -64,48 +64,41 @@ class TaskListItemResource extends JsonResource
             'sub_subscribers' => $namesFor(6),
             'owners'          => $namesFor(4),
             'activities'      => TaskCommentResource::collection($comments)->resolve(),
-            'can'             => $this->permissionsFor($user),
+            'can'             => $this->resource->permissionsFor($user),
         ];
     }
 
-    /**
-     * What the signed-in user may do from the list. The controller actions
-     * still check their own permissions; these only decide what to show.
-     */
-    private function permissionsFor(User $user): array
-    {
-        $hasRole = fn (array $roles) => $this->users->whereIn('role', $roles)->where('user_id', $user->id)->isNotEmpty();
-        $status  = (int) $this->status;
-
-        return [
-            'edit'       => in_array($status, [1, 2, 3, 4, 8], true) && ($hasRole([1, 3, 4]) || $user->type === User::TYPE_ADMIN),
-            'delete'     => ($status === 1 && $hasRole([1, 4])) || ($status === 2 && $user->type === User::TYPE_MANAGER),
-            // A Keep-In-View task is brought back through its edit page.
-            'recycle'    => $status === 6 && ($hasRole([4]) || in_array($user->type, [User::TYPE_MANAGER, User::TYPE_USER], true)),
-            // An On Hold task is reactivated in place.
-            'reactivate' => $status === 8 && ($hasRole([2]) || in_array($user->type, [User::TYPE_MANAGER, User::TYPE_USER], true)),
-        ];
-    }
 
     /**
-     * How stale the task's last follow-up is: tone picks the Last contact
-     * chip's colour, label is what it says. A flagged task is always red.
+     * How long since the last follow-up: tone picks the Last contact chip's
+     * colour, label is what it says. Only follow-ups count, not the task
+     * being made or accepted, so a task nobody has contacted says so: grey
+     * on its first day, then amber, then red as it waits. A flagged task is
+     * always red.
      */
     private function aging(): array
     {
-        $last      = $this->last_follow_up ? strtotime($this->last_follow_up) : null;
-        $daysSince = $last ? (int) floor((time() - $last) / 86400) : null;
+        $daysSince   = fn ($at) => $at ? (int) floor((time() - strtotime((string) $at)) / 86400) : null;
+        $lastContact = $daysSince($this->comments->max('created_at'));
 
-        if ($daysSince === null) {
-            [$tone, $label] = ['warn', 'No contact'];
-        } elseif ($daysSince <= 1) {
-            [$tone, $label] = ['good', $daysSince === 0 ? 'Today' : 'Yesterday'];
-        } elseif ($daysSince <= 3) {
-            [$tone, $label] = ['good', $daysSince . ' days ago'];
-        } elseif ($daysSince <= 7) {
-            [$tone, $label] = ['warn', $daysSince . ' days ago'];
+        if ($lastContact === null) {
+            $waiting = $daysSince($this->creation_date ?: $this->created_at) ?? 0;
+
+            if ($waiting <= 1) {
+                [$tone, $label] = ['none', 'No contact yet'];
+            } elseif ($waiting <= 7) {
+                [$tone, $label] = ['warn', 'No contact · ' . $waiting . ' days'];
+            } else {
+                [$tone, $label] = ['danger', 'No contact · ' . $waiting . ' days'];
+            }
+        } elseif ($lastContact <= 1) {
+            [$tone, $label] = ['good', $lastContact === 0 ? 'Today' : 'Yesterday'];
+        } elseif ($lastContact <= 3) {
+            [$tone, $label] = ['good', $lastContact . ' days ago'];
+        } elseif ($lastContact <= 7) {
+            [$tone, $label] = ['warn', $lastContact . ' days ago'];
         } else {
-            [$tone, $label] = ['danger', 'Stale · ' . $daysSince . ' days'];
+            [$tone, $label] = ['danger', 'Stale · ' . $lastContact . ' days'];
         }
 
         if ($this->alert == 2) {
@@ -116,8 +109,8 @@ class TaskListItemResource extends JsonResource
     }
 
     /**
-     * The due date and time apart, for the list's Due column. Overdue is
-     * TaskRisk's rule: past due while the task is still New or In Progress.
+     * The due date and time apart, for the list's Due column, with
+     * TaskRisk's flag: overdue, or at risk with the reason.
      */
     private function due(): ?array
     {
@@ -127,10 +120,14 @@ class TaskListItemResource extends JsonResource
             return null;
         }
 
+        $flag = TaskRisk::fromConfig()->flag($this->resource, now());
+
         return [
-            'date'    => $at->format('j M Y'),
-            'time'    => $this->due_time ? $at->format('g:i A') : null,
-            'overdue' => in_array((int) $this->status, TaskRisk::OPEN_STATUSES, true) && $at->isPast(),
+            'date'        => $at->format('j M Y'),
+            'time'        => $this->due_time ? $at->format('g:i A') : null,
+            'overdue'     => ($flag['level'] ?? null) === TaskRisk::OVERDUE,
+            'at_risk'     => ($flag['level'] ?? null) === TaskRisk::AT_RISK,
+            'risk_reason' => $flag['reason'] ?? null,
         ];
     }
 

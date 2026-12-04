@@ -1,4 +1,5 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
+import clsx from 'clsx';
 import { useEffect, useState, type ReactNode } from 'react';
 import DocumentList from '@/Components/documents/DocumentList';
 import Field from '@/Components/form/Field';
@@ -6,13 +7,14 @@ import TextInput from '@/Components/form/TextInput';
 import SurfacePage from '@/Components/surface/SurfacePage';
 import ActivityComposer from '@/Components/tasks/ActivityComposer';
 import ActivityTimeline from '@/Components/tasks/ActivityTimeline';
-import TaskActions from '@/Components/tasks/TaskActions';
+import TaskActions, { nextAction } from '@/Components/tasks/TaskActions';
 import TaskLeadDetails from '@/Components/tasks/TaskLeadDetails';
 import TaskProgress from '@/Components/tasks/TaskProgress';
 import { taskPeopleNames } from '@/Components/tasks/taskPeople';
 import ImageLightbox from '@/Components/ui/ImageLightbox';
 import SafeHtml from '@/Components/ui/SafeHtml';
 import AppLayout from '@/Layouts/AppLayout';
+import { formatDateAndTime, isoDay } from '@/lib/dates';
 import { formatMoney } from '@/lib/format';
 import { markActivitiesRead } from '@/lib/taskActivity';
 import type { TaskActionFlags, TaskActivity, TaskDetail, TaskFilters } from '@/types/tasks';
@@ -23,29 +25,23 @@ interface ShowTaskProps {
     /** Newest first. */
     activities: TaskActivity[];
     actions: TaskActionFlags;
+    /** Edit task is offered (also how a Keep-In-View task comes back). */
+    canEdit: boolean;
     /** "comment" (the outlet's "Open the chat" link) puts the cursor in the follow-up box. */
     mode: string;
     filters: TaskFilters;
 }
 
-const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-const TIME = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
-
-/** "27 Oct 2026, 5:00 pm" from a date and an optional time; null when there is no date. */
+/** "27 Oct 2026, 5:00 PM" from a date and an optional time; null when there is no date. */
 function when(date: string | null, time: string | null): string | null {
-    if (!date) return null;
-    const day = new Date(`${date.slice(0, 10)}T${time ? time.slice(0, 8) : '00:00:00'}`);
-    if (Number.isNaN(day.getTime())) return date;
-    return time
-        ? `${DAY.format(day)}, ${TIME.format(day).replace(/\s?([AP]M)$/i, (_, half: string) => ` ${half.toUpperCase()}`)}`
-        : DAY.format(day);
+    return formatDateAndTime(date, time) || null;
 }
 
 /**
  * A task: where it is and who moves it on, its follow-ups (the thing done
  * most here) beside its details, read as facts rather than a disabled form.
  */
-export default function ShowTask({ task, activities, actions, mode, filters }: ShowTaskProps) {
+export default function ShowTask({ task, activities, actions, canEdit, mode, filters }: ShowTaskProps) {
     const [photo, setPhoto] = useState<string | null>(null);
     const names = taskPeopleNames(task);
 
@@ -61,7 +57,20 @@ export default function ShowTask({ task, activities, actions, mode, filters }: S
                     task={task}
                     listHref={route('tasks.index2', filters)}
                     trail={[{ label: task.reference }]}
-                    actions={<TaskActions taskId={task.id} actions={actions} names={names} filters={filters} />}
+                    actions={
+                        <>
+                            {canEdit && (
+                                <Link
+                                    href={route('tasks.edit', { ...filters, id: task.id })}
+                                    className="rd-btn rd-btn--lg"
+                                >
+                                    <i className="mdi mdi-pencil-outline" aria-hidden="true" />
+                                    Edit task
+                                </Link>
+                            )}
+                            <TaskActions taskId={task.id} actions={actions} names={names} filters={filters} />
+                        </>
+                    }
                 />
 
                 <TaskProgress status={task.status} actions={actions} names={names} />
@@ -76,6 +85,7 @@ export default function ShowTask({ task, activities, actions, mode, filters }: S
                             activities={activities}
                             focusComposer={mode === 'comment'}
                             onImageClick={setPhoto}
+                            stepLeads={nextAction(actions) !== null}
                         />
                     </section>
 
@@ -94,7 +104,18 @@ export default function ShowTask({ task, activities, actions, mode, filters }: S
                             </dl>
                             <dl className="rd-facts task-details__when">
                                 <Fact label="Starts">{when(task.start_date, task.start_time)}</Fact>
-                                <Fact label="Due">{when(task.due_date, task.due_time)}</Fact>
+                                <Fact label="Due">
+                                    {task.due_date && (
+                                        <span
+                                            className={clsx(
+                                                task.risk?.level === 'overdue' && 'task-details__late',
+                                                task.risk?.level === 'at_risk' && 'task-details__close',
+                                            )}
+                                        >
+                                            {when(task.due_date, task.due_time)}
+                                        </span>
+                                    )}
+                                </Fact>
                                 <Fact label="Appointment">{when(task.appointment_date, task.appointment_time)}</Fact>
                                 <Fact label="Invoice no.">
                                     {task.invoice_no && <span className="rd-mono">{task.invoice_no}</span>}
@@ -151,10 +172,12 @@ interface ActivityPaneProps {
     activities: TaskActivity[];
     focusComposer: boolean;
     onImageClick: (src: string) => void;
+    /** The header has a status step as the main button, so Save follow-up steps back. */
+    stepLeads: boolean;
 }
 
 /** Log a follow-up (and, while In Progress, move the due date) and read the timeline. */
-function ActivityPane({ task, activities, focusComposer, onImageClick }: ActivityPaneProps) {
+function ActivityPane({ task, activities, focusComposer, onImageClick, stepLeads }: ActivityPaneProps) {
     const [dueDate, setDueDate] = useState('');
     const [dueTime, setDueTime] = useState('');
     const canMoveDue = task.status === 2;
@@ -178,6 +201,7 @@ function ActivityPane({ task, activities, focusComposer, onImageClick }: Activit
             <ActivityComposer
                 taskId={task.id}
                 onSaved={saved}
+                secondary={stepLeads}
                 extra={canMoveDue ? { task_due_date: dueDate, task_due_time: dueTime } : undefined}
             >
                 {canMoveDue && (
@@ -186,7 +210,7 @@ function ActivityPane({ task, activities, focusComposer, onImageClick }: Activit
                             <TextInput
                                 id="new_due_date"
                                 type="date"
-                                min={new Date().toLocaleDateString('en-CA')}
+                                min={isoDay()}
                                 value={dueDate}
                                 onChange={(event) => setDueDate(event.target.value)}
                             />

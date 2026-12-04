@@ -9,6 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { formatPhone, phoneHref } from '@/lib/phone';
 import { taskStatusChip, taskStatusLabel } from '@/lib/taskStatus';
 import type { TaskFilters, TaskListItem } from '@/types/tasks';
+import { dueNote } from './TaskRow';
 
 type Tab = 'activity' | 'details';
 
@@ -161,22 +162,20 @@ function split(when: string | null): [string, string] | null {
 
 /** The appointment and the due date, side by side. */
 function Upcoming({ task }: { task: TaskListItem }) {
-    const due = task.due
-        ? ([
-              task.due.date,
-              task.due.overdue ? ['Overdue', task.due.time].filter(Boolean).join(' · ') : (task.due.time ?? ''),
-          ] as [string, string])
-        : null;
+    const due = task.due ? ([task.due.date, dueNote(task.due)] as [string, string]) : null;
 
-    const cells: { label: string; when: [string, string] | null; overdue?: boolean }[] = [
+    const cells: { label: string; when: [string, string] | null; overdue?: boolean; atRisk?: boolean }[] = [
         { label: 'Appointment', when: split(task.appointment) },
-        { label: 'Due', when: due, overdue: task.due?.overdue },
+        { label: 'Due', when: due, overdue: task.due?.overdue, atRisk: task.due?.at_risk },
     ];
 
     return (
         <dl className="task-panel__upcoming">
             {cells.map((cell) => (
-                <div key={cell.label} className={clsx('task-panel__when', cell.overdue && 'is-overdue')}>
+                <div
+                    key={cell.label}
+                    className={clsx('task-panel__when', cell.overdue && 'is-overdue', cell.atRisk && 'is-at-risk')}
+                >
                     <dt>{cell.label}</dt>
                     {cell.when ? (
                         <dd>

@@ -357,6 +357,22 @@
     }
 }
 
+// An option with a detail (a product and its price): the detail sits at the right, muted.
+.rs-option {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+
+    &__detail {
+        flex-shrink: 0;
+        color: $rd-muted;
+        font-size: 13px;
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
+    }
+}
+
 // FileDropzone
 .file-dropzone {
     display: flex;

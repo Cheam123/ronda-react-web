@@ -266,7 +266,8 @@ html #nprogress .bar {
         text-overflow: ellipsis;
         white-space: nowrap;
 
-        @media (max-width: 1199.98px) {
+        // Under 1280px the nav needs the room (an admin's Admin link ran under Find).
+        @media (max-width: 1279.98px) {
             display: none;
         }
     }
@@ -444,7 +445,8 @@ html #nprogress .bar {
         font: 500 12px/1.2 $rd-mono;
     }
 
-    @media (max-width: 1199.98px) {
+    // Just the magnifier under 1280px, where the nav needs the room.
+    @media (max-width: 1279.98px) {
         width: 44px;
         height: 44px;
         justify-content: center;

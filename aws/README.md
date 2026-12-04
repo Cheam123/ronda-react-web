@@ -7,7 +7,7 @@ Ronda runs in **Asia Pacific (Sydney), ap-southeast-2**. Besides EC2, RDS, S3, C
 | **Amazon SQS** | Background jobs (push notifications, emails, area lookups) wait in the `ronda-jobs` queue and a worker on the server runs them, so a slow or failing job never holds up or rolls back a rep's save. Jobs that crash the worker end up in `ronda-jobs-dlq`. |
 | **Amazon EventBridge Scheduler** | Starts the timed jobs (Morning Round-Up at 07:00, hourly risk check, nightly clean-ups) by putting a message on the queue, instead of relying on the server's crontab. |
 | **Amazon SES** | Sends Ronda's emails: new users' sign-in details, account-deletion requests, and the Morning Round-Up to managers. |
-| **Amazon CloudWatch** | Collects the app, web server and worker logs, server memory and disk, and Claude token use; ten alarms watch them, and a dashboard shows them. Ronda's own System health page (admins) reads the same data. |
+| **Amazon CloudWatch** | Collects the app, web server and worker logs, server memory and disk, and Claude token use; three alarms watch them, and a dashboard shows them. Ronda's own System health page (admins) reads the same data. |
 | **AWS Lambda** | `ronda-uptime` opens `https://ronda.asia/up` every 5 minutes from outside the server and emails you when the site goes down or comes back. `ronda-error-alerts` emails a short summary of each new app error: the message, where it happened and which page failed. |
 | **Amazon DynamoDB** | Table `ronda-alert-state`: what the two Lambdas remember between runs (whether the site was already down, which errors were already emailed). |
 | **Amazon SNS** | Emails you when an alarm goes off or recovers, the site goes down or an error happens (topic `ronda-alerts`). |
@@ -143,7 +143,7 @@ Then create a staff account in Users → Create: the new person gets their sign-
 
 ## 5. CloudWatch: logs, metrics and alarms
 
-Done when Ronda's logs show up in CloudWatch, the nine alarms exist, and a test error sends you an alarm email and then an OK email. Do this after step 2, so the queues exist for their alarms.
+Done when Ronda's logs show up in CloudWatch, the three alarms exist, and a test error sends you an alarm email and then an OK email.
 
 ### Part A: on the server (SSH terminal)
 
@@ -203,9 +203,9 @@ Then write one test error, so the `LaravelErrors` metric exists for the alarm in
 cd /var/www/ronda && php artisan tinker --execute="Log::error('Alarm test from the CloudWatch setup');"
 ```
 
-### Part D: nine alarms
+### Part D: three alarms
 
-Each alarm emails you through `ronda-alerts` when something goes wrong, and again when it's back to normal. The wizard is the same for all nine:
+Each alarm emails you through `ronda-alerts` when something goes wrong, and again when it's back to normal. The wizard is the same for all three:
 
 1. CloudWatch → **Alarms → All alarms** → **Create alarm** → **Select metric**.
 2. On the **Browse** tab, click through as the "Find the metric" column says, tick the one row, then **Select metric**.
@@ -215,21 +215,13 @@ Each alarm emails you through `ronda-alerts` when something goes wrong, and agai
 6. *Notification*: **In alarm** → **Select an existing SNS topic** → `ronda-alerts`. Click **Add notification**, choose **OK** → `ronda-alerts` → **Next**.
 7. **Alarm name** from the table → **Next** → **Create alarm**.
 
-| Alarm name | Find the metric (Browse tab) | Statistic | Period | Alarm when | Datapoints |
-|---|---|---|---|---|---|
-| `ronda-ec2-status` | EC2 → Per-Instance Metrics → your instance's **StatusCheckFailed** | Maximum | 5 minutes | Greater/Equal **1** | 1 out of 1 |
-| `ronda-ec2-cpu` | EC2 → Per-Instance Metrics → your instance's **CPUUtilization** | Average | 5 minutes | Greater **80** | 3 out of 3 |
-| `ronda-ec2-memory` | CWAgent → InstanceId → **mem_used_percent** | Average | 5 minutes | Greater **85** | 3 out of 3 |
-| `ronda-ec2-disk` | CWAgent → InstanceId → **disk_used_percent** | Maximum | **1 minute** | Greater **80** | 1 out of 1 |
-| `ronda-rds-cpu` | RDS → Per-Database Metrics → your database's **CPUUtilization** | Average | 5 minutes | Greater **80** | 3 out of 3 |
-| `ronda-rds-storage` | RDS → Per-Database Metrics → your database's **FreeStorageSpace** | Minimum | 5 minutes | Lower **2147483648** (2 GB, in bytes) | 1 out of 1 |
-| `ronda-dlq-messages` | SQS → Queue Metrics → `ronda-jobs-dlq` **ApproximateNumberOfMessagesVisible** | Maximum | 5 minutes | Greater/Equal **1** | 1 out of 1 |
-| `ronda-queue-stuck` | SQS → Queue Metrics → `ronda-jobs` **ApproximateAgeOfOldestMessage** | Maximum | 5 minutes | Greater **300** (seconds) | 2 out of 2 |
-| `ronda-laravel-errors` | Ronda → Metrics with no dimensions → **LaravelErrors** | Sum | **1 minute** | Greater/Equal **1** | 1 out of 1 |
+| Alarm name | Why this one | Find the metric (Browse tab) | Statistic | Period | Alarm when | Datapoints |
+|---|---|---|---|---|---|---|
+| `ronda-laravel-errors` | The app is throwing errors. Viva demos 1 and 7 set it off | Ronda → Metrics with no dimensions → **LaravelErrors** | Sum | **1 minute** | Greater/Equal **1** | 1 out of 1 |
+| `ronda-ec2-memory` | The likeliest real failure on a 1 GB server | CWAgent → InstanceId → **mem_used_percent** | Average | 5 minutes | Greater **85** | 3 out of 3 |
+| `ronda-ec2-disk` | The disk filling up. Viva demo 3 sets it off | CWAgent → InstanceId → **disk_used_percent** | Maximum | **1 minute** | Greater **80** | 1 out of 1 |
 
-`ronda-ec2-disk` and `ronda-laravel-errors` use a 1-minute period (their data arrives every minute), so they react within a couple of minutes: that is what makes them demonstrable live. The viva demo script is in the plan doc.
-
-The tenth alarm (`ronda-lambda-errors`) and the dashboard come in step 6, once the Lambdas exist. Ten is the free tier's limit, and Ronda's System health page shows every alarm whose name starts with `ronda-`.
+The two 1-minute alarms react within a couple of minutes (their data arrives every minute), which is what makes them demonstrable live. The site or server going down is covered by the uptime Lambda in step 6, which emails without an alarm. More alarms (CPU, the database, the job queue) can be added the same way later: the free tier allows ten, and Ronda's System health page shows every alarm whose name starts with `ronda-`. The dashboard comes in step 6, once the Lambdas exist.
 
 ### Part E: test
 
@@ -267,16 +259,14 @@ curl -s https://ronda.asia/up
 
 7. **Send it Laravel's errors.** CloudWatch → Log groups → `/ronda/laravel` → **Subscription filters** tab → Create → **Create Lambda subscription filter**: function `ronda-error-alerts`, log format **Other**, subscription filter pattern `?"production.ERROR" ?"production.CRITICAL" ?"production.ALERT" ?"production.EMERGENCY"`, filter name `ronda-error-alerts` → **Start streaming**. The console gives CloudWatch Logs permission to call the function.
 
-8. **The tenth alarm**, with the wizard from step 5 Part D: name `ronda-lambda-errors`, Browse **Lambda → Across All Functions → Errors** (listed once a function has run), Statistic **Sum**, Greater/Equal **1**, Datapoints 1 out of 1.
-
-9. **The dashboard.** On your PC, open `aws/cloudwatch/dashboard.json` in Notepad and use Replace All (Ctrl+H) in this order:
+8. **The dashboard.** On your PC, open `aws/cloudwatch/dashboard.json` in Notepad and use Replace All (Ctrl+H) in this order:
    - `DB_INSTANCE_ID` → your RDS DB identifier (first, since it contains `INSTANCE_ID`)
    - `INSTANCE_ID` → your EC2 instance ID (`i-…`)
    - `ACCOUNT_ID` → your account ID (12 digits)
 
    Then CloudWatch → **Dashboards → Create dashboard** → name `Ronda` → Create dashboard → close the "Add widget" box → **Actions → View/edit source** → delete everything in the box, paste the file → **Update** → **Save**.
 
-10. **Check both:**
+9. **Check both:**
    - Error email: run this, and within a minute or two an email "Ronda error: Error email test" arrives. Run it again straight away: no second email for 15 minutes.
 
 ```bash

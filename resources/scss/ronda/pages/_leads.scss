@@ -6,6 +6,19 @@
 .lead-table {
     min-width: 1120px;
 
+    // Narrower desktops: the columns give a little instead of scrolling.
+    @media (max-width: 1279.98px) {
+        min-width: 0;
+    }
+
+    // Small laptops and tablets: Customer ID and Mobile step out (both are on
+    // the outlet page), so the rest fits without scrolling sideways.
+    @media (min-width: 768px) and (max-width: 1199.98px) {
+        .lead-table__wide-only {
+            display: none;
+        }
+    }
+
     &__id {
         color: $rd-body;
         font-size: 13px;
@@ -37,6 +50,7 @@
     align-items: start;
     gap: 24px;
 
+    &__main,
     &__aside {
         display: flex;
         flex-direction: column;
@@ -146,6 +160,39 @@
 
 }
 
+// The Forms tab: what it lists and Fill a form, then the records.
+.lead-forms {
+    &__bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        padding: 14px 24px;
+        border-bottom: 1px solid $rd-line-soft;
+    }
+
+    &__table {
+        min-width: 640px;
+    }
+}
+
+// The outlet's background (profile, needs, area, remark, documents): two
+// panels a row, each pair the same height; a last panel on its own spans both.
+.lead-background {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+
+    > :last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+
+    @media (max-width: 767.98px) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 .lead-card {
     gap: 14px;
 
@@ -172,7 +219,7 @@
 
 .lead-profile {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
 
     &__cell {
@@ -881,6 +928,50 @@
         tfoot td:empty {
             display: none;
         }
+    }
+}
+
+// Add a product and Start from last order, under the lines.
+.order-lines__tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+// The outlet's last order, beside the form: what to repeat without recalling it.
+.order-last {
+    gap: 12px;
+
+    &__lines {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+
+        li {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 8px 0;
+            color: $rd-body;
+            font-size: 14px;
+
+            & + li {
+                border-top: 1px solid $rd-line-soft;
+            }
+        }
+
+        .rd-num {
+            flex-shrink: 0;
+            color: $rd-ink;
+            font-weight: 500;
+        }
+    }
+
+    &__note {
+        margin: 0;
+        color: $rd-muted;
+        font-size: 13px;
+        line-height: 1.45;
     }
 }
 

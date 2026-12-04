@@ -32,7 +32,7 @@ class LeadListResource extends JsonResource
             'assignee_id'        => $this->assign_to,
             'created_date'       => optional($this->created_at)->format('Y-m-d'),
             'created_label'      => optional($this->created_at)->format('j M Y'),
-            'created_time'       => optional($this->created_at)->format('h:i:s A'),
+            'created_time'       => optional($this->created_at)->format('g:i A'),
             // A lead with work still open (New .. KIV) cannot be deleted.
             'deletable'          => $this->tasks->whereIn('status', [1, 2, 3, 4, 5, 6])->isEmpty(),
             // A prospect gets one running task at a time; a customer any number.

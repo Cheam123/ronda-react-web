@@ -12,9 +12,10 @@ import { useFormFill } from '@/hooks/useFormFill';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { clearDraft, draftTime, readDraft, writeDraft, type FormDraft } from '@/lib/drafts';
 import { focusField } from '@/lib/focus';
+import { rememberAttachments } from '@/lib/forms/replay';
 import { renderTree } from '@/lib/forms/schema';
 import type { PageProps } from '@/types';
-import type { Answers, CaseLink, FormSchema, Person } from '@/types/forms';
+import type { Answers, CaseLink, FormSchema, OutletPicker, Person } from '@/types/forms';
 
 interface SubmissionFormProps {
     schema: FormSchema;
@@ -31,15 +32,21 @@ interface SubmissionFormProps {
     parentId?: number | null;
     /** The record this follows up on, fixed (when editing). */
     parentCase?: CaseLink | null;
+    /** A form whose records are about an outlet: the outlet comes first and must be chosen. */
+    outlet?: OutletPicker | null;
     submitLabel: string;
     onCancel: () => void;
     /** Keep the answers as a draft in this browser under this key (lib/drafts.ts), and offer them back. */
     draftKey?: string;
     /** Beside the form on wide screens: what happens after submitting. */
     aside?: ReactNode;
+    /** Editing a saved entry: answers left as they were skip the format checks. */
+    editing?: boolean;
 }
 
-/** Fill in a form: a title, the record it follows up on, and the fields, posted with attachments. */
+const NO_OUTLET = 'Choose the outlet this record is about.';
+
+/** Fill in a form: its outlet (when it asks), a title, the record it follows up on, and the fields, posted with attachments. */
 export default function SubmissionForm({
     schema,
     answers,
@@ -51,25 +58,39 @@ export default function SubmissionForm({
     parentOptions = [],
     parentId,
     parentCase,
+    outlet = null,
     submitLabel,
     onCancel,
     draftKey,
     aside,
+    editing = false,
 }: SubmissionFormProps) {
     const { component, props } = usePage<PageProps>();
     const serverErrors = props.errors;
-    const fill = useFormFill({ schema, initial: answers, deferredIds });
+    const fill = useFormFill({ schema, initial: answers, deferredIds, saved: editing ? answers : undefined });
     const tree = useMemo(() => renderTree(schema), [schema]);
     const [title, setTitle] = useState(recordTitle ?? '');
     const [parent, setParent] = useState(parentId ? String(parentId) : '');
+    const [lead, setLead] = useState(outlet?.lead_id ? String(outlet.lead_id) : '');
+    // Started from the outlet's page: its name shows as chosen until Change.
+    const [leadFixed, setLeadFixed] = useState(Boolean(outlet?.from_outlet && outlet.lead_id));
+    const [leadError, setLeadError] = useState<string | null>(null);
+    const leadName = outlet?.options.find((option) => String(option.value) === lead)?.label;
     const [sending, setSending] = useState(false);
     const [photo, setPhoto] = useState<string | null>(null);
     // A draft left from an earlier visit, offered until it is restored or discarded.
     const [offered, setOffered] = useState<FormDraft | null>(() => (draftKey ? readDraft(draftKey) : null));
 
-    const started = useRef(JSON.stringify([answers, recordTitle ?? '', parentId ? String(parentId) : '']));
+    const started = useRef(
+        JSON.stringify([
+            answers,
+            recordTitle ?? '',
+            parentId ? String(parentId) : '',
+            outlet?.lead_id ? String(outlet.lead_id) : '',
+        ]),
+    );
     const pickedFiles = Object.values(fill.files).some((picked) => picked.length > 0);
-    const dirty = pickedFiles || JSON.stringify([fill.answers, title, parent]) !== started.current;
+    const dirty = pickedFiles || JSON.stringify([fill.answers, title, parent, lead]) !== started.current;
 
     useUnsavedChanges(dirty, undefined, { keptAsDraft: Boolean(draftKey) });
 
@@ -77,13 +98,17 @@ export default function SubmissionForm({
     // but leave an offered draft alone until the user decides about it.
     useEffect(() => {
         if (!draftKey || offered || !dirty) return;
-        writeDraft(draftKey, { answers: fill.answers, title, parent, savedAt: Date.now() });
-    }, [draftKey, offered, dirty, fill.answers, title, parent]);
+        writeDraft(draftKey, { answers: fill.answers, title, parent, lead, savedAt: Date.now() });
+    }, [draftKey, offered, dirty, fill.answers, title, parent, lead]);
 
     const restore = (draft: FormDraft) => {
         Object.entries(draft.answers).forEach(([id, value]) => fill.setAnswer(id, value));
         setTitle(draft.title);
         setParent(draft.parent);
+        // An outlet chosen by opening the form from its page wins over the draft's.
+        if (draft.lead && !leadFixed && outlet?.options.some((option) => String(option.value) === draft.lead)) {
+            setLead(draft.lead);
+        }
         setOffered(null);
     };
 
@@ -99,11 +124,21 @@ export default function SubmissionForm({
     const submit = (event: FormEvent) => {
         event.preventDefault();
 
+        if (outlet && !lead) {
+            setLeadError(NO_OUTLET);
+            focusField('lead_id');
+            return;
+        }
+
         const firstProblem = fill.validate();
         if (firstProblem) {
             focusField(`field-${firstProblem}`);
             return;
         }
+
+        const files = fill.attachments();
+        // Kept in case the server asks who handles the next step first.
+        rememberAttachments(action, files);
 
         router.post(
             action,
@@ -112,7 +147,8 @@ export default function SubmissionForm({
                 form_data: JSON.stringify(fill.entries()),
                 record_title: title,
                 parent_submission_id: parent,
-                files: fill.attachments(),
+                ...(outlet ? { lead_id: lead } : {}),
+                files,
             },
             {
                 forceFormData: true,
@@ -159,7 +195,54 @@ export default function SubmissionForm({
                         </p>
                     )}
 
-                    <FormSection title="This record" intro="A title so you can find it again in My records.">
+                    <FormSection
+                        title="This record"
+                        intro={
+                            outlet
+                                ? 'The outlet it is about, and a title so you can find it again in My records.'
+                                : 'A title so you can find it again in My records.'
+                        }
+                    >
+                        {outlet &&
+                            (leadFixed && leadName ? (
+                                <div className="rd-field">
+                                    <span className="rd-field__label">Outlet</span>
+                                    <span className="form-fill__outlet">
+                                        <strong>{leadName}</strong>
+                                        <button
+                                            type="button"
+                                            className="rd-btn rd-btn--sm rd-btn--quiet"
+                                            onClick={() => setLeadFixed(false)}
+                                        >
+                                            Change
+                                        </button>
+                                    </span>
+                                </div>
+                            ) : (
+                                <Field
+                                    label="Outlet"
+                                    htmlFor="lead_id"
+                                    required
+                                    error={leadError ?? serverErrors.lead_id}
+                                >
+                                    <SearchSelect
+                                        id="lead_id"
+                                        placeholder="Choose the outlet"
+                                        invalid={Boolean(leadError ?? serverErrors.lead_id)}
+                                        options={outlet.options.map((option) => ({
+                                            value: option.value,
+                                            label: option.label,
+                                            detail: option.detail ?? undefined,
+                                        }))}
+                                        value={lead}
+                                        onChange={(value) => {
+                                            setLead(value);
+                                            setLeadError(null);
+                                        }}
+                                    />
+                                </Field>
+                            ))}
+
                         <Field
                             label="Title"
                             htmlFor="record_title"
@@ -170,7 +253,7 @@ export default function SubmissionForm({
                                 id="record_title"
                                 large
                                 maxLength={255}
-                                placeholder="e.g. Kopi Kita Bangsar, October price"
+                                placeholder={outlet ? 'e.g. October price' : 'e.g. Kopi Kita Bangsar, October price'}
                                 invalid={!!serverErrors.record_title}
                                 value={title}
                                 onChange={(event) => setTitle(event.target.value)}

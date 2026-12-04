@@ -88,6 +88,38 @@ class Recipe extends Model
         return $this->ingredients->every(fn (RecipeIngredient $ingredient) => (bool) optional($ingredient->product)->is_halal);
     }
 
+    /**
+     * Why an active drink can't become a Drink idea ("Decaf Blend is
+     * inactive"), or null when it can. MenuIdeas skips a drink with no
+     * products or with an inactive one. An inactive drink says so itself,
+     * so it gets null too.
+     */
+    public function notSuggestedReason(): ?string
+    {
+        if (!$this->is_active) {
+            return null;
+        }
+
+        if ($this->ingredients->isEmpty()) {
+            return 'It has no products';
+        }
+
+        $off = $this->ingredients
+            ->reject(fn (RecipeIngredient $ingredient) => (bool) optional($ingredient->product)->is_active)
+            ->map(fn (RecipeIngredient $ingredient) => optional($ingredient->product)->name ?? 'A removed product')
+            ->values()
+            ->all();
+
+        if ($off === []) {
+            return null;
+        }
+
+        $last  = array_pop($off);
+        $names = $off === [] ? $last : implode(', ', $off) . ' and ' . $last;
+
+        return $names . ($off === [] ? ' is inactive' : ' are inactive');
+    }
+
     /** RM for one serve, from each ingredient's share of its product's unit price. */
     public function costPerServe(): float
     {

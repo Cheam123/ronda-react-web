@@ -532,21 +532,13 @@ class FormSchemaService
                 $errors[$id] = $gpsError;
             }
 
-            // "Pick 2 to 4" was enforced only by the web page's own JavaScript,
-            // so any other client — the mobile app, a replayed request — could
-            // store as many options as it liked. The builder's rule has to hold
-            // wherever the answer comes from.
-            if (in_array($element['type'] ?? '', ['multi-choice', 'multi-select'], true)
-                && $visible && !$deferred && !$this->conditions->isEmptyValue($value)) {
-                $chosen = is_array($value) ? count(array_filter($value, fn ($v) => $v !== null && $v !== '')) : 1;
-                $min    = (int) ($element['min'] ?? 0);
-                $max    = (int) ($element['max'] ?? 0);
-                $label  = $element['label'] ?? 'This field';
-
-                if ($min > 0 && $chosen < $min) {
-                    $errors[$id] = $label . ': select at least ' . $min . ' option' . ($min === 1 ? '' : 's') . '.';
-                } elseif ($max > 0 && $chosen > $max) {
-                    $errors[$id] = $label . ': select no more than ' . $max . ' option' . ($max === 1 ? '' : 's') . '.';
+            // The builder's rules (pick limits, options, earliest date, formats)
+            // have to hold wherever the answer comes from — the web page, the
+            // mobile app, a replayed request. See valueError().
+            if ($visible && !$deferred && !isset($errors[$id])) {
+                $refusal = $this->valueError($element, $value, $stored[$id] ?? null);
+                if ($refusal !== null) {
+                    $errors[$id] = $refusal;
                 }
             }
 
@@ -642,6 +634,149 @@ class FormSchemaService
             ],
             'error' => null,
         ];
+    }
+
+    /**
+     * Why an answer breaks its field's own rules, or null when it keeps them:
+     * pick limits, the field's options, the earliest date, and the shape of an
+     * email, number, date or time. Empty answers pass (Required is checked on
+     * its own), as do Person, Location stamp and Attachment fields, which have
+     * checks of their own.
+     *
+     * The web page checks most of these too, but only to save a round trip:
+     * its form is posted with noValidate, and the mobile app or a replayed
+     * request skips it altogether, so the server is where they must hold.
+     *
+     * An answer left as it was stored passes: an option renamed since, or a
+     * date that was far enough ahead when it was picked, must not stop the
+     * rest of an edit from saving.
+     */
+    public function valueError(array $element, $value, $stored = null): ?string
+    {
+        if ($this->conditions->isEmptyValue($value)) {
+            return null;
+        }
+
+        if (!$this->conditions->isEmptyValue($stored) && $this->sameAnswer($value, $stored)) {
+            return null;
+        }
+
+        $type  = $element['type'] ?? 'text';
+        $label = $element['label'] ?? 'This field';
+
+        switch ($type) {
+            case 'multi-choice':
+            case 'multi-select':
+            case 'checkbox':
+                $chosen = array_values(array_filter(
+                    is_array($value) ? $value : [$value],
+                    fn ($v) => $v !== null && $v !== ''
+                ));
+                if (!$this->allOffered($element, $chosen)) {
+                    return $label . ': choose from the options given.';
+                }
+                if ($type === 'checkbox') {
+                    return null;
+                }
+
+                $min = (int) ($element['min'] ?? 0);
+                $max = (int) ($element['max'] ?? 0);
+                if ($min > 0 && count($chosen) < $min) {
+                    return $label . ': select at least ' . $min . ' option' . ($min === 1 ? '' : 's') . '.';
+                }
+                if ($max > 0 && count($chosen) > $max) {
+                    return $label . ': select no more than ' . $max . ' option' . ($max === 1 ? '' : 's') . '.';
+                }
+
+                return null;
+
+            case 'select':
+                return is_scalar($value) && $this->allOffered($element, [$value])
+                    ? null
+                    : $label . ': choose one of the options given.';
+
+            case 'email':
+                return is_string($value) && filter_var(trim($value), FILTER_VALIDATE_EMAIL) !== false
+                    ? null
+                    : $label . ': enter an email address, like name@example.com.';
+
+            case 'number':
+                return is_numeric($value) && is_finite((float) $value)
+                    ? null
+                    : $label . ': enter a number.';
+
+            case 'time':
+                return is_string($value) && preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', trim($value))
+                    ? null
+                    : $label . ': enter a time, like 14:30.';
+
+            case 'date':
+                $date = is_string($value) ? \DateTime::createFromFormat('!Y-m-d', trim($value)) : false;
+                if (!$date || $date->format('Y-m-d') !== trim($value)) {
+                    return $label . ': enter a date, like ' . Carbon::today()->format('Y-m-d') . '.';
+                }
+
+                $minDays = (int) ($element['min_days'] ?? 0);
+                if ($minDays > 0) {
+                    $earliest = Carbon::today()->addDays($minDays);
+                    if (Carbon::parse(trim($value))->lt($earliest)) {
+                        return $label . ': choose ' . $earliest->format('j M Y') . ' or later.';
+                    }
+                }
+
+                return null;
+        }
+
+        return null;
+    }
+
+    /**
+     * Every option a choice field offers, categories flattened (the
+     * TypeScript twin is optionList() in resources/js/lib/forms/schema.ts).
+     *
+     * @return array<string>
+     */
+    public function optionList(array $element): array
+    {
+        $options = [];
+
+        foreach ($element['values'] ?? [] as $value) {
+            if (is_array($value)) {
+                foreach ($value['options'] ?? [] as $option) {
+                    if ($option !== null && $option !== '') {
+                        $options[] = (string) $option;
+                    }
+                }
+            } elseif ($value !== null && $value !== '') {
+                $options[] = (string) $value;
+            }
+        }
+
+        return $options;
+    }
+
+    /** Whether every chosen value is one of the field's options. */
+    private function allOffered(array $element, array $chosen): bool
+    {
+        $offered = array_flip($this->optionList($element));
+
+        foreach ($chosen as $value) {
+            if (!is_scalar($value) || !isset($offered[(string) $value])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** Two answers that mean the same thing (a list in the same order, or one value). */
+    private function sameAnswer($a, $b): bool
+    {
+        if (is_array($a) || is_array($b)) {
+            return json_encode(array_values((array) $a)) === json_encode(array_values((array) $b));
+        }
+
+        return (string) $a === (string) $b;
     }
 
     /**

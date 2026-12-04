@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { isEmptyValue, resolveVisibility } from '@/lib/forms/conditions';
-import { isField } from '@/lib/forms/schema';
+import { answerProblem, isField } from '@/lib/forms/schema';
 import type { AnswerValue, Answers, FieldElement, FormSchema } from '@/types/forms';
 
 /** What a file field answers while new files wait to be posted with the form. */
@@ -15,6 +15,8 @@ interface UseFormFillOptions {
     deferredIds?: string[];
     /** Only these fields are collected (a Handler's section); all when omitted. */
     scopeIds?: string[];
+    /** The answers an edit starts from: one left unchanged skips the format checks. */
+    saved?: Answers;
 }
 
 export interface FilledEntry {
@@ -30,7 +32,7 @@ export interface FilledEntry {
  * visibility, and the same checks the old pages ran before posting. The
  * server validates again; this only saves a round trip.
  */
-export function useFormFill({ schema, initial, deferredIds = [], scopeIds }: UseFormFillOptions) {
+export function useFormFill({ schema, initial, deferredIds = [], scopeIds, saved }: UseFormFillOptions) {
     const [answers, setAnswers] = useState<Answers>(initial);
     const [files, setFileMap] = useState<Record<string, File[]>>({});
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -92,18 +94,19 @@ export function useFormFill({ schema, initial, deferredIds = [], scopeIds }: Use
                 return;
             }
 
-            if (element.type === 'multi-choice' || element.type === 'multi-select') {
-                const count = Array.isArray(value) ? value.length : 0;
-                const min = parseInt(String(element.min ?? ''), 10) || 0;
-                const max = parseInt(String(element.max ?? ''), 10) || 0;
-                if (min && count < min) found[element.id] = `Please select at least ${min} option(s)`;
-                else if (max && count > max) found[element.id] = `Please select no more than ${max} option(s)`;
-            }
+            if (isEmptyValue(value)) return;
+
+            // An answer an edit leaves as it was saved passes, as on the server:
+            // a date that was far enough ahead when picked must not block it.
+            if (saved && JSON.stringify(value) === JSON.stringify(saved[element.id] ?? null)) return;
+
+            const problem = answerProblem(element, value);
+            if (problem) found[element.id] = problem;
         });
 
         setErrors(found);
         return Object.keys(found)[0] ?? null;
-    }, [fields, visibility, valueOf]);
+    }, [fields, visibility, valueOf, saved]);
 
     /** Every collected field, hidden ones posted empty (the submit / edit payload). */
     const entries = useCallback(

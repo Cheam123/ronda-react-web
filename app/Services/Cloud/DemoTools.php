@@ -63,7 +63,7 @@ class DemoTools
             'enabled'        => self::enabled(),
             'outage_minutes' => self::outageMinutes(),
             'outage_until'   => $until?->toIso8601String(),
-            'outage_label'   => $until?->setTimezone(config('app.timezone'))->format('g:i a'),
+            'outage_label'   => $until?->setTimezone(config('app.timezone'))->format('g:i A'),
             'queue'          => self::hasQueue(),
         ];
     }

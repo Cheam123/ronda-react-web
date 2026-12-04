@@ -1,4 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
+import clsx from 'clsx';
 import PageHeader from '@/Components/surface/PageHeader';
 import SurfacePage from '@/Components/surface/SurfacePage';
 import { useAuth } from '@/hooks/useAuth';
@@ -12,8 +13,9 @@ import MyWeek from './Partials/MyWeek';
 import NeedsAttention from './Partials/NeedsAttention';
 import TeamTable from './Partials/TeamTable';
 import TodayPanel from './Partials/TodayPanel';
+import TodaysRound from './Partials/TodaysRound';
 import TrendChart from './Partials/TrendChart';
-import type { DailyDigest, DashboardSummary, TeamMember } from './types';
+import type { DailyDigest, DashboardSummary, TeamMember, TodaysRound as Round } from './types';
 
 interface DashboardProps {
     /** Admins and Managers get the team view; a Field Rep sees their own work. */
@@ -24,6 +26,8 @@ interface DashboardProps {
     digest: DailyDigest | null;
     digestStatus: string | null;
     risk: { hours: number; percent: number };
+    /** A Field Rep's outlets with a follow-up due; null on the team view. */
+    round: Round | null;
 }
 
 function greeting(): string {
@@ -40,6 +44,13 @@ function headline(overdue: number, atRisk: number): string {
     if (atRisk === 0) return `${tasks(overdue)} overdue.`;
     if (overdue === 0) return `${tasks(atRisk)} at risk.`;
     return `${tasks(overdue)} overdue and ${atRisk} ${atRisk === 1 ? 'is' : 'are'} at risk.`;
+}
+
+/** "3 outlets on today's round, 1 visited." */
+function roundLine(round: Round): string {
+    if (round.total === 0) return 'No follow-ups due today.';
+    const outlets = `${round.total} ${round.total === 1 ? 'outlet' : 'outlets'} on today's round`;
+    return round.visited > 0 ? `${outlets}, ${round.visited} visited.` : `${outlets}.`;
 }
 
 /** "3 tasks are overdue and 5 are at risk, spread across 4 people." */
@@ -60,7 +71,15 @@ function teamHeadline(overdue: number, atRisk: number, team: TeamMember[]): stri
  * then the 14-day chart and field output. A Field Rep: their Needs attention
  * list, with their last 7 days beside it.
  */
-export default function Dashboard({ isTeam, showViewTabs, summary, digest, digestStatus, risk }: DashboardProps) {
+export default function Dashboard({
+    isTeam,
+    showViewTabs,
+    summary,
+    digest,
+    digestStatus,
+    risk,
+    round,
+}: DashboardProps) {
     const { currency } = usePage<PageProps>().props.app;
     const { user, can } = useAuth();
     const { tasks } = summary;
@@ -79,11 +98,12 @@ export default function Dashboard({ isTeam, showViewTabs, summary, digest, diges
                     lede={
                         isTeam
                             ? `${teamHeadline(tasks.overdue, tasks.at_risk, summary.team)} Updated ${summary.time_label}.`
-                            : `${headline(tasks.overdue, tasks.at_risk)}${tasks.due_today > 0 ? ` ${pluralize(tasks.due_today, 'task is', 'tasks are')} due today.` : ''} Updated ${summary.time_label}.`
+                            : `${round ? `${roundLine(round)} ` : ''}${headline(tasks.overdue, tasks.at_risk)}${tasks.due_today > 0 ? ` ${pluralize(tasks.due_today, 'task is', 'tasks are')} due today.` : ''} Updated ${summary.time_label}.`
                     }
                     actions={
                         can('add_task') && (
-                            <Link href={route('tasks.create')} className="rd-btn rd-btn--primary">
+                            // A rep's day leads with the round, so New task is an ordinary button for them.
+                            <Link href={route('tasks.create')} className={clsx('rd-btn', isTeam && 'rd-btn--primary')}>
                                 <i className="mdi mdi-plus" aria-hidden="true" />
                                 New task
                             </Link>
@@ -130,8 +150,10 @@ export default function Dashboard({ isTeam, showViewTabs, summary, digest, diges
                         </div>
                     </>
                 ) : (
-                    // Not stretched: the chart opening in the side column mustn't leave the list a tall empty panel.
-                    <div className="rd-grid">
+                    // The round and the rep's tasks down the left, their week beside both. Not
+                    // stretched: the chart opening in the side column mustn't leave a tall empty panel.
+                    <div className="rd-grid dash-mine">
+                        {round && <TodaysRound round={round} canOrder={can('record_order')} className="rd-span-8" />}
                         <NeedsAttention
                             items={summary.attention}
                             counts={counts}

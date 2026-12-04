@@ -25,6 +25,7 @@ class FormSubmission extends Model
     protected $fillable = [
         'form_id',
         'parent_submission_id',
+        'lead_id',
         'record_title',
         'record_status',
         'record_closed_remark',
@@ -58,6 +59,26 @@ class FormSubmission extends Model
     public function parent()
     {
         return $this->belongsTo(self::class, 'parent_submission_id');
+    }
+
+    /** The outlet the record is about (Form::asksOutlet()); a removed outlet still names it. */
+    public function lead()
+    {
+        return $this->belongsTo(Leads::class, 'lead_id')->withTrashed();
+    }
+
+    /** {id, name, removed} for the record's outlet, or null. */
+    public function outletSummary(): ?array
+    {
+        if (!$this->lead) {
+            return null;
+        }
+
+        return [
+            'id'      => $this->lead->id,
+            'name'    => $this->lead->business_name ?: ($this->lead->name ?: 'Unnamed outlet'),
+            'removed' => $this->lead->trashed(),
+        ];
     }
 
     /** Cases opened as follow-ups to this one, oldest first. */

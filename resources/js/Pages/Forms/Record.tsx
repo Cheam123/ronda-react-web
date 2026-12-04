@@ -1,15 +1,17 @@
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import AssigneePicker from '@/Components/forms/AssigneePicker';
 import { ResponseSections, type ResponseSectionData } from '@/Components/forms/ResponseField';
 import StatusBadge from '@/Components/forms/StatusBadge';
+import SearchSelect from '@/Components/form/SearchSelect';
 import Initials from '@/Components/surface/Initials';
 import PageHeader from '@/Components/surface/PageHeader';
 import SurfacePage from '@/Components/surface/SurfacePage';
 import ImageLightbox from '@/Components/ui/ImageLightbox';
 import AppLayout from '@/Layouts/AppLayout';
 import { pluralize } from '@/lib/format';
-import type { CaseLink, FormSchema, Person } from '@/types/forms';
+import type { PageProps } from '@/types';
+import type { CaseLink, FormSchema, OutletPicker, Person } from '@/types/forms';
 import FillStageCard from './Partials/record/FillStageCard';
 import PreviousRoundsCard from './Partials/record/PreviousRoundsCard';
 import RecordActionModal from './Partials/record/RecordActionModal';
@@ -26,12 +28,18 @@ interface RecordPageProps {
         form: { id: number; name: string; description: string | null };
         submitted_by: string;
         submitted_at: string;
+        /** The outlet it is about; null when none was chosen. */
+        outlet: { id: number; name: string; removed: boolean } | null;
+        /** Its form's records are about an outlet. */
+        asks_outlet: boolean;
         closed: { remark: string | null; by: string; at: string | null } | null;
     };
     parentCase: CaseLink | null;
     childCases: CaseLink[];
     canFollowUp: boolean;
     canClose: boolean;
+    /** Saved without its outlet (from the phone), and the viewer may set it: the outlets to choose from. */
+    outletOptions: OutletPicker['options'] | null;
     responses: { sections: ResponseSectionData[]; fieldCount: number; sectionCount: number };
     previousRounds: PreviousRound[];
     timeline: RecordTimeline;
@@ -55,6 +63,7 @@ export default function RecordPage({
     childCases,
     canFollowUp,
     canClose,
+    outletOptions,
     responses,
     previousRounds,
     timeline,
@@ -89,6 +98,18 @@ export default function RecordPage({
                             <StatusBadge status={record.open ? record.status : 'closed'} />
                             <span className="rd-mono">{record.reference}</span>
                             <span className="rd-chip">{record.form.name}</span>
+                            {record.outlet ? (
+                                <span className="form-record__outlet">
+                                    <i className="mdi mdi-storefront-outline" aria-hidden="true" />
+                                    {record.outlet.removed ? (
+                                        <span title="This outlet has been removed">{record.outlet.name}</span>
+                                    ) : (
+                                        <Link href={route('lead.view', record.outlet.id)}>{record.outlet.name}</Link>
+                                    )}
+                                </span>
+                            ) : (
+                                record.asks_outlet && <span className="rd-muted">No outlet</span>
+                            )}
                             <span className="form-record__by">
                                 <Initials name={record.submitted_by} size="sm" />
                                 <span>
@@ -131,6 +152,8 @@ export default function RecordPage({
                         </>
                     }
                 />
+
+                {outletOptions && <SetOutlet recordId={record.id} options={outletOptions} />}
 
                 {record.closed && (
                     <div className="form-record__closed">
@@ -241,7 +264,8 @@ export default function RecordPage({
                                     {fillStage.name}
                                 </h2>
                                 <p className="rd-panel__sub">Fill in your part under the answers, then send it.</p>
-                                <a href="#your-part" className="rd-btn rd-btn--primary rd-btn--lg">
+                                {/* A jump down the page: "Send my part" at the foot of the part is the main button. */}
+                                <a href="#your-part" className="rd-btn rd-btn--lg">
                                     Go to my part
                                 </a>
                             </section>
@@ -399,6 +423,55 @@ export default function RecordPage({
             <AssigneePicker people={people} />
             <ImageLightbox src={photo} onClose={() => setPhoto(null)} />
         </AppLayout>
+    );
+}
+
+/**
+ * A record without its outlet, on a form that asks for one: saved before the
+ * form asked, or sent from a phone app that doesn't ask yet. Choose it here.
+ */
+function SetOutlet({ recordId, options }: { recordId: number; options: OutletPicker['options'] }) {
+    const { errors } = usePage<PageProps>().props;
+    const [lead, setLead] = useState('');
+    const [saving, setSaving] = useState(false);
+
+    return (
+        <div className="rd-notice form-record__set-outlet" role="group" aria-labelledby="set-outlet-label">
+            <i className="mdi mdi-storefront-outline" aria-hidden="true" />
+            <div className="form-record__set-outlet-body">
+                <span id="set-outlet-label">
+                    <strong>This record has no outlet yet.</strong> Choose the outlet it is about, so it shows on that
+                    outlet&apos;s page and in the Outlet filter.
+                </span>
+                <div className="form-record__set-outlet-row">
+                    <SearchSelect
+                        id="set_outlet"
+                        ariaLabel="Outlet"
+                        placeholder="Choose the outlet"
+                        invalid={Boolean(errors.lead_id)}
+                        options={options.map((option) => ({ ...option, detail: option.detail ?? undefined }))}
+                        menuMinWidth={300}
+                        value={lead}
+                        onChange={setLead}
+                    />
+                    <button
+                        type="button"
+                        className="rd-btn"
+                        disabled={!lead || saving}
+                        onClick={() =>
+                            router.post(
+                                route('form.records.outlet', recordId),
+                                { lead_id: lead },
+                                { onStart: () => setSaving(true), onFinish: () => setSaving(false) },
+                            )
+                        }
+                    >
+                        Set outlet
+                    </button>
+                </div>
+                {errors.lead_id && <span className="rd-field__error">{errors.lead_id}</span>}
+            </div>
+        </div>
     );
 }
 

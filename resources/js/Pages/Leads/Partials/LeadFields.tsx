@@ -1,5 +1,6 @@
+import { usePage } from '@inertiajs/react';
 import Field from '@/Components/form/Field';
-import MapPickerField, { type MapPlace } from '@/Components/form/MapPickerField';
+import MapPickerField, { mapPickerHint, type MapPlace } from '@/Components/form/MapPickerField';
 import SearchSelect, { MultiSearchSelect } from '@/Components/form/SearchSelect';
 import TextArea from '@/Components/form/TextArea';
 import TextInput from '@/Components/form/TextInput';
@@ -8,6 +9,7 @@ import { FormRow, FormSection } from '@/Components/surface/FormSection';
 import { MultiChoices } from '@/Components/surface/MultiChoices';
 import PhoneInput from '@/Components/surface/PhoneInput';
 import { digitsOnly } from '@/lib/input';
+import type { PageProps } from '@/types';
 import type { LeadFormOptions } from '@/types/leads';
 
 const HALAL_OPTIONS = [
@@ -58,6 +60,7 @@ interface LeadFieldsProps {
 
 /** The lead form's sections: the outlet, its address, its profile, what it needs and a remark. */
 export default function LeadFields({ data, setData, errors = {}, options }: LeadFieldsProps) {
+    const map = usePage<PageProps>().props.app.map;
     const cities = options.cities.filter((city) => String(city.state_id) === data.state_id);
     const area = options.ifeAreas.find((option) => String(option.value) === data.ifearea);
 
@@ -187,11 +190,7 @@ export default function LeadFields({ data, setData, errors = {}, options }: Lead
 
             <FormSection title="Address" intro="Where the outlet is. The IFE area decides who covers it.">
                 {/* Never moves by itself: editing at the office keeps the saved pin. */}
-                <Field
-                    label="On the map"
-                    error={errors.gps}
-                    hint="Search for the outlet, click the map or drag the pin. Empty address fields below fill in from the pin."
-                >
+                <Field label={map ? 'On the map' : 'Location'} error={errors.gps} hint={mapPickerHint(map)}>
                     <MapPickerField value={data.gps} onChange={(value) => setData('gps', value)} onPlace={applyPlace} />
                 </Field>
                 <Field label="Street address" htmlFor="address" error={errors.address}>

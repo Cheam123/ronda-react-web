@@ -51,7 +51,8 @@ class ProductController extends Controller
 
         $query = Product::query()
             ->select('products.*')
-            ->withCount('orderLines')
+            ->withCount(['orderLines', 'recipes'])
+            ->with('drinks:recipes.id,recipes.name')
             ->addSelect([
                 'sold_qty'   => $this->confirmedLines($since)->selectRaw('COALESCE(SUM(order_lines.quantity), 0)'),
                 'sold_value' => $this->confirmedLines($since)->selectRaw('COALESCE(SUM(order_lines.line_total), 0)'),
@@ -104,7 +105,7 @@ class ProductController extends Controller
             return $this->accessError();
         }
 
-        $product = Product::withCount('orderLines')->findOrFail($id);
+        $product = Product::withCount(['orderLines', 'recipes'])->with('drinks:recipes.id,recipes.name')->findOrFail($id);
         $now     = Carbon::now();
 
         $window = fn (Carbon $from, Carbon $to) => $this->confirmedLines($from->toDateString(), false)
@@ -173,7 +174,7 @@ class ProductController extends Controller
             return $this->accessError();
         }
 
-        return $this->form(Product::withCount('orderLines')->findOrFail($id));
+        return $this->form(Product::withCount(['orderLines', 'recipes'])->with('drinks:recipes.id,recipes.name')->findOrFail($id));
     }
 
     public function update(Request $request, $id)
@@ -190,18 +191,22 @@ class ProductController extends Controller
         return redirect()->route('product.view', $product->id);
     }
 
-    /** Deletes a product nobody has ordered; otherwise only deactivates it. */
+    /**
+     * Deletes a product nobody has ordered and no drink uses; otherwise only
+     * deactivates it, so past orders and drink recipes keep it.
+     */
     public function delete(Request $request)
     {
         if (!Auth::guard('web')->user()->can('manage_product')) {
             return $this->accessError();
         }
 
-        $product = Product::withCount('orderLines')->findOrFail($request->id);
+        $product = Product::withCount(['orderLines', 'recipes'])->findOrFail($request->id);
 
-        if ($product->order_lines_count > 0) {
+        if ($product->order_lines_count > 0 || $product->recipes_count > 0) {
             $product->update(['is_active' => false]);
-            alert()->success(trans('translation.success'), $product->name . ' is on past orders, so it was deactivated instead of deleted.')->showConfirmButton()->focusConfirm(true);
+            $why = $product->order_lines_count > 0 ? 'is on past orders' : 'goes into drinks';
+            alert()->success(trans('translation.success'), $product->name . ' ' . $why . ', so it was deactivated instead of deleted.')->showConfirmButton()->focusConfirm(true);
 
             return redirect()->back();
         }

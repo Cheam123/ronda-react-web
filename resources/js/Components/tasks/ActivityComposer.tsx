@@ -15,10 +15,18 @@ interface ActivityComposerProps {
     extra?: Record<string, string>;
     /** Extra controls under the composer. */
     children?: ReactNode;
+    /** An ordinary button, not the main one: the page already leads with a status step. */
+    secondary?: boolean;
 }
 
 /** "Log a follow-up": a note and/or attachments posted to a task's timeline. */
-export default function ActivityComposer({ taskId, onSaved, extra, children }: ActivityComposerProps) {
+export default function ActivityComposer({
+    taskId,
+    onSaved,
+    extra,
+    children,
+    secondary = false,
+}: ActivityComposerProps) {
     const toast = useToast();
     const id = useId();
     const textRef = useRef<HTMLTextAreaElement>(null);
@@ -92,7 +100,12 @@ export default function ActivityComposer({ taskId, onSaved, extra, children }: A
                         <i className="mdi mdi-paperclip" aria-hidden="true" />
                         Attach
                     </button>
-                    <button type="button" className="rd-btn rd-btn--primary" disabled={saving} onClick={save}>
+                    <button
+                        type="button"
+                        className={secondary ? 'rd-btn' : 'rd-btn rd-btn--primary'}
+                        disabled={saving}
+                        onClick={save}
+                    >
                         {saving ? 'Saving...' : 'Save follow-up'}
                     </button>
                 </div>

@@ -26,6 +26,48 @@
         }
     }
 
+    // The outlet the record is about, in the page head.
+    &__outlet {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: $rd-ink-2;
+        font-size: 14px;
+
+        i {
+            font-size: 16px;
+        }
+
+        a {
+            font-weight: 600;
+        }
+    }
+
+    // A record saved without its outlet: choose it.
+    &__set-outlet {
+        margin-bottom: 24px;
+    }
+
+    &__set-outlet-body {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+    }
+
+    &__set-outlet-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+
+        .search-select {
+            flex: 0 1 320px;
+            min-width: 220px;
+        }
+    }
+
     // "Submitted by Aiman Rahman, 3 Oct 2026" in the page head.
     &__by {
         display: inline-flex;
@@ -403,14 +445,20 @@
         }
     }
 
+    // What the approver wrote: red on a rejection, a quiet note on an approval.
     &__remark {
         margin-top: 4px;
         padding: 8px 10px;
         border-radius: 8px;
-        background: $rd-critical-tint;
-        color: $rd-critical;
+        background: $rd-row-alt;
+        color: $rd-body;
         font-size: 13px;
         white-space: pre-line;
+
+        .is-rejected & {
+            background: $rd-critical-tint;
+            color: $rd-critical;
+        }
     }
 
     &__more {

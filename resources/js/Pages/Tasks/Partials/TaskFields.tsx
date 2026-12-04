@@ -187,6 +187,7 @@ export default function TaskFields({
                         readOnly={readOnly}
                         date={data.task_due_date}
                         time={data.task_due_time}
+                        minDate={data.task_start_date}
                         error={errors.task_due_date ?? errors.task_due_time}
                         onDate={(value) => update('task_due_date', value)}
                         onTime={(value) => update('task_due_time', value)}
@@ -257,6 +258,8 @@ interface DateTimeFieldProps {
     name: string;
     date: string;
     time: string;
+    /** The earliest day the date picker offers ("YYYY-MM-DD"); the server checks the full time. */
+    minDate?: string;
     required?: boolean;
     readOnly?: boolean;
     error?: string;
@@ -265,7 +268,18 @@ interface DateTimeFieldProps {
 }
 
 /** A date and a time side by side under one label. */
-function DateTimeField({ label, name, date, time, required, readOnly, error, onDate, onTime }: DateTimeFieldProps) {
+function DateTimeField({
+    label,
+    name,
+    date,
+    time,
+    minDate,
+    required,
+    readOnly,
+    error,
+    onDate,
+    onTime,
+}: DateTimeFieldProps) {
     return (
         <Field label={label} htmlFor={`${name}_date`} required={required} error={error}>
             <div className="task-when">
@@ -274,6 +288,7 @@ function DateTimeField({ label, name, date, time, required, readOnly, error, onD
                     type="date"
                     large
                     aria-label={`${label}: date`}
+                    min={minDate || undefined}
                     readOnly={readOnly}
                     invalid={!!error}
                     value={date}
@@ -283,6 +298,8 @@ function DateTimeField({ label, name, date, time, required, readOnly, error, onD
                     id={`${name}_time`}
                     type="time"
                     large
+                    // Minutes only: seconds made the field read "07:40:33 A".
+                    step={60}
                     aria-label={`${label}: time`}
                     readOnly={readOnly}
                     invalid={!!error}

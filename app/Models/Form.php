@@ -63,4 +63,10 @@ class Form extends Model
     {
         return app(FormProcessService::class)->normalize($this->process_definition);
     }
+
+    /** "Records are about an outlet": each record picks the outlet it concerns. */
+    public function asksOutlet(): bool
+    {
+        return (bool) ($this->settings['outlet'] ?? false);
+    }
 }

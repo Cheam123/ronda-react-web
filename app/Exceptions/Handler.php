@@ -11,7 +11,8 @@ class Handler extends ExceptionHandler
 {
     /**
      * HTTP errors the web app shows as its own error page. Anything else
-     * (and everything while debugging) keeps Laravel's default rendering.
+     * keeps Laravel's default rendering, and so do server errors while
+     * debugging, where the stack trace is the point.
      */
     private const INERTIA_ERROR_STATUSES = [401, 403, 404, 429, 500, 503];
 
@@ -67,7 +68,12 @@ class Handler extends ExceptionHandler
             return back()->with('error', 'The page expired, please try again.');
         }
 
-        if (config('app.debug') || !in_array($status, self::INERTIA_ERROR_STATUSES, true)) {
+        // A missing page or a refusal is not a bug to debug: it gets the
+        // app's own page even with APP_DEBUG on, so a demo never lands on
+        // Laravel's bare "404 | Not Found" with no way back.
+        $keepDebugPage = config('app.debug') && $status >= 500;
+
+        if ($keepDebugPage || !in_array($status, self::INERTIA_ERROR_STATUSES, true)) {
             return $response;
         }
 

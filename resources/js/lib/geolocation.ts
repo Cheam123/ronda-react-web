@@ -63,6 +63,16 @@ export function captureGpsStamp(): Promise<GpsStamp> {
     });
 }
 
+/** Past this many metres a fix is too rough to mark a place by: usually a Wi-Fi or office-network guess. */
+export const ROUGH_FIX_METRES = 100;
+
+/** The stamp's accuracy in whole metres when it is too rough to trust, otherwise null. */
+export function roughFix(stamp: GpsStamp | null): number | null {
+    return stamp && typeof stamp.accuracy === 'number' && stamp.accuracy > ROUGH_FIX_METRES
+        ? Math.round(stamp.accuracy)
+        : null;
+}
+
 export function mapsUrl(stamp: Pick<GpsStamp, 'lat' | 'lng'>): string {
     return `https://www.google.com/maps?q=${stamp.lat},${stamp.lng}`;
 }

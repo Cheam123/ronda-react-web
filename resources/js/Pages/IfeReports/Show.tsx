@@ -20,6 +20,8 @@ interface IfeReport {
     lead_id: number | null;
     /** The task made from it, if one was. */
     task_id: number | null;
+    /** When a task made from it now would fall due ("6 Dec 2026, 5:00 PM"); null once it has one. */
+    task_due: string | null;
     company_name: string | null;
     nature_of_business: string | null;
     status: string | null;
@@ -98,8 +100,9 @@ export default function ShowIfeReport({ report, filters }: ShowIfeReportProps) {
         const confirmed = await confirm({
             title: 'Make a task from this report?',
             text:
-                `An in-progress task on ${title}, with ${report.salesperson ?? 'whoever filed it'} as the person assigned ` +
-                'and you as checker and owner. If the visit isn’t linked to an outlet yet, it is added as a new outlet first.',
+                `An in-progress task on ${title}, due ${report.task_due ?? 'in two days'}, with ` +
+                `${report.salesperson ?? 'whoever filed it'} as the person assigned and you as checker and owner. ` +
+                'If the visit isn’t linked to an outlet yet, it is added as a new outlet first.',
             confirmText: 'Make task',
         });
         if (confirmed) {

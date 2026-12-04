@@ -6,6 +6,7 @@ use App\Helpers\Helper;
 use App\Models\AreaRule;
 use App\Models\DocumentUpload;
 use App\Models\Leads;
+use App\Models\MenuIgnoredLine;
 use App\Models\MenuScan;
 use App\Models\MenuScanItem;
 use App\Models\Order;
@@ -328,8 +329,30 @@ class MenuScanService
     }
 
     /**
+     * Words that mark a menu line as food, not a drink ("Nasi Lemak Ayam",
+     * "Kaya Toast"). Kept short and plain: a word that could name a drink
+     * (egg, for egg coffee) stays off it.
+     */
+    public const FOOD_WORDS = [
+        'nasi', 'roti', 'toast', 'bread', 'bun', 'pau', 'cake', 'brownie', 'croissant', 'sandwich',
+        'burger', 'fries', 'mee', 'noodle', 'noodles', 'rice', 'laksa', 'kuih', 'puff', 'waffle',
+        'pancake', 'muffin', 'cookie', 'cookies', 'tart', 'pie', 'scone', 'bagel', 'pasta',
+        'spaghetti', 'soup', 'salad', 'satay', 'curry', 'kari', 'goreng',
+    ];
+
+    /** "Kaya Toast" looks like food; "Toasted Coconut Latte" doesn't. */
+    public static function looksLikeFood(string $name): bool
+    {
+        $words = preg_split('/[^\p{L}]+/u', mb_strtolower($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return array_intersect($words, self::FOOD_WORDS) !== [];
+    }
+
+    /**
      * Menu rows that matched no drink, on the outlets' current menus, most
-     * common first. An admin can add one as another name for a drink.
+     * common first. An admin can add one as another name for a drink. Lines
+     * that look like food, and lines an admin marked "Not a drink", are left
+     * out.
      *
      * @return array<int, array{text: string, menus: int}>
      */
@@ -340,12 +363,14 @@ class MenuScanService
             ->where('kind', MenuScanItem::KIND_UNRECOGNISED)
             ->get(['menu_scan_id', 'row_text']);
 
+        $notDrinks = MenuIgnoredLine::pluck('name')->flip();
+
         $seen = [];
         foreach ($rows as $row) {
             // "Yuzu Americano 14.00" and "YUZU AMERICANO RM13" are the same line.
             $name = $this->reader->rowsFromText($row->row_text)[0]['name'] ?? '';
-            $key  = mb_strtolower($name);
-            if ($key === '') {
+            $key  = MenuIgnoredLine::keyFor($name);
+            if ($key === '' || $notDrinks->has($key) || self::looksLikeFood($name)) {
                 continue;
             }
             $seen[$key]['text'] ??= $name;

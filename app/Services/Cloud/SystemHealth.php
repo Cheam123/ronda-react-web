@@ -82,7 +82,7 @@ class SystemHealth
         return array_merge(
             [
                 'checked_at'    => $now->toIso8601String(),
-                'checked_label' => $now->format('j M Y, g:i a'),
+                'checked_label' => $now->format('j M Y, g:i A'),
                 'cache_minutes' => intdiv((int) config('cloudwatch.cache_seconds', 300), 60),
             ],
             $this->cloudWatch($now),
@@ -196,7 +196,7 @@ class SystemHealth
                 'state_label' => $stateLabel,
                 'condition'   => $this->condition($alarm, $kind['unit'] ?? 'count'),
                 'since'       => $since?->toIso8601String(),
-                'since_label' => $since?->format('j M Y, g:i a'),
+                'since_label' => $since?->format('j M Y, g:i A'),
                 'namespace'   => $alarm['Namespace'] ?? null,
                 'metric'      => $alarm['MetricName'] ?? null,
                 'dimensions'  => $this->dimensionMap($alarm['Dimensions'] ?? []),
@@ -295,7 +295,7 @@ class SystemHealth
         $tz = config('app.timezone');
         $labels = [];
         foreach (array_keys($values) as $slot) {
-            $labels[] = $start->addSeconds($slot * $step)->setTimezone($tz)->format('g:i a');
+            $labels[] = $start->addSeconds($slot * $step)->setTimezone($tz)->format('g:i A');
         }
 
         return array_merge($this->emptyMetric($key, $definition, true), [
@@ -592,7 +592,7 @@ class SystemHealth
                 'job'      => $this->jobName($job->payload),
                 'error'    => $this->firstLine((string) $job->exception, true),
                 'at_label' => $job->failed_at
-                    ? CarbonImmutable::parse($job->failed_at, $tz)->format('j M Y, g:i a')
+                    ? CarbonImmutable::parse($job->failed_at, $tz)->format('j M Y, g:i A')
                     : null,
             ])->all(),
         ];
@@ -662,7 +662,7 @@ class SystemHealth
             $at = CarbonImmutable::parse($m[1], $tz);
             $errors[] = [
                 'at'       => $at->toIso8601String(),
-                'at_label' => $at->format('j M Y, g:i a'),
+                'at_label' => $at->format('j M Y, g:i A'),
                 'level'    => $m[2] === 'ERROR' ? 'Error' : Str::ucfirst(Str::lower($m[2])),
                 'message'  => $this->firstLine($m[3]),
             ];

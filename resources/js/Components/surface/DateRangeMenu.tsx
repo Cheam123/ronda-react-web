@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Dropdown from 'react-bootstrap/Dropdown';
+import { formatDate, formatDayMonth } from '@/lib/dates';
 
 interface DateRangeMenuProps {
     /** What the dates filter ("Created"). */
@@ -12,22 +13,16 @@ interface DateRangeMenuProps {
     clearable?: boolean;
 }
 
-const SHORT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
-const LONG = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-
 /** "1 Sep – 30 Sep 2026", "from 1 Sep 2026", "any time". */
 export function describeRange(start: string, end: string): string {
-    const from = start ? new Date(`${start}T00:00:00`) : null;
-    const to = end ? new Date(`${end}T00:00:00`) : null;
-
-    if (from && to) {
-        return `${SHORT.format(from)} – ${LONG.format(to)}`;
+    if (start && end) {
+        return `${formatDayMonth(start)} – ${formatDate(end)}`;
     }
-    if (from) {
-        return `from ${LONG.format(from)}`;
+    if (start) {
+        return `from ${formatDate(start)}`;
     }
-    if (to) {
-        return `until ${LONG.format(to)}`;
+    if (end) {
+        return `until ${formatDate(end)}`;
     }
 
     return 'any time';

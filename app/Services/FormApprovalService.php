@@ -84,6 +84,11 @@ class FormApprovalService
         $submission->load('approvals');
         $snapshot = $submission->process_snapshot ?? [];
 
+        // The pick arrives in the request. A made-up or deactivated person
+        // would get a step nobody can ever act on, so the case would be stuck:
+        // keep only active people, and with nobody left, ask again.
+        $nextAssigneeIds = $this->activeUserIds($nextAssigneeIds);
+
         // Legacy snapshots (pre-cursor, fully materialised) skip straight to
         // the notify-or-finalise step below.
         if (isset($snapshot['cursor']) && empty($snapshot['complete'])) {
@@ -443,6 +448,14 @@ class FormApprovalService
                 $value = $gps['value'];
             }
 
+            // The field's own rules — pick limits, options, earliest date,
+            // formats — hold for a handler exactly as they do on submit.
+            $refusal = $element ? $this->schema->valueError($element, $value, $answers[$elementId] ?? null) : null;
+            if ($refusal !== null) {
+                $errors[$elementId] = $refusal;
+                continue;
+            }
+
             $answers[$elementId] = $value;
         }
 
@@ -577,6 +590,42 @@ class FormApprovalService
         foreach (array_unique($ids) as $id) {
             Cache::forget("form_tasks_count_{$id}");
         }
+    }
+
+    /** @return array<int> the ids that belong to active users, in the order given */
+    private function activeUserIds(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if (empty($ids)) {
+            return [];
+        }
+
+        $active = User::whereIn('id', $ids)->where('status', 1)->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        return array_values(array_intersect($ids, $active));
+    }
+
+    /**
+     * The fields $user may fill right now: the current stage's "Fill" fields
+     * when it is a Handler step they can act on, else none. Attachments posted
+     * with a section are kept only for these — a section must not be a way to
+     * replace files on fields that belong to someone else.
+     *
+     * @return array<string> element ids
+     */
+    public function editableFieldIds(FormSubmission $submission, User $user): array
+    {
+        $stage = $submission->currentStage();
+        if (!$stage || !$stage->isFillNode() || !$this->canAct($submission, $user)) {
+            return [];
+        }
+
+        $schema = $this->schema->normalize(optional($submission->form)->form_elements);
+
+        return array_keys(array_filter(
+            $this->schema->resolveFieldPermissions($schema, $stage->field_permissions ?: []),
+            fn ($level) => $level === 'edit'
+        ));
     }
 
     private function action(User $user, string $action, ?string $remark): array

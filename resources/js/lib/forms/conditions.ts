@@ -22,19 +22,27 @@ function scalar(value: Value): Value {
     return Array.isArray(value) ? value.join(',') : value;
 }
 
+/**
+ * PHP's is_numeric(), which the server uses: an optional sign, digits with an
+ * optional point (or a leading point), an optional exponent, spaces around.
+ * "100.50", "010", ".5" and "1e3" are all numbers to the server, so they must
+ * be here too, or a field shows on one side and not the other.
+ */
+const NUMERIC = /^\s*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*$/;
+
+function isNumeric(value: Value): boolean {
+    if (typeof value === 'number') return Number.isFinite(value);
+    return typeof value === 'string' && NUMERIC.test(value);
+}
+
 /** Numeric when both sides are numbers, otherwise string order (ISO dates and times sort correctly). */
 function compare(actual: Value, expected: Value): number {
     if (isEmptyValue(actual)) return 0; // empty never satisfies gt/lt
 
     const a = scalar(actual);
-    const numA = parseFloat(String(a));
-    const numB = parseFloat(String(expected));
-    if (
-        !Number.isNaN(numA) &&
-        !Number.isNaN(numB) &&
-        String(numA) === String(a).trim() &&
-        String(numB) === String(expected).trim()
-    ) {
+    if (isNumeric(a) && isNumeric(expected)) {
+        const numA = Number(String(a).trim());
+        const numB = Number(String(expected).trim());
         return numA > numB ? 1 : numA < numB ? -1 : 0;
     }
 

@@ -64,7 +64,7 @@ export default function EditLead({ lead, documents, today, ...options }: EditLea
                         { label: 'Edit' },
                     ]}
                     title={`Edit ${title}`}
-                    lede="Moving the pin or changing the address updates what is known about the area."
+                    lede="Changing the location or the address updates what is known about the area."
                 />
 
                 <ErrorSummary />

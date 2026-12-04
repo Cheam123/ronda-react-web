@@ -289,7 +289,7 @@ function FieldSettings({
                     legend="When to stamp it"
                     options={[
                         { value: 'auto', label: 'When the form opens' },
-                        { value: 'manual', label: 'When they tap Stamp location' },
+                        { value: 'manual', label: 'When they tap “Stamp where I am now”' },
                     ]}
                     value={element.capture_mode === 'manual' ? 'manual' : 'auto'}
                     required

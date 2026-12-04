@@ -215,6 +215,25 @@ class Tasks extends Model
         ];
     }
 
+    /**
+     * What the user may do to the task from the list and its page: edit it,
+     * delete it, bring a Keep-In-View task back (through its edit page) or
+     * reactivate an On Hold one. The controller actions still check their
+     * own permissions; these only decide what to show.
+     */
+    public function permissionsFor(User $user): array
+    {
+        $hasRole = fn (array $roles) => $this->users->whereIn('role', $roles)->where('user_id', $user->id)->isNotEmpty();
+        $status  = (int) $this->status;
+
+        return [
+            'edit'       => in_array($status, [1, 2, 3, 4, 8], true) && ($hasRole([1, 3, 4]) || $user->type === User::TYPE_ADMIN),
+            'delete'     => ($status === 1 && $hasRole([1, 4])) || ($status === 2 && $user->type === User::TYPE_MANAGER),
+            'recycle'    => $status === 6 && ($hasRole([4]) || in_array($user->type, [User::TYPE_MANAGER, User::TYPE_USER], true)),
+            'reactivate' => $status === 8 && ($hasRole([2]) || in_array($user->type, [User::TYPE_MANAGER, User::TYPE_USER], true)),
+        ];
+    }
+
     public function getUserUnreadNotification($uid)
     {
         return $this->hasOne(Notification::class, 'content_id', 'id')->select('content_type','content_id','created_at')

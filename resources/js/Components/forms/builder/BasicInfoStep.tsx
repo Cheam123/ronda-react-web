@@ -28,6 +28,9 @@ interface BasicInfoStepProps {
     onInfo: (patch: Partial<BasicInfo>) => void;
     access: Access;
     onAccess: (access: Access) => void;
+    /** "Records are about an outlet". */
+    aboutOutlet: boolean;
+    onAboutOutlet: (on: boolean) => void;
     groups: FormGroupOption[];
     onGroupCreated: (group: FormGroupOption) => void;
     users: Person[];
@@ -44,12 +47,14 @@ interface BasicInfoStepProps {
 
 const DESCRIPTION_MAX = 255;
 
-/** Step 1, Details: name, description, group, status and who can submit. */
+/** Step 1, Details: name, description, group, status, what a record is about, and who can submit. */
 export default function BasicInfoStep({
     info,
     onInfo,
     access,
     onAccess,
+    aboutOutlet,
+    onAboutOutlet,
     groups,
     onGroupCreated,
     users,
@@ -72,8 +77,11 @@ export default function BasicInfoStep({
             label: 'Details',
             text: [
                 group ? `In the ${group.name} group` : 'No group yet',
+                aboutOutlet ? 'about an outlet' : null,
                 submitters === 'Everyone' ? 'open to everyone' : `open to ${submitters}`,
-            ].join(', '),
+            ]
+                .filter(Boolean)
+                .join(', '),
         },
         { label: 'Fields', text: fieldCount > 0 ? pluralize(fieldCount, 'field') : 'None yet' },
         {
@@ -153,6 +161,16 @@ export default function BasicInfoStep({
                             />
                         </div>
                     </FormRow>
+                </FormSection>
+
+                <FormSection title="Records" intro="What each record made from this form is about.">
+                    <Switch
+                        id="about_outlet"
+                        checked={aboutOutlet}
+                        onChange={onAboutOutlet}
+                        label="Records are about an outlet"
+                        description="Whoever fills it in picks the outlet first, or it is filled in when they start from the outlet’s page. Records can then be filtered by outlet, and show on the outlet’s page."
+                    />
                 </FormSection>
 
                 <FormSection title="Who can submit" intro="Everyone, or only the people and user types you pick.">

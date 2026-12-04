@@ -56,6 +56,15 @@ class TaskRiskTest extends TestCase
         $this->assertSame(TaskRisk::ON_TRACK, $this->risk->assess($this->now, null, $this->now)['level']);
     }
 
+    public function test_late_by_reads_as_minutes_hours_then_whole_days()
+    {
+        $this->assertSame('30 min', TaskRisk::lateBy(0.5));
+        $this->assertSame('5 h', TaskRisk::lateBy(5.9));
+        $this->assertSame('1 day', TaskRisk::lateBy(24));
+        $this->assertSame('1 day', TaskRisk::lateBy(47.5));
+        $this->assertSame('3 days', TaskRisk::lateBy(72.5));
+    }
+
     public function test_combine_fills_a_missing_time()
     {
         $this->assertSame('2026-09-30 23:59:59', TaskRisk::combine('2026-09-30', null, '23:59:59')->toDateTimeString());

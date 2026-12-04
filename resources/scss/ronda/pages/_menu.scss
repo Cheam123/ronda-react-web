@@ -65,9 +65,10 @@
 }
 
 // Idea cards side by side while there is room, one a row on a phone.
+// 320px leaves room for the three outcome buttons on one line.
 .menu-ideas {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
     gap: 12px;
 }
 
@@ -155,6 +156,23 @@
         width: auto;
         min-width: 220px;
         max-width: 100%;
+    }
+
+    // Lines marked "Not a drink", folded away under the list.
+    &__left-out {
+        > summary {
+            width: fit-content;
+            min-height: 40px;
+            padding: 10px 0;
+            color: $rd-ink-2;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        > .menu-rows {
+            margin-bottom: 0;
+        }
     }
 }
 

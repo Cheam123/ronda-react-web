@@ -28,6 +28,8 @@ interface IfeReportListItem {
     filed_time: string;
     location: string | null;
     has_task: boolean;
+    /** When a task made from it now would fall due ("6 Dec 2026, 5:00 PM"); null once it has one. */
+    task_due: string | null;
 }
 
 /** The task filter: '' every report, open has no task yet, made became one. */
@@ -66,8 +68,9 @@ export default function IfeReportsIndex({ reports, counts, salespeople, ifeAreas
         const confirmed = await confirm({
             title: 'Make a task from this report?',
             text:
-                `An in-progress task on ${outlet}, with ${report.salesperson ?? 'whoever filed it'} as the person assigned ` +
-                'and you as checker and owner. If the visit isn’t linked to an outlet yet, it is added as a new outlet first.',
+                `An in-progress task on ${outlet}, due ${report.task_due ?? 'in two days'}, with ` +
+                `${report.salesperson ?? 'whoever filed it'} as the person assigned and you as checker and owner. ` +
+                'If the visit isn’t linked to an outlet yet, it is added as a new outlet first.',
             confirmText: 'Make task',
         });
 

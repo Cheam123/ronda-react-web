@@ -59,7 +59,7 @@ class SystemHealthController extends Controller
         $until = $demo->startOutage($request->user());
 
         return redirect()->route('systemHealth.index')
-            ->with('success', 'The uptime check now fails until ' . $until->setTimezone(config('app.timezone'))->format('g:i a')
+            ->with('success', 'The uptime check now fails until ' . $until->setTimezone(config('app.timezone'))->format('g:i A')
                 . '. Press Test twice on ronda-uptime, or wait for its 5-minute schedule, for the "Ronda is down" email.');
     }
 

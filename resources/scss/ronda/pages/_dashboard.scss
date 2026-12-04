@@ -474,6 +474,128 @@
     }
 }
 
+// A rep's dashboard: the round and their tasks down the left, their week
+// beside both on wide screens; under 1200px it follows them.
+@media (min-width: 1200px) {
+    .dash-mine > .dash-side {
+        grid-column: 9 / -1;
+        grid-row: 1 / span 2;
+    }
+}
+
+// Today's round: one outlet a row, its avatar, what is due and what to do
+// there, one Drink idea, and Record order at the right.
+.dash-round {
+    gap: 16px;
+
+    &__list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    &__stop {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 14px;
+        padding: 14px 0;
+        border-top: 1px solid $rd-line-soft;
+
+        &:first-child {
+            border-top: 0;
+            padding-top: 4px;
+        }
+
+        &.is-visited {
+            .dash-round__name {
+                color: $rd-ink-2;
+            }
+        }
+    }
+
+    &__body {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    &__title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 10px;
+    }
+
+    &__name {
+        color: $rd-ink;
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    &__when {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: $rd-ink-2;
+        font-size: 13px;
+
+        &.is-overdue {
+            color: $rd-critical;
+            font-weight: 500;
+        }
+
+        &.is-visited {
+            color: $rd-good;
+            font-weight: 500;
+        }
+    }
+
+    &__plan {
+        margin: 2px 0 0;
+        overflow: hidden;
+        color: $rd-body;
+        font-size: 14px;
+        line-height: 1.45;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    &__idea {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        margin: 2px 0 0;
+        font-size: 13px;
+        line-height: 1.45;
+
+        i {
+            color: $rd-brand;
+            font-size: 15px;
+        }
+
+        a {
+            font-weight: 600;
+        }
+    }
+
+    &__action {
+        align-self: center;
+    }
+
+    @media (max-width: 575.98px) {
+        &__stop {
+            grid-template-columns: auto minmax(0, 1fr);
+        }
+
+        &__action {
+            grid-column: 2;
+            justify-self: start;
+        }
+    }
+}
+
 // Needs attention: level, task, owner, due. A rep's own list has no owner
 // column; the team's has the open work split by risk above it.
 .dash-attention {
@@ -1010,6 +1132,7 @@
 
 // The admin's IFE area coverage: one line, the areas on request.
 .dash-coverage {
+    text-wrap: pretty;
     display: flex;
     flex-direction: column;
     align-items: flex-start;

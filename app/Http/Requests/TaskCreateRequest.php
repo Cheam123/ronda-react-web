@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\DueNotBeforeStart;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
 class TaskCreateRequest extends FormRequest
 {
+    use DueNotBeforeStart;
+
     /**
      * Determine if the user is authorized to make this request.
      *

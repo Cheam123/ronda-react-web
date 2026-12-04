@@ -33,6 +33,7 @@ Route::group(['middleware' => ['auth']], function () {
     Route::get('/records/{id}', 'API\V1\FormController@recordView')->name('form.records.show');
     Route::post('/records/{id}/close', 'API\V1\FormController@closeRecord')->name('form.records.close');
     Route::post('/records/{id}/reopen', 'API\V1\FormController@reopenRecord')->name('form.records.reopen');
+    Route::post('/records/{id}/outlet', 'API\V1\FormController@setOutlet')->name('form.records.outlet');
 
     // Entry-level pages and actions (kept at these paths so notification deep
     // links and the RN app keep working).

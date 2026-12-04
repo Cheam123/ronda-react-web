@@ -30,7 +30,7 @@ class AdminDashboardService
     public const SLOW_APPROVAL_HOURS = 48;
 
     /** When the jobs run (App\Console\Kernel::schedule()). */
-    public const DIGEST_SCHEDULE = '7:00 am';
+    public const DIGEST_SCHEDULE = '7:00 AM';
 
     /** Recent activity shows this many events. */
     public const ACTIVITY_LIMIT = 5;

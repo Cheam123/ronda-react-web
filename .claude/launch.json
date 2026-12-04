@@ -14,6 +14,12 @@
             "port": 8000
         },
         {
+            "name": "laravel-e2e",
+            "runtimeExecutable": "cmd",
+            "runtimeArgs": ["/c", "set DB_DATABASE=ronda_e2e&& set APP_URL=http://127.0.0.1:8002&& php artisan serve --host=127.0.0.1 --port=8002 --no-reload"],
+            "port": 8002
+        },
+        {
             "name": "laravel-viva",
             "runtimeExecutable": "cmd",
             "runtimeArgs": ["/c", "set DB_DATABASE=ronda_viva&& php artisan serve --host=127.0.0.1 --port=8001 --no-reload"],

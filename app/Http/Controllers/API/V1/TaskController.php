@@ -750,10 +750,14 @@ class TaskController extends Controller
             'comments.submitBy', 'comments.documentUploads', 'comments.ifeReport.documentUploads',
         )->findOrFail($id);
 
+        $can = $task->permissionsFor(Auth::guard('web')->user());
+
         return Inertia::render('Tasks/Show', [
             'task'       => TaskResource::make($task)->resolve(),
             'activities' => TaskCommentResource::collection($task->comments->sortByDesc('created_at')->values())->resolve(),
             'actions'    => $task->actionFlagsFor(Auth::guard('web')->user()),
+            // Edit task, also the way a Keep-In-View task comes back.
+            'canEdit'    => $can['edit'] || $can['recycle'],
             // "comment" opens the Activity tab.
             'mode'       => $request->input('mode') ?? '',
             'filters'    => $request->except('mode'),
@@ -1901,7 +1905,7 @@ class TaskController extends Controller
     
                     $tz              = Config::get('app.timezone');
                     $doc['name']     = Auth::guard('web')->user()->name;
-                    $doc['time']     = Carbon::createFromTimestamp(strtotime($new->created_at))->timezone($tz)->format('h:i A');
+                    $doc['time']     = Carbon::createFromTimestamp(strtotime($new->created_at))->timezone($tz)->format('g:i A');
                     $doc['chatid']   = $new->id;
                     $doc['docid']    = $documentUpload->id;
                     $doc['filename'] = $documentUpload->display_name;
@@ -1949,7 +1953,7 @@ class TaskController extends Controller
             $data['name'] = Auth::guard('web')->user()->name;
     
             $tz             = Config::get('app.timezone');
-            $data['time']   = Carbon::createFromTimestamp(strtotime($data['created_at']))->timezone($tz)->format('h:i A');
+            $data['time']   = Carbon::createFromTimestamp(strtotime($data['created_at']))->timezone($tz)->format('g:i A');
             $data['chatid'] = $new->id;
             $data['hasdoc'] = count($docList) > 0 ? 1 : 0;
             $data['doc']    = $docList;

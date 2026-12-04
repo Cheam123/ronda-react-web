@@ -7,7 +7,7 @@ import Meter from '@/Components/surface/Meter';
 import TabList from '@/Components/surface/TabList';
 import { useAuth } from '@/hooks/useAuth';
 import { BAR_STYLE, barOptions, chartColors } from '@/lib/chartTheme';
-import { compactNumber, formatMoney, formatNumber, formatQuantity } from '@/lib/format';
+import { compactNumber, formatMoney, formatQuantity, money } from '@/lib/format';
 import { useTheme } from '@/lib/theme';
 import type { AdminSummary } from '../types';
 
@@ -28,7 +28,7 @@ export default function SalesPanel({ sales, currency, className }: SalesPanelPro
 
     const sub: Record<SalesView, string> = {
         day: `Confirmed order value per day, in ${currency}. Hover a bar for the day’s total.`,
-        category: `Confirmed order value by product category, of ${currency} ${formatNumber(categoryTotal)} in all.`,
+        category: `Confirmed order value by product category, of ${money(categoryTotal, currency)} in all.`,
         products: 'The five best sellers this month, by value.',
     };
 
@@ -140,9 +140,7 @@ function ByCategory({ sales, currency, total }: Omit<SalesPanelProps, 'className
                 <li key={category.name}>
                     <span className="fw-medium">{category.name}</span>
                     <Meter value={category.value} max={biggest} />
-                    <span className="num">
-                        {currency} {formatNumber(category.value)}
-                    </span>
+                    <span className="num">{money(category.value, currency)}</span>
                     <span className="num rd-muted">{total > 0 ? Math.round((category.value / total) * 100) : 0}%</span>
                 </li>
             ))}
@@ -175,9 +173,7 @@ function TopProducts({ sales, currency }: Omit<SalesPanelProps, 'className'>) {
                                         {product.sku} &middot; {formatQuantity(product.quantity)} {product.unit}
                                     </span>
                                 </span>
-                                <span className="dash-top__value">
-                                    {currency} {formatNumber(product.value)}
-                                </span>
+                                <span className="dash-top__value">{money(product.value, currency)}</span>
                             </div>
                             <Meter value={product.value} max={best} thin />
                         </li>

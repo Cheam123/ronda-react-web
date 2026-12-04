@@ -1,3 +1,4 @@
+import { formatDate, isoDay } from '@/lib/dates';
 import type {
     ConditionOperator,
     FieldElement,
@@ -131,6 +132,55 @@ export function optionList(element: FieldElement): string[] {
     return (element.values ?? []).flatMap((value) =>
         typeof value === 'object' && value !== null ? (value.options ?? []).filter(Boolean) : value ? [value] : [],
     );
+}
+
+/** Today plus some days, as YYYY-MM-DD in local time. */
+export function dateFromToday(days: number): string {
+    return isoDay(days);
+}
+
+/**
+ * What is wrong with a non-empty answer, or null: the same rules as
+ * FormSchemaService::valueError() on the server (pick limits, earliest date,
+ * email / number / time shape), checked here only to save a round trip.
+ * The pickers already keep choices to the field's options.
+ */
+export function answerProblem(element: FieldElement, value: unknown): string | null {
+    switch (element.type) {
+        case 'multi-choice':
+        case 'multi-select': {
+            const count = Array.isArray(value) ? value.filter((item) => item !== null && item !== '').length : 1;
+            const min = parseInt(String(element.min ?? ''), 10) || 0;
+            const max = parseInt(String(element.max ?? ''), 10) || 0;
+            if (min && count < min) return `Select at least ${min} option${min === 1 ? '' : 's'}.`;
+            if (max && count > max) return `Select no more than ${max} option${max === 1 ? '' : 's'}.`;
+            return null;
+        }
+        case 'email':
+            return typeof value === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
+                ? null
+                : 'Enter an email address, like name@example.com.';
+        case 'number':
+            return /^\s*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*$/.test(String(value)) ? null : 'Enter a number.';
+        case 'time':
+            return /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(String(value).trim())
+                ? null
+                : 'Enter a time, like 14:30.';
+        case 'date': {
+            const text = String(value).trim();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return 'Enter a date.';
+            const minDays = Number(element.min_days ?? 0);
+            if (minDays > 0) {
+                const earliest = dateFromToday(minDays);
+                if (text < earliest) {
+                    return `Choose ${formatDate(earliest)} or later.`;
+                }
+            }
+            return null;
+        }
+        default:
+            return null;
+    }
 }
 
 /**

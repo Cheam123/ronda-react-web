@@ -630,6 +630,30 @@ $builder-chrome: 296px;
     }
 }
 
+// A field or group's own text, as the button that selects it. Looks like
+// the text it is; shows a ring only for keyboard focus.
+.phone-pick {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: 2px solid $rd-brand;
+        outline-offset: 2px;
+    }
+}
+
+.phone-group__head .phone-pick {
+    width: auto;
+}
+
 .phone-group {
     display: flex;
     flex-direction: column;
@@ -938,22 +962,26 @@ $builder-chrome: 296px;
     }
 }
 
-// Narrow (the settings panel): field across, then test and value, then x.
+// Narrow (the settings panel, about 280px): the field with x beside it, then
+// the test and the value each on a row of their own, so a chosen value is
+// never squeezed out by its clear and open buttons.
 // Wide (the path dialog): all four in a row.
 .condition-row {
     display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 32px;
+    grid-template-columns: minmax(0, 1fr) 32px;
     gap: 8px;
     padding-bottom: 10px;
     border-bottom: 1px solid $rd-line;
 
-    &__field {
-        grid-column: 1 / 3;
+    &__field,
+    &__operator,
+    &__value {
+        grid-column: 1;
     }
 
     &__remove {
         grid-row: 1;
-        grid-column: 3;
+        grid-column: 2;
         align-self: center;
         width: 32px;
         height: 32px;
@@ -968,7 +996,9 @@ $builder-chrome: 296px;
         padding-bottom: 0;
         border-bottom: 0;
 
-        &__field {
+        &__field,
+        &__operator,
+        &__value {
             grid-column: auto;
         }
 

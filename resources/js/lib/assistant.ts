@@ -1,4 +1,5 @@
 import { isAxiosError } from 'axios';
+import { formatDate, formatTime } from '@/lib/dates';
 import { errorMessage, postJson } from '@/lib/http';
 import type { ApiEnvelope } from '@/types';
 
@@ -25,15 +26,11 @@ export function assistantError(error: unknown, fallback: string): string {
     return errorMessage(error, fallback);
 }
 
-// en-US for the time alone: "2:30 PM", as the brand writes it (en-GB says "2:30 pm").
-const TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
-const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-
-/** "at 8:42 am today" or "on 3 Oct 2026". */
+/** "at 8:42 AM today" or "on 3 Oct 2026". */
 export function writtenWhen(iso: string): string {
     const date = new Date(iso);
 
     return date.toDateString() === new Date().toDateString()
-        ? `at ${TIME.format(date)} today`
-        : `on ${DAY.format(date)}`;
+        ? `at ${formatTime(date)} today`
+        : `on ${formatDate(date)}`;
 }

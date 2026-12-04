@@ -67,6 +67,7 @@ export default function Builder({
             user_types: (saved.user_types ?? []).map(Number),
         };
     });
+    const [aboutOutlet, setAboutOutlet] = useState(Boolean(settings.outlet));
     const [groups, setGroups] = useState(initialGroups);
     const builder = useFormDesign(useMemo(() => designFromSchema(schema), [schema]));
     const [nodes, setNodes] = useState<ProcessNode[]>(() => structuredClone(process.nodes ?? []));
@@ -83,8 +84,8 @@ export default function Builder({
     const problems = collectProblems(nodes, fields);
     const designCheck = designChecked ? validateDesign(builder.design) : { invalid: [], message: null };
 
-    // Changed since the page opened: the details, who can submit, the fields or the process.
-    const snapshot = JSON.stringify([info, access, serializeDesign(builder.design), nodes]);
+    // Changed since the page opened: the details, the outlet setting, who can submit, the fields or the process.
+    const snapshot = JSON.stringify([info, aboutOutlet, access, serializeDesign(builder.design), nodes]);
     const opened = useRef(snapshot);
     useUnsavedChanges(snapshot !== opened.current, form?.name);
 
@@ -143,7 +144,7 @@ export default function Builder({
                 ...info,
                 form_elements: JSON.stringify(serializeDesign(builder.design)),
                 // No `record` key: following up on an earlier record is chosen per submission.
-                settings: JSON.stringify({ access }),
+                settings: JSON.stringify({ access, outlet: aboutOutlet }),
                 process_definition: JSON.stringify(serializeProcess(nodes)),
             },
             {
@@ -235,6 +236,8 @@ export default function Builder({
                             setAccess(next);
                             setInfoInvalid((current) => current.filter((key) => key !== 'access'));
                         }}
+                        aboutOutlet={aboutOutlet}
+                        onAboutOutlet={setAboutOutlet}
                         groups={groups}
                         onGroupCreated={(group) => {
                             setGroups((current) => [...current, group]);

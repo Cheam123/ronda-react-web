@@ -63,6 +63,22 @@ class Product extends Model
         return $this->hasMany(OrderLine::class, 'product_id');
     }
 
+    /** Every drink whose recipe uses it, retired drinks included. */
+    public function recipes()
+    {
+        return $this->belongsToMany(Recipe::class, 'recipe_ingredients');
+    }
+
+    /**
+     * The active drinks whose recipe uses it, by name: the ones drink ideas
+     * stop suggesting while it is inactive (MenuIdeas skips a drink with an
+     * inactive product).
+     */
+    public function drinks()
+    {
+        return $this->recipes()->where('recipes.is_active', true)->orderBy('recipes.name');
+    }
+
     /** Distinct categories in use, for the catalogue filter and form suggestions. */
     public static function categories(): array
     {

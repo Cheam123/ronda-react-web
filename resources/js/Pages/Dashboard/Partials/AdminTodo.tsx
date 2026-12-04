@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { pluralize } from '@/lib/format';
 import type { Ability } from '@/types';
-import type { AdminSummary } from '../types';
+import type { AdminSummary, RiskCounts } from '../types';
 
 interface TodoItem {
     key: string;
@@ -25,7 +25,15 @@ function listNames(names: string[], total: number): string {
     return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-function todoItems(summary: AdminSummary, can: (...abilities: Ability[]) => boolean): TodoItem[] {
+/** "2 overdue tasks and 3 at risk", "3 tasks at risk" */
+function riskTitle({ overdue, at_risk: atRisk }: RiskCounts): string {
+    if (overdue === 0) return `${pluralize(atRisk, 'task')} at risk`;
+    const late = pluralize(overdue, 'overdue task');
+
+    return atRisk > 0 ? `${late} and ${atRisk} at risk` : late;
+}
+
+function todoItems(summary: AdminSummary, risks: RiskCounts, can: (...abilities: Ability[]) => boolean): TodoItem[] {
     const items: TodoItem[] = [];
     const { approvals, outlets, stale_products: stale } = summary;
 
@@ -43,6 +51,18 @@ function todoItems(summary: AdminSummary, can: (...abilities: Ability[]) => bool
                 action: 'regenerate',
             });
         }
+    }
+
+    // The team's late work: managers chase it, but the overview mustn't read as all clear.
+    if (risks.overdue + risks.at_risk > 0) {
+        items.push({
+            key: 'risks',
+            icon: 'mdi-calendar-alert',
+            tone: risks.overdue > 0 ? 'critical' : 'serious',
+            title: riskTitle(risks),
+            detail: 'Open tasks past their due time or close to it, across the team.',
+            action: { label: 'See them', href: '/index?view=team' },
+        });
     }
 
     if (approvals.pending > 0 && can('form_admin')) {
@@ -81,11 +101,18 @@ function todoItems(summary: AdminSummary, can: (...abilities: Ability[]) => bool
     return items;
 }
 
-/** Things only an admin can sort out, most pressing first. */
-export default function AdminTodo({ summary, className }: { summary: AdminSummary; className?: string }) {
+interface AdminTodoProps {
+    summary: AdminSummary;
+    /** Overdue and at-risk tasks across the team. */
+    risks: RiskCounts;
+    className?: string;
+}
+
+/** What an admin should look at, most pressing first. */
+export default function AdminTodo({ summary, risks, className }: AdminTodoProps) {
     const { can } = useAuth();
     const [regenerating, setRegenerating] = useState(false);
-    const items = todoItems(summary, can);
+    const items = todoItems(summary, risks, can);
 
     // The server sends admins to the team view afterwards, where the new round-up is.
     const regenerate = () => {

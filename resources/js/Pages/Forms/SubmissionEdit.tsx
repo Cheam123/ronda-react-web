@@ -49,6 +49,7 @@ export default function SubmissionEdit({
                     action={route('form.submission.update', submission.id)}
                     recordTitle={submission.record_title}
                     parentCase={parentCase}
+                    editing
                     submitLabel="Save changes"
                     onCancel={() => router.get(back)}
                     aside={

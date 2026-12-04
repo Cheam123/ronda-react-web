@@ -12,6 +12,10 @@ export interface Product {
     is_active: boolean;
     /** Present when the list counted it. */
     order_lines_count?: number;
+    /** Active drinks that use it, by name: retiring it stops them being suggested. Present when loaded. */
+    drinks?: string[];
+    /** Every drink that uses it, retired ones too; any keeps it from being deleted. Present when counted. */
+    recipes_count?: number;
 }
 
 /** A row of the catalogue list: the product and how it sold (ProductController::index). */
@@ -22,6 +26,8 @@ export interface ProductRow extends Product {
     unit: string;
     unit_price: number;
     order_lines_count: number;
+    drinks: string[];
+    recipes_count: number;
     /** Quantity and value on confirmed orders, last 30 days. */
     sold_qty: number;
     sold_value: number;
@@ -76,6 +82,8 @@ export interface Recipe {
     customer_groups: string[];
     price_tier: string | null;
     is_active: boolean;
+    /** Why an active drink can't become a Drink idea ("Decaf Blend is inactive"); null when it can. */
+    not_suggested: string | null;
     /** Most outlets already serve it: an idea only when a menu shows it's missing. */
     everyday: boolean;
     /** Halal only when every ingredient is. */
@@ -133,6 +141,8 @@ export interface IngredientOption {
     unit: string;
     unit_price: number;
     is_halal: boolean | null;
+    /** False only for a retired product the drink already uses: it stays on its line but can't be picked again. */
+    is_active: boolean;
 }
 
 /** An IFE area as App\Http\Resources\Catalogue\IfeAreaResource sends it. */

@@ -158,6 +158,8 @@ export interface FormSettings {
         user_ids: number[];
         user_types: number[];
     };
+    /** "Records are about an outlet": the fill page asks which outlet first. */
+    outlet?: boolean;
 }
 
 /* ----- people and answers ----- */
@@ -204,6 +206,14 @@ export interface FormGroupOption {
 }
 
 /** Another case, linked from a record or offered as a parent (CaseLinkResource). */
+/** "Records are about an outlet": the outlets the user may file for, and the one chosen. */
+export interface OutletPicker {
+    options: { value: number; label: string; detail: string | null }[];
+    lead_id: number | null;
+    /** Started from that outlet's page: shown as chosen, with Change. */
+    from_outlet: boolean;
+}
+
 export interface CaseLink {
     id: number;
     reference: string;

@@ -79,8 +79,9 @@
 }
 
 .prod-list {
-    &__tabs {
-        padding: 6px 24px 0;
+    // The category (or customer group) select beside the search.
+    &__category {
+        flex: 0 0 220px;
     }
 
     &__toolbar {

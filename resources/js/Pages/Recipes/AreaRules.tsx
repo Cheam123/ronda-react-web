@@ -64,7 +64,7 @@ export default function AreaRules({ rules, scoring, options }: AreaRulesProps) {
                         { label: 'Area rules' },
                     ]}
                     title="Area rules"
-                    lede={`What suits each kind of area around an outlet. When a menu is scanned, drinks that fit the areas within ${formatDistance(scoring.radius)} rank higher. These are starting guesses to guide the ideas, not measured facts, so change them as reps learn what sells.`}
+                    lede={`What suits each kind of area around an outlet. When a menu is scanned, drinks that fit the areas within ${formatDistance(scoring.radius)} rank higher in that outlet’s Drink ideas. These are starting guesses to guide the ideas, not measured facts, so change them as reps learn what sells.`}
                 />
 
                 <div className="rd-grid">
@@ -151,9 +151,9 @@ export default function AreaRules({ rules, scoring, options }: AreaRulesProps) {
                             </h2>
                             <ol className="area-steps">
                                 <li>
-                                    Places within {formatDistance(scoring.radius)} of the outlet are found with
-                                    Amazon Location Service and grouped into these kinds of area. Cafés and restaurants count as
-                                    competition, not as an area.
+                                    Places within {formatDistance(scoring.radius)} of the outlet are found with Amazon
+                                    Location Service and grouped into these kinds of area. Cafés and restaurants count
+                                    as competition, not as an area.
                                 </li>
                                 <li>
                                     Closer places count more. A place 200 m away counts about twice as much as one 600 m

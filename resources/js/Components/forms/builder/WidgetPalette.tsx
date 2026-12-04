@@ -1,4 +1,5 @@
 import { useDraggable } from '@dnd-kit/core';
+import type { PointerEventHandler } from 'react';
 import { FIELD_TYPES } from '@/lib/forms/schema';
 import { paletteKey, type PaletteKind } from './useFormDesign';
 
@@ -20,17 +21,19 @@ function PaletteItem({
     icon: string;
     onAdd: (kind: PaletteKind) => void;
 }) {
-    const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: paletteKey(kind) });
+    const { listeners, setNodeRef, isDragging } = useDraggable({ id: paletteKey(kind) });
 
     return (
+        // Only the pointer drags from here. Enter and Space stay a plain click
+        // that adds the field (the keyboard sensor used to swallow them and
+        // start a drag); a keyboard user moves it afterwards with its Move button.
         <button
             ref={setNodeRef}
             type="button"
             className="palette-item"
             style={{ opacity: isDragging ? 0.5 : undefined }}
             onClick={() => onAdd(kind)}
-            {...attributes}
-            {...listeners}
+            onPointerDown={listeners?.onPointerDown as PointerEventHandler | undefined}
         >
             <i className={`mdi ${icon}`} aria-hidden="true" />
             {short}

@@ -25,6 +25,10 @@ class ProductResource extends JsonResource
             'description'       => $this->description,
             'is_active'         => (bool) $this->is_active,
             'order_lines_count' => $this->whenCounted('orderLines'),
+            // Active drinks that use it, so retiring it can say which stop being suggested.
+            'drinks'            => $this->whenLoaded('drinks', fn () => $this->drinks->pluck('name')->values()->all()),
+            // Every drink that uses it, retired ones too: any keeps it from being deleted.
+            'recipes_count'     => $this->whenCounted('recipes'),
         ];
     }
 }

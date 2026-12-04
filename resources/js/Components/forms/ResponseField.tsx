@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import { formatDate, formatDateTime, formatTime } from '@/lib/dates';
 import { isEmptyValue } from '@/lib/forms/conditions';
 import { parseGpsStamp, mapsUrl } from '@/lib/geolocation';
 import FileAnswerList from './FileAnswerList';
@@ -53,7 +54,7 @@ function Value({ field, onImageClick }: { field: ResponseFieldData; onImageClick
         if (!stamp) return <span className="rd-muted">&mdash;</span>;
         const details = [
             typeof stamp.accuracy === 'number' ? `±${Math.round(stamp.accuracy)} m` : null,
-            stamp.captured_at ? new Date(stamp.captured_at).toLocaleString() : null,
+            stamp.captured_at ? formatDateTime(stamp.captured_at) : null,
         ].filter(Boolean);
         return (
             <>
@@ -101,6 +102,10 @@ function Value({ field, onImageClick }: { field: ResponseFieldData; onImageClick
             </div>
         );
     }
+
+    // Dates and times as the rest of the app writes them: "8 Dec 2026", "2:30 PM".
+    if (type === 'date') return <div className="rs-field-value">{formatDate(String(value)) || String(value)}</div>;
+    if (type === 'time') return <div className="rs-field-value">{formatTime(String(value)) || String(value)}</div>;
 
     return <div className="rs-field-value">{String(value)}</div>;
 }

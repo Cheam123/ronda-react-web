@@ -19,6 +19,8 @@ interface RecordRow {
     title: string;
     form_name: string;
     submitted_by: string;
+    /** The outlet it is about, on a form that asks for one. */
+    outlet: { id: number; name: string; removed: boolean } | null;
     created_at: string | null;
     closed: boolean;
     parent_reference: string | null;
@@ -32,6 +34,8 @@ interface RecordsProps {
     records: Paginated<RecordRow>;
     forms: SelectOption<number>[];
     users: SelectOption<number>[];
+    /** Outlets to filter by; null until some form's records are about an outlet. */
+    outlets: { value: number; label: string; detail: string | null }[] | null;
     /** Records per status, counted before the status filter. */
     statusCounts: Record<string, number | string>;
     /** "All records" (form admins) rather than "My records". */
@@ -56,12 +60,13 @@ const SORT_BY = [
 ];
 
 /** My records / All records: every record the user opened or took part in. */
-export default function Records({ records, forms, users, statusCounts, isAdmin, filters }: RecordsProps) {
+export default function Records({ records, forms, users, outlets, statusCounts, isAdmin, filters }: RecordsProps) {
     const url = isAdmin ? route('form.records.all') : route('form.records.index');
     const { values, set, apply, choose } = useFilters(url, {
         search: filters.search ?? '',
         form_id: filters.form_id ?? '',
         submitted_by: filters.submitted_by ?? '',
+        lead_id: filters.lead_id ?? '',
         date_start: filters.date_start ?? '',
         date_end: filters.date_end ?? '',
         status: filters.status ?? '',
@@ -76,7 +81,9 @@ export default function Records({ records, forms, users, statusCounts, isAdmin, 
         status === ''
             ? Object.values(statusCounts).reduce<number>((total, n) => total + Number(n), 0)
             : Number(statusCounts[status] ?? 0);
-    const filtered = ['search', 'form_id', 'submitted_by', 'date_start', 'date_end'].some((key) => filters[key]);
+    const filtered = ['search', 'form_id', 'submitted_by', 'lead_id', 'date_start', 'date_end'].some(
+        (key) => filters[key],
+    );
 
     const search = (event: FormEvent) => {
         event.preventDefault();
@@ -161,6 +168,20 @@ export default function Records({ records, forms, users, statusCounts, isAdmin, 
                                 value={values.submitted_by}
                                 onChange={(value) => choose({ submitted_by: value })}
                             />
+                            {outlets && (
+                                <SearchSelect
+                                    compact
+                                    ariaLabel="Outlet"
+                                    options={[
+                                        { value: '', label: 'Any outlet' },
+                                        ...outlets.map((option) => ({ ...option, detail: option.detail ?? undefined })),
+                                    ]}
+                                    clearable={false}
+                                    menuMinWidth={300}
+                                    value={values.lead_id}
+                                    onChange={(value) => choose({ lead_id: value })}
+                                />
+                            )}
                             <DateRangeMenu
                                 label="Submitted"
                                 start={values.date_start}
@@ -202,6 +223,7 @@ export default function Records({ records, forms, users, statusCounts, isAdmin, 
                             <thead>
                                 <tr>
                                     <th scope="col">Record</th>
+                                    {outlets && <th scope="col">Outlet</th>}
                                     <th scope="col">Status</th>
                                     <th scope="col">Waiting on</th>
                                     <th scope="col">Submitted</th>
@@ -238,6 +260,19 @@ export default function Records({ records, forms, users, statusCounts, isAdmin, 
                                                 )}
                                             </span>
                                         </td>
+                                        {outlets && (
+                                            <td className="records-table__outlet" data-label="Outlet">
+                                                {!row.outlet ? (
+                                                    <span className="rd-muted">No outlet</span>
+                                                ) : row.outlet.removed ? (
+                                                    <span className="rd-muted">{row.outlet.name}</span>
+                                                ) : (
+                                                    <Link href={route('lead.view', row.outlet.id)}>
+                                                        {row.outlet.name}
+                                                    </Link>
+                                                )}
+                                            </td>
+                                        )}
                                         <td className="records-table__status" data-label="Status">
                                             <StatusBadge status={row.closed ? 'closed' : row.status} />
                                         </td>
@@ -278,7 +313,7 @@ export default function Records({ records, forms, users, statusCounts, isAdmin, 
                                 ))}
                                 {records.data.length === 0 && (
                                     <tr>
-                                        <td colSpan={6} className="rd-list__empty">
+                                        <td colSpan={outlets ? 7 : 6} className="rd-list__empty">
                                             {filtered
                                                 ? 'No records match.'
                                                 : 'Nothing yet. Anything you submit or take part in appears here.'}

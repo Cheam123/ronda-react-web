@@ -1,7 +1,6 @@
 /**
- * Number and text formatting shared by every page. Dates arrive from the
- * server already formatted in the app's timezone, so there is no date
- * formatting here on purpose.
+ * Number and text formatting shared by every page. Dates and times are in
+ * lib/dates.ts, written the way the server writes them.
  */
 
 const numberFormatters = new Map<number, Intl.NumberFormat>();
@@ -27,6 +26,11 @@ export function formatNumber(value: number | string | null | undefined, decimals
 /** A money amount without the currency prefix: 1,234.50 */
 export function formatMoney(value: number | string | null | undefined): string {
     return formatNumber(value, 2);
+}
+
+/** A money amount with its currency, as every page writes one: RM 1,234.50 */
+export function money(value: number | string | null | undefined, currency: string): string {
+    return `${currency} ${formatMoney(value)}`;
 }
 
 /** Stat-tile values: 1,284 / 12.9K / 4.2M */

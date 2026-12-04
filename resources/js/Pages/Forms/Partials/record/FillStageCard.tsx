@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import FormRenderer from '@/Components/forms/FormRenderer';
 import { useFormFill } from '@/hooks/useFormFill';
 import { focusField, scrollBehaviour } from '@/lib/focus';
+import { rememberAttachments } from '@/lib/forms/replay';
 import { pluralize } from '@/lib/format';
 import type { PageProps } from '@/types';
 import type { FormSchema, Person } from '@/types/forms';
@@ -45,11 +46,16 @@ export default function FillStageCard({ recordId, stage, schema, people, onImage
             return;
         }
 
+        const action = route('form.admin.fill', recordId);
+        const files = fill.attachments();
+        // Kept in case the server asks who handles the next step first.
+        rememberAttachments(action, files);
+
         router.post(
-            route('form.admin.fill', recordId),
+            action,
             {
                 form_data: JSON.stringify(fill.entries().map(({ id, value }) => ({ id, value }))),
-                files: fill.attachments(),
+                files,
             },
             {
                 forceFormData: true,

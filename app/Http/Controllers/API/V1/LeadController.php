@@ -28,7 +28,9 @@ use App\Repositories\S3ClientRepo;
 use App\Jobs\ProfileOutletArea;
 use App\Services\Ai\OutletAssistantService;
 use App\Services\Menu\MenuScanService;
+use App\Services\FormRecordService;
 use App\Http\Resources\DocumentResource;
+use App\Http\Resources\Forms\RecordRowResource;
 use App\Http\Resources\Leads\LeadListResource;
 use App\Http\Resources\Leads\LeadResource;
 use App\Http\Resources\Leads\OrderResource;
@@ -219,6 +221,13 @@ class LeadController extends Controller
             'assistant'      => ['available' => $assistant->isAvailable()],
             // "Scan surroundings": only with a live lookup to ask, and a pin to ask about.
             'areaScan'       => \App\Services\Recommendation\Area\AreaScan::flags($customerDetail),
+            // The Forms tab: records about this outlet the user may see, and the forms to start one.
+            'formRecords'    => RecordRowResource::collection(
+                app(FormRecordService::class)->forOutlet($customerDetail, Auth::guard('web')->user())
+            )->resolve(),
+            'outletForms'    => app(FormRecordService::class)->outletForms(Auth::guard('web')->user())
+                ->map(fn ($form) => ['id' => $form->id, 'name' => $form->name])
+                ->values(),
         ]);
     }
 

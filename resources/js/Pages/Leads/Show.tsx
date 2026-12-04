@@ -10,6 +10,7 @@ import SurfacePage from '@/Components/surface/SurfacePage';
 import { useAuth } from '@/hooks/useAuth';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import AppLayout from '@/Layouts/AppLayout';
+import { formatDate } from '@/lib/dates';
 import { formatMoney, listWords } from '@/lib/format';
 import { formatPhone, phoneHref } from '@/lib/phone';
 import { areaHue, tagClass } from '@/lib/tags';
@@ -30,6 +31,7 @@ import AskRonda from './Partials/AskRonda';
 import FollowUpDialog from './Partials/FollowUpDialog';
 import AreaCard, { type AreaScanState } from './Partials/AreaCard';
 import MenuTab from './Partials/MenuTab';
+import OutletForms, { type OutletRecord } from './Partials/OutletForms';
 import { OrderHistory, VisitHistory } from './Partials/OutletActivity';
 import TaskHistories from './Partials/TaskHistories';
 import VisitBrief from './Partials/VisitBrief';
@@ -53,16 +55,18 @@ interface ShowLeadProps extends LeadFormOptions {
     assistant: { available: boolean };
     /** Whether "Scan surroundings" can run here. */
     areaScan: AreaScanState;
+    /** Records filed about this outlet that the user may see. */
+    formRecords: OutletRecord[];
+    /** Forms whose records are about an outlet, for "Fill a form". */
+    outletForms: { id: number; name: string }[];
 }
 
-type Tab = 'tasks' | 'visits' | 'orders' | 'menu';
+type Tab = 'tasks' | 'visits' | 'orders' | 'menu' | 'forms';
 
-const TABS: Tab[] = ['tasks', 'visits', 'orders', 'menu'];
+const TABS: Tab[] = ['tasks', 'visits', 'orders', 'menu', 'forms'];
 
 /** "28 Sep" from "28 Sep 2026" or "28 Sep 2026, 10:42 AM". */
 const dayMonth = (label: string) => label.split(', ')[0].split(' ').slice(0, 2).join(' ');
-
-const LONG_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** The label of the option holding `value`, or null. */
 function labelOf(options: SelectOption[], value: string | number | null): string | null {
@@ -88,6 +92,8 @@ export default function ShowLead({
     brief,
     assistant,
     areaScan,
+    formRecords,
+    outletForms,
     ...options
 }: ShowLeadProps) {
     const { can } = useAuth();
@@ -122,6 +128,10 @@ export default function ShowLead({
         { key: 'visits', label: 'Visits', count: visits.length },
         { key: 'orders', label: 'Orders', count: orders.length },
         { key: 'menu', label: 'Drink ideas', count: drinkIdeas.ideas.length },
+        // Only once some form's records are about an outlet, or this one has records.
+        ...(outletForms.length > 0 || formRecords.length > 0
+            ? [{ key: 'forms' as const, label: 'Forms', count: formRecords.length }]
+            : []),
     ];
 
     const place = [lead.postcode, labelOf(options.cities, lead.city_id)].filter(Boolean).join(' ');
@@ -159,6 +169,7 @@ export default function ShowLead({
                         canOrder={can('record_order')}
                     />
                 )}
+                {tab === 'forms' && <OutletForms leadId={lead.id} records={formRecords} forms={outletForms} />}
             </div>
         </section>
     );
@@ -188,9 +199,7 @@ export default function ShowLead({
                     <Fact label="Email">{lead.email && <a href={`mailto:${lead.email}`}>{lead.email}</a>}</Fact>
                     <Fact label="Category">{labelOf(options.businessCategories, lead.business_category)}</Fact>
                     <Fact label="Source">{labelOf(options.sources, lead.source)}</Fact>
-                    <Fact label="Received">
-                        {lead.receiving_date && LONG_DATE.format(new Date(`${lead.receiving_date}T00:00:00`))}
-                    </Fact>
+                    <Fact label="Received">{lead.receiving_date && formatDate(lead.receiving_date.slice(0, 10))}</Fact>
                     <Fact label="Created by">{lead.created_by}</Fact>
                 </dl>
             </Panel>
@@ -213,8 +222,9 @@ export default function ShowLead({
         </>
     );
 
+    // What the outlet is like: looked up now and then, so it sits under the activity, two panels a row.
     const background = (
-        <>
+        <div className="lead-background">
             <Panel title="Outlet profile">
                 <div className="lead-profile">
                     <ProfileCell label="Size" value={labelOf(options.sizeBands, lead.size_band)} />
@@ -253,7 +263,7 @@ export default function ShowLead({
             <Panel title="Documents" count={documents.length}>
                 <DocumentList documents={documents} />
             </Panel>
-        </>
+        </div>
     );
 
     return (
@@ -301,6 +311,16 @@ export default function ShowLead({
                                 <i className="mdi mdi-message-text-outline" aria-hidden="true" />
                                 Ask Ronda
                             </button>
+                            {/* The main button only for someone who can't record orders. */}
+                            {can('edit_lead') && (
+                                <Link
+                                    href={route('lead.edit', lead.id)}
+                                    className={clsx('rd-btn rd-btn--lg', !canOrder && !barShown && 'rd-btn--primary')}
+                                >
+                                    <i className="mdi mdi-pencil-outline" aria-hidden="true" />
+                                    Edit outlet
+                                </Link>
+                            )}
                             {/* On phones these two move to the bar at the foot of the screen. */}
                             {canAddTask && (
                                 <Link
@@ -311,43 +331,37 @@ export default function ShowLead({
                                     Add task
                                 </Link>
                             )}
+                            {/* Recording an order is what a visit is for, so it leads at every width. */}
                             {canOrder && (
                                 <Link
                                     href={route('lead.orders.create', lead.id)}
-                                    className="rd-btn rd-btn--lg lead-head__visit-action"
+                                    className="rd-btn rd-btn--primary rd-btn--lg lead-head__visit-action"
                                 >
                                     <i className="mdi mdi-cart-plus" aria-hidden="true" />
                                     Record order
-                                </Link>
-                            )}
-                            {can('edit_lead') && (
-                                <Link
-                                    href={route('lead.edit', lead.id)}
-                                    className={clsx('rd-btn rd-btn--lg', !barShown && 'rd-btn--primary')}
-                                >
-                                    <i className="mdi mdi-pencil-outline" aria-hidden="true" />
-                                    Edit outlet
                                 </Link>
                             )}
                         </>
                     }
                 />
 
-                {/* Narrow screens: what a rep needs at the door (the brief, the contact) comes before the history. */}
+                {/* Wide screens: the history and the outlet's background on the left, what a rep needs
+                    before the visit (the brief, the contact, the address) beside them. Narrow screens put
+                    that first, at the door, before the history. */}
                 <div className={clsx('lead-page', (canAddTask || canOrder) && 'lead-page--with-bar')}>
                     {narrow ? (
                         <>
                             <div className="lead-page__aside">{beforeVisit}</div>
                             {activity}
-                            <div className="lead-page__aside">{background}</div>
+                            {background}
                         </>
                     ) : (
                         <>
-                            {activity}
-                            <aside className="lead-page__aside">
-                                {beforeVisit}
+                            <div className="lead-page__main">
+                                {activity}
                                 {background}
-                            </aside>
+                            </div>
+                            <aside className="lead-page__aside">{beforeVisit}</aside>
                         </>
                     )}
                 </div>

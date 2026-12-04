@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import ChangeChip from '@/Components/surface/ChangeChip';
-import { formatNumber, pluralize } from '@/lib/format';
+import { money, pluralize } from '@/lib/format';
 import type { DashboardSummary } from '../types';
 import { TrendBars, TrendLegend } from './TrendChart';
 
@@ -43,9 +43,7 @@ export default function MyWeek({ summary, currency }: MyWeekProps) {
                 </div>
                 <div>
                     <dt>Orders this month</dt>
-                    <dd className="dash-week__value">
-                        {currency} {formatNumber(orders.month_value)}
-                    </dd>
+                    <dd className="dash-week__value">{money(orders.month_value, currency)}</dd>
                     <dd className="dash-week__note">{pluralize(orders.month_count, 'order')}</dd>
                     {orders.change_pct !== null && (
                         <dd className="dash-week__note">

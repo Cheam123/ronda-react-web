@@ -9,7 +9,7 @@ import Segmented from '@/Components/surface/Segmented';
 import SurfacePage from '@/Components/surface/SurfacePage';
 import { useFilters } from '@/hooks/useFilters';
 import AppLayout from '@/Layouts/AppLayout';
-import { formatMoney, formatNumber, formatQuantity, pluralize } from '@/lib/format';
+import { formatMoney, formatNumber, formatQuantity, money, pluralize } from '@/lib/format';
 import type { PageProps, Paginated, QueryParams } from '@/types';
 import type { CategoryCount, ProductRow } from '@/types/catalogue';
 import RetireDialog from './Partials/RetireDialog';
@@ -103,9 +103,7 @@ export default function ProductsIndex({ products, categories, stats, filters }: 
                     </div>
                     <div className="prod-summary__cell">
                         <span className="prod-summary__label">Sold in the last 30 days</span>
-                        <span className="prod-summary__value">
-                            {currency} {formatNumber(stats.sold_30d)}
-                        </span>
+                        <span className="prod-summary__value">{money(stats.sold_30d, currency)}</span>
                     </div>
                     <button
                         type="button"
@@ -131,33 +129,6 @@ export default function ProductsIndex({ products, categories, stats, filters }: 
                 </section>
 
                 <section className="rd-panel rd-panel--flush prod-list" aria-label="Products">
-                    <nav className="rd-tabs prod-list__tabs" aria-label="Category">
-                        <button
-                            type="button"
-                            className={clsx('rd-tabs__tab', values.category === '' && 'is-active')}
-                            aria-pressed={values.category === ''}
-                            onClick={() => choose('category', '')}
-                        >
-                            All <span className="rd-count">{categoryTotal}</span>
-                        </button>
-                        {categories.map((category) => {
-                            const value = category.name ?? NO_CATEGORY;
-
-                            return (
-                                <button
-                                    key={value}
-                                    type="button"
-                                    className={clsx('rd-tabs__tab', values.category === value && 'is-active')}
-                                    aria-pressed={values.category === value}
-                                    onClick={() => choose('category', value)}
-                                >
-                                    {category.name ?? 'Uncategorised'}{' '}
-                                    <span className="rd-count">{category.count}</span>
-                                </button>
-                            );
-                        })}
-                    </nav>
-
                     <form className="prod-list__toolbar" role="search" onSubmit={search}>
                         <label className="rd-search">
                             <i className="mdi mdi-magnify" aria-hidden="true" />
@@ -170,6 +141,24 @@ export default function ProductsIndex({ products, categories, stats, filters }: 
                                 onChange={(event) => set('search', event.target.value)}
                             />
                         </label>
+                        {/* A select, not tabs: every category fits, however many there are. */}
+                        <SearchSelect
+                            compact
+                            ariaLabel="Category"
+                            className="prod-list__category"
+                            clearable={false}
+                            menuMinWidth={240}
+                            options={[
+                                { value: '', label: 'All categories', detail: String(categoryTotal) },
+                                ...categories.map((category) => ({
+                                    value: category.name ?? NO_CATEGORY,
+                                    label: category.name ?? 'Uncategorised',
+                                    detail: String(category.count),
+                                })),
+                            ]}
+                            value={values.category}
+                            onChange={(value) => choose('category', value)}
+                        />
                         <Segmented<Status>
                             label="Status"
                             value={values.active as Status}
@@ -242,8 +231,7 @@ export default function ProductsIndex({ products, categories, stats, filters }: 
                                                             &middot; {pluralize(groupTotals[group].count, 'product')}
                                                         </span>
                                                         <span className="prod-table__group-value">
-                                                            {currency} {formatNumber(groupTotals[group].value)} in 30
-                                                            days
+                                                            {money(groupTotals[group].value, currency)} in 30 days
                                                         </span>
                                                     </th>
                                                 </tr>
@@ -330,7 +318,7 @@ function ProductTableRow({ product, bestSeller, currency, onRetire, onReactivate
                     <Meter value={product.sold_value} max={bestSeller} thin />
                     <span className="prod-table__sold-figures">
                         <span className="fw-medium">
-                            {product.sold_value > 0 ? `${currency} ${formatNumber(product.sold_value)}` : '—'}
+                            {product.sold_value > 0 ? money(product.sold_value, currency) : '—'}
                         </span>
                         <small>
                             {product.sold_qty > 0 ? `${formatQuantity(product.sold_qty)} ${product.unit}` : 'none sold'}
@@ -342,7 +330,7 @@ function ProductTableRow({ product, bestSeller, currency, onRetire, onReactivate
                 {product.outlets}
             </td>
             <td className="num" data-label="Order lines">
-                {product.order_lines_count}
+                {formatNumber(product.order_lines_count)}
             </td>
             <td data-label="Status">
                 {product.is_active ? (

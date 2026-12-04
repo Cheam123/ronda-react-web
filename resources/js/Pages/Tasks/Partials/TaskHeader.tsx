@@ -16,7 +16,7 @@ interface TaskHeaderProps {
     actions?: ReactNode;
 }
 
-/** A task page's heading: title, status, reference, outlet and subscriber. */
+/** A task page's heading: title, status, risk, reference, outlet and subscriber. */
 export default function TaskHeader({ task, listHref, trail, title, actions }: TaskHeaderProps) {
     const { can } = useAuth();
     const outlet = task.lead.business_name || task.lead.name || 'Unnamed outlet';
@@ -31,6 +31,16 @@ export default function TaskHeader({ task, listHref, trail, title, actions }: Ta
                         <span className="rd-dot" />
                         {taskStatusLabel(task.status, task.status_label)}
                     </span>
+                    {task.risk && (
+                        <span
+                            className={
+                                task.risk.level === 'overdue' ? 'rd-chip rd-chip--critical' : 'rd-chip rd-chip--serious'
+                            }
+                        >
+                            <span className="rd-dot" />
+                            {task.risk.label}
+                        </span>
+                    )}
                     <span className="rd-mono">{task.reference}</span>
                     <span className="task-head__part">
                         on{' '}

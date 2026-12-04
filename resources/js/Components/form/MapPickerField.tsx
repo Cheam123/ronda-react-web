@@ -1,9 +1,11 @@
 import { usePage } from '@inertiajs/react';
 import clsx from 'clsx';
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import GpsStampField from '@/Components/form/GpsStampField';
+import GpsStampField, { RoughFixNote } from '@/Components/form/GpsStampField';
 import type { LatLng, PinMap } from '@/lib/amazonMap';
-import { captureGpsStamp, mapsUrl, parseGpsStamp, type GpsStamp } from '@/lib/geolocation';
+import { formatDate } from '@/lib/dates';
+import { confirm } from '@/lib/dialogs';
+import { captureGpsStamp, mapsUrl, parseGpsStamp, roughFix, type GpsStamp } from '@/lib/geolocation';
 import { errorMessage, getJson } from '@/lib/http';
 import type { ApiEnvelope, PageProps } from '@/types';
 
@@ -38,7 +40,19 @@ interface MapPickerFieldProps {
     onPlace?: (place: MapPlace, replace: boolean) => void;
 }
 
-const WHEN = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+/**
+ * The field's hint for what this server offers: with no map key there is
+ * only a device stamp, which records the office if used there.
+ */
+export function mapPickerHint(map: PageProps['app']['map']): string {
+    if (!map) {
+        return 'Stamps where this device is right now. Do it standing at the outlet: from the office it records the office.';
+    }
+
+    return map.search
+        ? 'Search for the outlet, click the map or drag the pin. Empty address fields below fill in from the pin.'
+        : 'Click the map or drag the pin onto the outlet. Empty address fields below fill in from the pin.';
+}
 
 /** A pin the rep placed by hand: no GPS accuracy. */
 const placedStamp = (at: LatLng): GpsStamp => ({
@@ -52,12 +66,15 @@ const placedStamp = (at: LatLng): GpsStamp => ({
  * Where the outlet is, on an Amazon Location map: search for it, click the map
  * or drag the pin, or use this device's location. The address found at the
  * pin fills the form's empty address fields. Without the map key it is the
- * plain Stamp location button.
+ * plain "Stamp where I am now" field (see mapPickerHint).
  */
 export default function MapPickerField({ value, onChange, onPlace }: MapPickerFieldProps) {
     const config = usePage<PageProps>().props.app.map;
     const stamp = parseGpsStamp(value);
+    const rough = roughFix(stamp);
     const listId = useId();
+    // The saved pin, as the field opened with it.
+    const saved = useRef(value);
 
     const container = useRef<HTMLDivElement>(null);
     const pinMap = useRef<PinMap | null>(null);
@@ -179,6 +196,17 @@ export default function MapPickerField({ value, onChange, onPlace }: MapPickerFi
     };
 
     const locateMe = async () => {
+        // Away from the outlet this moves the saved pin to wherever the rep is
+        // (the office, usually), so ask before it replaces the saved one.
+        if (stamp && value === saved.current) {
+            const replace = await confirm({
+                title: 'Move the pin to where you are?',
+                text: 'The pin moves to where this device is right now. Only do this while you are at the outlet.',
+                confirmText: 'Move the pin',
+                icon: 'warning',
+            });
+            if (!replace) return;
+        }
         setLocating(true);
         setLocateError(null);
         try {
@@ -304,7 +332,7 @@ export default function MapPickerField({ value, onChange, onPlace }: MapPickerFi
                                 {typeof stamp.accuracy === 'number'
                                     ? `Your location, ±${Math.round(stamp.accuracy)} m`
                                     : 'Placed on the map'}
-                                {stamp.captured_at && ` · ${WHEN.format(new Date(stamp.captured_at))}`}
+                                {stamp.captured_at && ` · ${formatDate(stamp.captured_at)}`}
                                 {' · '}
                                 <a href={mapsUrl(stamp)} target="_blank" rel="noopener noreferrer">
                                     Open in Maps
@@ -330,6 +358,7 @@ export default function MapPickerField({ value, onChange, onPlace }: MapPickerFi
                     </button>
                 )}
             </div>
+            {rough !== null && <RoughFixNote metres={rough} advice="Drag the pin onto the outlet, or search for it." />}
             {locateError && <p className="map-picker__note is-error">{locateError}</p>}
 
             {(lookingUp || found?.address) && (

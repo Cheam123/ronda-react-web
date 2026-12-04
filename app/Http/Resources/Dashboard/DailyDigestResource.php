@@ -15,7 +15,7 @@ class DailyDigestResource extends JsonResource
     {
         return [
             'date_label' => $this->digest_date->format('l, j M Y'),
-            // The newest one is shown even when the 7:00 am run was missed, so the card can say it is old.
+            // The newest one is shown even when the 7:00 AM run was missed, so the card can say it is old.
             'is_today'   => $this->digest_date->isToday(),
             'source'     => $this->source,
             'content'    => $this->content,

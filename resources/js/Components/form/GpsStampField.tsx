@@ -1,6 +1,8 @@
 import clsx from 'clsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { captureGpsStamp, mapsUrl, parseGpsStamp } from '@/lib/geolocation';
+import { formatDate } from '@/lib/dates';
+import { confirm } from '@/lib/dialogs';
+import { captureGpsStamp, mapsUrl, parseGpsStamp, roughFix } from '@/lib/geolocation';
 
 interface GpsStampFieldProps {
     /** The stamp as a JSON string ('' when there is none). */
@@ -11,17 +13,20 @@ interface GpsStampFieldProps {
     autoCapture?: boolean;
 }
 
-const WHEN = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-
 /**
- * A "Stamp location" field. In auto mode it captures once when it mounts; a
- * failed auto capture is not retried on its own, the button offers "Retry".
+ * A "Stamp where I am now" field: it records where this device is, so it is
+ * only right when used at the place itself. In auto mode it captures once
+ * when it mounts; a failed auto capture is not retried on its own, the
+ * button offers "Retry". Replacing the stamp it opened with asks first.
  */
 export default function GpsStampField({ value, onChange, readOnly = false, autoCapture = false }: GpsStampFieldProps) {
     const stamp = parseGpsStamp(value);
+    const rough = roughFix(stamp);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const autoTried = useRef(false);
+    // The saved stamp, as the field opened with it.
+    const saved = useRef(value);
 
     const capture = useCallback(async () => {
         setBusy(true);
@@ -43,11 +48,26 @@ export default function GpsStampField({ value, onChange, readOnly = false, autoC
         }
     }, [autoCapture, readOnly, value, capture]);
 
-    const buttonLabel = stamp ? 'Stamp again' : error ? 'Retry' : 'Stamp location';
+    const stampNow = async () => {
+        // A stamp taken away from the place records the wrong spot, and
+        // replacing the saved one can't be undone once the form is saved.
+        if (stamp && value === saved.current) {
+            const replace = await confirm({
+                title: 'Replace the saved location?',
+                text: 'The new stamp is where this device is right now. Only replace it while you are at the place itself.',
+                confirmText: 'Replace it',
+                icon: 'warning',
+            });
+            if (!replace) return;
+        }
+        void capture();
+    };
+
+    const buttonLabel = stamp ? 'Stamp again' : error ? 'Retry' : 'Stamp where I am now';
     const details = stamp
         ? [
               typeof stamp.accuracy === 'number' ? `±${Math.round(stamp.accuracy)} m` : null,
-              stamp.captured_at ? `stamped ${WHEN.format(new Date(stamp.captured_at))}` : null,
+              stamp.captured_at ? `stamped ${formatDate(stamp.captured_at)}` : null,
           ].filter(Boolean)
         : [];
 
@@ -76,12 +96,15 @@ export default function GpsStampField({ value, onChange, readOnly = false, autoC
                     )}
                 </span>
                 {!readOnly && (
-                    <button type="button" className="rd-btn" onClick={capture} disabled={busy}>
+                    <button type="button" className="rd-btn" onClick={stampNow} disabled={busy}>
                         <i className="mdi mdi-crosshairs-gps" aria-hidden="true" />
                         {busy ? 'Stamping…' : buttonLabel}
                     </button>
                 )}
             </div>
+            {rough !== null && (
+                <RoughFixNote metres={rough} advice={readOnly ? null : 'Stamp again outdoors, at the place.'} />
+            )}
             {error && (
                 <span className="rd-field__error" role="alert">
                     <i className="mdi mdi-alert-circle-outline" aria-hidden="true" />
@@ -89,5 +112,18 @@ export default function GpsStampField({ value, onChange, readOnly = false, autoC
                 </span>
             )}
         </div>
+    );
+}
+
+/** A warning that a location fix is too rough to trust, with what to do about it. */
+export function RoughFixNote({ metres, advice }: { metres: number; advice: string | null }) {
+    return (
+        <p className="rd-notice mb-0" role="status">
+            <i className="mdi mdi-alert-outline" aria-hidden="true" />
+            <span>
+                Rough fix, ±{metres} m. A fix this loose is usually a Wi-Fi or office guess, not the spot itself.
+                {advice && ` ${advice}`}
+            </span>
+        </p>
     );
 }

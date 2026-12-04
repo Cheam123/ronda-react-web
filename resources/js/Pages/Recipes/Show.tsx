@@ -54,6 +54,15 @@ export default function RecipeShow({ recipe, feedback, options }: RecipeShowProp
 
                 <div className="rd-grid">
                     <div className="rd-span-8 d-flex flex-column gap-4">
+                        {recipe.not_suggested && (
+                            <p className="rd-notice mb-0" role="status">
+                                <i className="mdi mdi-alert-outline" aria-hidden="true" />
+                                <span>
+                                    <strong>No outlet gets it as a Drink idea right now.</strong>{' '}
+                                    {`${recipe.not_suggested}. Make that product active again, or swap it in Edit drink.`}
+                                </span>
+                            </p>
+                        )}
                         <section className="rd-panel" aria-labelledby="recipe-title">
                             <div className="d-flex align-items-start justify-content-between gap-3">
                                 <div>
@@ -155,7 +164,13 @@ export default function RecipeShow({ recipe, feedback, options }: RecipeShowProp
                                 <dt>Price level</dt>
                                 <dd>{tier}</dd>
                                 <dt>Status</dt>
-                                <dd>{recipe.is_active ? 'Active' : 'Inactive'}</dd>
+                                <dd>
+                                    {!recipe.is_active
+                                        ? 'Inactive'
+                                        : recipe.not_suggested
+                                          ? 'Active, not suggested'
+                                          : 'Active, suggested as a Drink idea'}
+                                </dd>
                             </dl>
                         </section>
 

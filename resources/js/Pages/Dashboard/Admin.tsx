@@ -5,7 +5,7 @@ import PageHeader from '@/Components/surface/PageHeader';
 import SurfacePage from '@/Components/surface/SurfacePage';
 import { useAuth } from '@/hooks/useAuth';
 import AppLayout from '@/Layouts/AppLayout';
-import { formatNumber, pluralize } from '@/lib/format';
+import { money, pluralize } from '@/lib/format';
 import type { PageProps } from '@/types';
 import AdminTodo from './Partials/AdminTodo';
 import { ActivityFeed, AreaCoverage } from './Partials/AdminPanels';
@@ -102,13 +102,13 @@ export default function AdminDashboard({ summary, teamRisks }: AdminDashboardPro
                 <DashboardTabs active="organisation" overdue={teamRisks.overdue} />
 
                 <div className="rd-grid">
-                    <AdminTodo summary={summary} className="rd-span-5" />
+                    <AdminTodo summary={summary} risks={teamRisks} className="rd-span-5" />
 
                     <section className="rd-kpis rd-kpis--pair dash-figures rd-span-7" aria-label="Key figures">
                         <KpiTile
                             icon="mdi-receipt"
                             label="Orders this month"
-                            value={`${currency} ${formatNumber(sales.month_value)}`}
+                            value={money(sales.month_value, currency)}
                             note={`${pluralize(sales.month_count, 'order')} from ${pluralize(sales.month_outlets, 'outlet')}`}
                             aside={<Sparkline values={sales.daily.map((day) => day.value)} />}
                             foot={

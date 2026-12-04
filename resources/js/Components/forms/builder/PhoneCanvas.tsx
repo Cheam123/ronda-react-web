@@ -2,11 +2,11 @@ import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import clsx from 'clsx';
-import type { MouseEvent, ReactNode } from 'react';
+import type { KeyboardEventHandler, MouseEvent, PointerEventHandler, ReactNode } from 'react';
 import { collectFields, ROOT, type DesignState } from '@/lib/forms/design';
 import { describeCondition } from '@/lib/forms/process';
 import { typeLabel } from '@/lib/forms/schema';
-import type { ConditionSchema, FieldElement, FieldType } from '@/types/forms';
+import type { ConditionSchema, FieldElement, FieldType, FormElement } from '@/types/forms';
 import { elKey, grpKey, zoneKey, type Selection } from './useFormDesign';
 
 /** What an empty input shows in the phone preview. */
@@ -35,7 +35,10 @@ interface PhoneCanvasProps {
     onRemove: (selection: NonNullable<Selection>) => void;
 }
 
-/** The form as it shows on a phone: click to select, drag to reorder or move into a group. */
+/**
+ * The form as it shows on a phone: click (or Tab and Enter) to select, drag
+ * to reorder or move into a group, or use the selected item's Move button.
+ */
 export default function PhoneCanvas({
     design,
     formName,
@@ -137,10 +140,44 @@ interface CanvasRowProps {
     onRemove: () => void;
 }
 
+/**
+ * The Move button on the selected field or group's toolbar: the keyboard's
+ * way to reorder (Space or Enter picks it up, the arrow keys move it). The
+ * pointer drags the whole row instead, so the row itself stays a plain click
+ * target and Enter on it never starts a drag.
+ */
+function MoveButton({ name, sortable }: { name: string; sortable: ReturnType<typeof useSortable> }) {
+    return (
+        <button
+            ref={sortable.setActivatorNodeRef}
+            type="button"
+            aria-label={`Move ${name}`}
+            title="Move: Space, then the arrow keys"
+            {...sortable.attributes}
+            onKeyDown={sortable.listeners?.onKeyDown as KeyboardEventHandler | undefined}
+            onClick={(event) => event.stopPropagation()}
+        >
+            <i className="mdi mdi-drag" aria-hidden="true" />
+        </button>
+    );
+}
+
+/** How a group is named to a screen reader and in the drag announcements. */
+export function groupName(label: string | undefined): string {
+    return `the group “${label || 'Untitled group'}”`;
+}
+
+/** How a field is named to a screen reader and in the drag announcements. */
+export function elementName(element: FormElement): string {
+    return element.kind === 'description' ? 'the text block' : `“${element.label || typeLabel(element.type)}”`;
+}
+
 function CanvasRow({ id, design, fields, selected, invalid, onSelect, onDuplicate, onRemove }: CanvasRowProps) {
-    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: elKey(id) });
+    const sortable = useSortable({ id: elKey(id) });
+    const { listeners, setNodeRef, transform, transition, isDragging } = sortable;
     const element = design.elements[id];
     if (!element) return null;
+    const name = elementName(element);
 
     return (
         <div
@@ -153,27 +190,26 @@ function CanvasRow({ id, design, fields, selected, invalid, onSelect, onDuplicat
                 isDragging && 'is-dragging',
             )}
             onClick={stop(onSelect)}
-            {...attributes}
-            {...listeners}
+            onPointerDown={listeners?.onPointerDown as PointerEventHandler | undefined}
         >
-            {selected && (
-                <Actions>
-                    <button type="button" aria-label="Duplicate this field" onClick={stop(onDuplicate)}>
-                        <i className="mdi mdi-content-copy" aria-hidden="true" />
-                    </button>
-                    <button type="button" aria-label="Remove this field" onClick={stop(onRemove)}>
-                        <i className="mdi mdi-trash-can-outline" aria-hidden="true" />
-                    </button>
-                </Actions>
-            )}
-
+            {/* The field's own text is the button that selects it, so Tab reaches every field and Enter opens its settings. */}
             {element.kind === 'description' ? (
-                <p className="phone-field__text">
+                <button
+                    type="button"
+                    className="phone-field__text phone-pick"
+                    aria-pressed={selected}
+                    onClick={stop(onSelect)}
+                >
                     {element.text || <span className="phone-field__untitled">Some text for the person filling in</span>}
-                </p>
+                </button>
             ) : (
                 <>
-                    <span className="phone-field__label">
+                    <button
+                        type="button"
+                        className="phone-field__label phone-pick"
+                        aria-pressed={selected}
+                        onClick={stop(onSelect)}
+                    >
                         {element.label || <span className="phone-field__untitled">{typeLabel(element.type)}</span>}
                         {element.mandatory && (
                             <span className="phone-field__required" aria-label="required">
@@ -181,15 +217,31 @@ function CanvasRow({ id, design, fields, selected, invalid, onSelect, onDuplicat
                                 *
                             </span>
                         )}
-                    </span>
-                    <span className={clsx('phone-field__input', element.type === 'textarea' && 'is-tall')}>
+                    </button>
+                    <span
+                        className={clsx('phone-field__input', element.type === 'textarea' && 'is-tall')}
+                        aria-hidden="true"
+                    >
                         <span>{element.placeholder || PLACEHOLDERS[element.type] || ''}</span>
-                        {PICKERS.includes(element.type) && <i className="mdi mdi-chevron-down" aria-hidden="true" />}
+                        {PICKERS.includes(element.type) && <i className="mdi mdi-chevron-down" />}
                     </span>
                 </>
             )}
 
             <ShownWhen when={element.visible_when} fields={fields} />
+
+            {/* After the field in the DOM, so Tab goes from the field straight to its tools. */}
+            {selected && (
+                <Actions>
+                    <MoveButton name={name} sortable={sortable} />
+                    <button type="button" aria-label={`Duplicate ${name}`} onClick={stop(onDuplicate)}>
+                        <i className="mdi mdi-content-copy" aria-hidden="true" />
+                    </button>
+                    <button type="button" aria-label={`Remove ${name}`} onClick={stop(onRemove)}>
+                        <i className="mdi mdi-trash-can-outline" aria-hidden="true" />
+                    </button>
+                </Actions>
+            )}
         </div>
     );
 }
@@ -221,6 +273,7 @@ function CanvasSection({
 }: CanvasSectionProps) {
     const sortable = useSortable({ id: grpKey(id) });
     const zone = useDroppable({ id: zoneKey(id) });
+    const name = groupName(label);
 
     return (
         <div
@@ -235,19 +288,29 @@ function CanvasSection({
             )}
             onClick={stop(onSelect)}
         >
+            {/* The pointer drags the group by its head; the keyboard selects it with its name and moves it with Move. */}
+            <div
+                className="phone-group__head"
+                onPointerDown={sortable.listeners?.onPointerDown as PointerEventHandler | undefined}
+            >
+                <button
+                    type="button"
+                    className="phone-group__name phone-pick"
+                    aria-pressed={selected}
+                    onClick={stop(onSelect)}
+                >
+                    {label || <span className="phone-field__untitled">Untitled group</span>}
+                </button>
+                <ShownWhen when={shownWhen} fields={fields} />
+            </div>
             {selected && (
                 <Actions>
-                    <button type="button" aria-label="Remove this group" onClick={stop(onRemove)}>
+                    <MoveButton name={name} sortable={sortable} />
+                    <button type="button" aria-label={`Remove ${name}`} onClick={stop(onRemove)}>
                         <i className="mdi mdi-trash-can-outline" aria-hidden="true" />
                     </button>
                 </Actions>
             )}
-            <div className="phone-group__head" {...sortable.attributes} {...sortable.listeners}>
-                <span className="phone-group__name">
-                    {label || <span className="phone-field__untitled">Untitled group</span>}
-                </span>
-                <ShownWhen when={shownWhen} fields={fields} />
-            </div>
             <SortableContext items={childIds.map(elKey)} strategy={verticalListSortingStrategy}>
                 <div ref={zone.setNodeRef} className={clsx('phone-group__body', zone.isOver && 'is-over')}>
                     {children}

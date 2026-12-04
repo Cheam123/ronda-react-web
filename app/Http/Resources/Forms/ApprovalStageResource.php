@@ -21,7 +21,7 @@ class ApprovalStageResource extends JsonResource
             'iteration'     => (int) $this->iteration,
             'status'        => $this->status,
             'acted_by'      => optional($this->actedBy)->name,
-            'acted_at'      => optional($this->acted_at)->format('d M'),
+            'acted_at'      => optional($this->acted_at)->format('j M'),
             'remark'        => $this->remark,
         ];
     }

@@ -289,12 +289,17 @@ class IFEReportController extends Controller
             $task->lead_id              = $lead->id;
             $task->task_reference       = Tasks::nextReference();
             $task->appointment_date     = null;
-            $task->start_date           = Carbon::parse($ifeReport->created_at)->format('Y-m-d');
-            $task->start_time           = Carbon::parse($ifeReport->created_at)->format('H:i:s');
-            $task->due_date             = Carbon::parse($ifeReport->created_at)->format('Y-m-d');
-            $task->due_time             = Carbon::parse($ifeReport->created_at)->format('H:i:s');
+            // The task starts now and falls due at the visit's follow-up
+            // (it used to be due when the report was filed, so it was
+            // overdue the moment it was made).
+            $made                       = Carbon::now();
+            $due                        = $ifeReport->followUpTaskDue();
+            $task->start_date           = $made->format('Y-m-d');
+            $task->start_time           = $made->format('H:i:s');
+            $task->due_date             = $due->format('Y-m-d');
+            $task->due_time             = $due->format('H:i:s');
             $task->remark               = null;
-            $task->creation_date        = $ifeReport->created_at;
+            $task->creation_date        = $made;
             $task->inprogress_date      = null;
             $task->done_date            = null;
             $task->verify_date          = null;

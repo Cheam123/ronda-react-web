@@ -95,6 +95,8 @@ class StoreFormRequest extends FormRequest
                                       array_keys(User::getUserTypeListing())
                                   )),
             ],
+            // "Records are about an outlet": the fill page asks which outlet.
+            'outlet' => (bool) ($decoded['outlet'] ?? false),
             // No `record` key any more: a case follows up on another case via
             // parent_submission_id, which is chosen per submission, not
             // configured per form. Stale `record` data on old forms is ignored.

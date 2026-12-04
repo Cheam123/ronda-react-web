@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Form;
 use App\Models\FormSubmission;
+use App\Models\Leads;
 use App\Models\User;
 
 /**
@@ -158,6 +159,60 @@ class FormRecordService
         }
 
         return null;
+    }
+
+    /**
+     * The outlet a new record on $form is about, from the posted id. Forms
+     * that don't ask for an outlet ignore it. The web requires one; the phone
+     * app may send none (older versions don't know the field), and then the
+     * record is saved without one and can be set later. An outlet the user
+     * may not see is always refused.
+     *
+     * @return array{0: ?Leads, 1: ?string} the outlet, or the reason it is refused
+     */
+    public function outletFor(Form $form, $leadId, User $user, bool $required): array
+    {
+        if (!$form->asksOutlet()) {
+            return [null, null];
+        }
+
+        if (empty($leadId)) {
+            return [null, $required ? 'Choose the outlet this record is about.' : null];
+        }
+
+        $lead = Leads::visibleTo($user)->find((int) $leadId);
+
+        return $lead ? [$lead, null] : [null, 'That outlet isn’t one you can file records for.'];
+    }
+
+    /** An outlet's records that $user may see, newest first: the outlet page's Forms tab. */
+    public function forOutlet(Leads $lead, User $user)
+    {
+        return $this->visibleFor($user)
+            ->with(['form', 'submittedBy', 'approvals', 'lead'])
+            ->where('lead_id', $lead->id)
+            ->latest('id')
+            ->get();
+    }
+
+    /** Enabled forms whose records are about an outlet and that $user may submit: "Fill a form". */
+    public function outletForms(User $user)
+    {
+        return Form::where('is_enabled', 1)
+            ->orderBy('name')
+            ->get(['id', 'name', 'settings'])
+            ->filter(fn (Form $form) => $form->asksOutlet() && $this->schema->canSubmit($form->settings, $user))
+            ->values();
+    }
+
+    /**
+     * Who may set the outlet on a record saved without one: the person who
+     * submitted it, or a form admin.
+     */
+    public function canSetOutlet(FormSubmission $case, User $user): bool
+    {
+        return optional($case->form)->asksOutlet()
+            && ((int) $case->submitted_by === (int) $user->id || $user->can('form_admin'));
     }
 
     /**

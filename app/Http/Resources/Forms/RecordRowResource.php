@@ -22,6 +22,8 @@ class RecordRowResource extends JsonResource
             'title'            => $summary['title'],
             'form_name'        => optional($this->form)->name ?? 'N/A',
             'submitted_by'     => optional($this->submittedBy)->name ?? 'Unknown',
+            // The outlet it is about: {id, name, removed}, or null.
+            'outlet'           => $this->outletSummary(),
             'created_at'       => optional($this->created_at)->format('j M Y'),
             'closed'           => !$this->isRecordOpen(),
             // Says at a glance that this is a return visit, and onto which case.

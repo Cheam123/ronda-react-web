@@ -1,27 +1,27 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
+import { formatDateTime } from '@/lib/dates';
+import { pluralize } from '@/lib/format';
 import type { IdeasCheck, IdeasFit } from '@/types/catalogue';
 
 const pct = (value: number | null) => (value === null ? '—' : `${Math.round(value * 100)}%`);
 
-const WHEN = new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-});
-
-/** "3 Dec 2026, 2:30 PM": en-GB writes "pm", the brand writes "PM". */
-const when = (iso: string) => WHEN.format(new Date(iso)).replace(/\b([ap]m)$/i, (half) => half.toUpperCase());
+/** "3 Dec 2026, 2:30 PM" */
+const when = (iso: string) => formatDateTime(iso);
 
 /**
  * "How the drink ideas behave": the newest ideas check across every outlet,
  * and what reps answered. Fit is how well the top ideas meet what the owner
  * said and suit the places around them, next to two simple ways of picking.
  */
-export default function IdeasCheckPanel({ check }: { check: IdeasCheck | null }) {
+export default function IdeasCheckPanel({
+    check,
+    notSuggested,
+}: {
+    check: IdeasCheck | null;
+    /** Active drinks that can't become Drink ideas (an inactive product). */
+    notSuggested: number;
+}) {
     const [running, setRunning] = useState(false);
 
     const run = () =>
@@ -74,6 +74,17 @@ export default function IdeasCheckPanel({ check }: { check: IdeasCheck | null })
                             <dd>{pct(check.answers.acceptance)}</dd>
                         </div>
                     </dl>
+
+                    {notSuggested > 0 && (
+                        <p className="rd-notice mb-0">
+                            <i className="mdi mdi-alert-outline" aria-hidden="true" />
+                            <span>
+                                {pluralize(notSuggested, 'active drink')} can&apos;t be suggested: a product in{' '}
+                                {notSuggested === 1 ? 'it is' : 'each is'} inactive.{' '}
+                                <Link href={route('recipe.index', { active: 'blocked' })}>See which</Link>
+                            </span>
+                        </p>
+                    )}
 
                     <table className="rd-table ideas-check__fit">
                         <caption>Fit, from 0 to 100%</caption>

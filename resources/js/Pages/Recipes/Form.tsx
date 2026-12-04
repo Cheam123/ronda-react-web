@@ -16,7 +16,7 @@ import type { IngredientOption, Recipe, RecipeOptions } from '@/types/catalogue'
 interface RecipeFormProps {
     /** A drink without an id is a new one. */
     recipe: Recipe;
-    /** Active products, the only ones a drink can use. */
+    /** Active products, plus any inactive ones this drink already uses (shown, not choosable). */
     products: IngredientOption[];
     options: RecipeOptions;
 }
@@ -86,7 +86,12 @@ export default function RecipeForm({ recipe, products, options }: RecipeFormProp
 
         return [...map.entries()].map(([label, items]) => ({
             label,
-            options: items.map((item) => ({ value: item.value, label: item.label })),
+            // A retired product keeps its line, but can't be picked again.
+            options: items.map((item) => ({
+                value: item.value,
+                label: item.is_active ? item.label : `${item.label} (inactive)`,
+                disabled: !item.is_active,
+            })),
         }));
     }, [products]);
 
@@ -117,6 +122,8 @@ export default function RecipeForm({ recipe, products, options }: RecipeFormProp
         0,
     );
     const notHalal = chosen.filter(({ product }) => product?.is_halal === false).map(({ product }) => product!.label);
+    // Drink ideas skip a drink while any of its products is inactive (MenuIdeas).
+    const inactive = chosen.filter(({ product }) => product?.is_active === false).map(({ product }) => product!.label);
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -150,7 +157,7 @@ export default function RecipeForm({ recipe, products, options }: RecipeFormProp
                         { label: isNew ? 'Add drink' : 'Edit' },
                     ]}
                     title={title}
-                    lede="A drink is a recipe made from catalogue products, tagged with who it suits."
+                    lede="A drink is a recipe made from catalogue products, tagged with who it suits. Outlets it suits get it as a Drink idea while it and all its products are active."
                 />
 
                 <div className="rd-grid">
@@ -244,7 +251,7 @@ export default function RecipeForm({ recipe, products, options }: RecipeFormProp
 
                         <Section
                             title="Recipe"
-                            intro="What goes into one serve. Only active products can be used. The quantity, in the product's own unit, works out the cost per serve."
+                            intro="What goes into one serve. Only active products can be added. The quantity, in the product's own unit, works out the cost per serve."
                         >
                             <div className="rcp-ingredients" role="group" aria-labelledby="ingredients-legend">
                                 <span id="ingredients-legend" className="rd-field__label">
@@ -274,6 +281,12 @@ export default function RecipeForm({ recipe, products, options }: RecipeFormProp
                                                 />
                                                 {productError && (
                                                     <span className="rd-field__error">{productError}</span>
+                                                )}
+                                                {!productError && product && !product.is_active && (
+                                                    <span className="rd-field__hint">
+                                                        Inactive. Swap it for an active product, or reactivate it, to
+                                                        have this drink suggested again.
+                                                    </span>
                                                 )}
                                             </div>
                                             <div className="rcp-ingredient__amount">
@@ -323,6 +336,15 @@ export default function RecipeForm({ recipe, products, options }: RecipeFormProp
                                 })}
                                 {fieldErrors.ingredients && (
                                     <span className="rd-field__error">{fieldErrors.ingredients}</span>
+                                )}
+                                {inactive.length > 0 && (
+                                    <p className="rd-notice mb-0" role="status">
+                                        <i className="mdi mdi-alert-outline" aria-hidden="true" />
+                                        <span>
+                                            Not suggested to outlets while {inactive.join(', ')}{' '}
+                                            {inactive.length === 1 ? 'is' : 'are'} inactive. It still saves as it is.
+                                        </span>
+                                    </p>
                                 )}
                                 <div className="rcp-ingredients__foot">
                                     <button
@@ -488,7 +510,7 @@ export default function RecipeForm({ recipe, products, options }: RecipeFormProp
                                 <h2 id="preview-title" className="rd-panel__title">
                                     Preview
                                 </h2>
-                                <p className="rd-panel__sub">How the drink reads at a glance</p>
+                                <p className="rd-panel__sub">How it reads as a Drink idea on an outlet&apos;s page</p>
                             </div>
                             <div className="drink-card drink-card--preview" aria-hidden="true">
                                 <div className="drink-card__head">

@@ -9,6 +9,7 @@ use App\Models\DailyDigest;
 use App\Services\AdminDashboardService;
 use App\Services\DailyDigestService;
 use App\Services\DashboardService;
+use App\Services\TodaysRound;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -64,6 +65,8 @@ class HomeController extends Controller
                 'hours'   => (int) config('ife.risk.hours'),
                 'percent' => (int) round(config('ife.risk.elapsed') * 100),
             ],
+            // A Field Rep's outlets with a follow-up due today or earlier.
+            'round'        => $isTeam ? null : app(TodaysRound::class)->for($user),
         ]);
     }
 

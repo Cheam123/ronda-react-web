@@ -33,7 +33,17 @@ export interface TaskActivity {
     report_photos: ActivityFile[];
 }
 
-export type AgingTone = 'good' | 'warn' | 'danger';
+/** The Last contact chip's tone; none is a task nobody has contacted yet, on its first day. */
+export type AgingTone = 'none' | 'good' | 'warn' | 'danger';
+
+/** An open task that is overdue or at risk (TaskRisk::flag). */
+export interface TaskRiskFlag {
+    level: 'overdue' | 'at_risk';
+    /** "Overdue · 2 days", "At risk · due within 5 h". */
+    label: string;
+    /** Why it is at risk ("Due within 5 h", "80% of the time used"); null when overdue. */
+    reason: string | null;
+}
 
 /** A row of the task list (TaskListItemResource). */
 export interface TaskListItem {
@@ -43,8 +53,14 @@ export interface TaskListItem {
     flagged: boolean;
     status: TaskStatus;
     status_label: string;
-    /** Overdue: past due while the task is still New or In Progress (TaskRisk). */
-    due: { date: string; time: string | null; overdue: boolean } | null;
+    /** Overdue or at risk while the task is still New or In Progress (TaskRisk). */
+    due: {
+        date: string;
+        time: string | null;
+        overdue: boolean;
+        at_risk: boolean;
+        risk_reason: string | null;
+    } | null;
     appointment: string | null;
     created_at: string | null;
     last_updated: string | null;
@@ -108,6 +124,8 @@ export interface TaskDetail {
     start_time: string | null;
     due_date: string | null;
     due_time: string | null;
+    /** Null while on track or closed. */
+    risk: TaskRiskFlag | null;
     appointment_date: string | null;
     appointment_time: string | null;
     invoice_no: string | null;

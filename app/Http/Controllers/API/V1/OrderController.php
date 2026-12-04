@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Catalogue\ProductResource;
 use App\Models\Leads;
 use App\Models\Order;
+use App\Models\OrderLine;
 use App\Models\Product;
 use App\Services\OrderService;
 use Illuminate\Http\Request;
@@ -33,6 +34,24 @@ class OrderController extends Controller
         $lead     = Leads::visibleTo($user)->findOrFail($id);
         $products = Product::active()->orderBy('category')->orderBy('name')->get();
 
+        // What the outlet ordered last time, so a repeat order starts from it.
+        $last = Order::confirmed()
+            ->where('lead_id', $lead->id)
+            ->with('lines.product')
+            ->orderByDesc('order_date')
+            ->orderByDesc('id')
+            ->first();
+
+        // Products it has ordered before, most often first: they head the product picker.
+        $boughtBefore = OrderLine::query()
+            ->whereIn('order_id', Order::confirmed()->where('lead_id', $lead->id)->select('id'))
+            ->selectRaw('product_id, COUNT(*) AS times')
+            ->groupBy('product_id')
+            ->orderByDesc('times')
+            ->pluck('product_id')
+            ->map(fn ($productId) => (int) $productId)
+            ->all();
+
         $tmenu_part1 = trans('translation.customer');
         $tmenu_part2 = $lead->business_name ?: $lead->name;
         $tmenu_part3 = 'Record Order';
@@ -45,6 +64,8 @@ class OrderController extends Controller
                 'customer_id'   => $lead->customer_id,
             ],
             'products'    => ProductResource::collection($products)->resolve(),
+            'lastOrder'   => $last ? $last->toSummary() + ['date_label' => $last->order_date->format('j M Y')] : null,
+            'boughtBefore' => $boughtBefore,
             'today'       => now()->toDateString(),
             'tmenu_part1' => $tmenu_part1,
             'tmenu_part2' => $tmenu_part2,

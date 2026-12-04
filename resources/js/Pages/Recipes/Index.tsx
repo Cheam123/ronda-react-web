@@ -1,6 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
 import { useState, type FormEvent } from 'react';
+import SearchSelect from '@/Components/form/SearchSelect';
 import Dialog from '@/Components/surface/Dialog';
 import PageHeader from '@/Components/surface/PageHeader';
 import Segmented from '@/Components/surface/Segmented';
@@ -12,9 +13,10 @@ import type { PageProps, QueryParams } from '@/types';
 import type { IdeasCheck, RecipeOptions, RecipeRow } from '@/types/catalogue';
 import IdeasCheckPanel from './Partials/IdeasCheckPanel';
 
-type Status = '1' | '0' | 'all';
+/** "blocked": active drinks that can't become Drink ideas. */
+type Status = '1' | '0' | 'all' | 'blocked';
 
-/** A menu line no drink matched, with the drink it could be another name for. */
+/** A menu line no drink matched: the drink it could be another name for, or "Not a drink". */
 function UnrecognisedRow({
     row,
     drinks,
@@ -54,6 +56,14 @@ function UnrecognisedRow({
                 >
                     Add
                 </button>
+                <button
+                    type="button"
+                    className="rd-btn rd-btn--sm rd-btn--quiet"
+                    aria-label={`"${row.text}" is not a drink`}
+                    onClick={() => router.post(route('recipe.notDrink'), { text: row.text }, { preserveScroll: true })}
+                >
+                    Not a drink
+                </button>
             </span>
         </li>
     );
@@ -61,9 +71,12 @@ function UnrecognisedRow({
 
 interface RecipesIndexProps {
     recipes: RecipeRow[];
-    stats: { total: number; active: number; menus: number };
+    /** blocked: active drinks that can't become Drink ideas (an inactive product). */
+    stats: { total: number; active: number; blocked: number; menus: number };
     /** Menu rows no drink matched, most common first. */
     unrecognised: { text: string; menus: number }[];
+    /** Lines marked "Not a drink", which can be put back. */
+    notDrinks: { id: number; text: string }[];
     /** Drinks a row can become another name for. */
     drinkOptions: { value: number; label: string }[];
     /** The newest "ideas:check" result; null before the first one. */
@@ -76,6 +89,7 @@ export default function RecipesIndex({
     recipes,
     stats,
     unrecognised,
+    notDrinks,
     drinkOptions,
     ideasCheck,
     filters,
@@ -107,7 +121,7 @@ export default function RecipesIndex({
         const label = options.categories.find((category) => category.value === key)?.label;
         return label ? `${label} \u00b7 ` : '';
     };
-    const filtered = Boolean(filters.search || filters.group);
+    const filtered = Boolean(filters.search || filters.group || filters.active === 'blocked');
 
     return (
         <AppLayout title="Drinks">
@@ -115,7 +129,7 @@ export default function RecipesIndex({
                 <PageHeader
                     crumbs={[{ label: 'Home', href: '/index' }, { label: 'Admin' }, { label: 'Drinks' }]}
                     title="Drinks"
-                    lede="Drinks outlets could add to their menu, made from catalogue products, each tagged with who it suits. A drink reps have answered on is deactivated, not deleted."
+                    lede="The drinks behind each outlet's Drink ideas: made from catalogue products and tagged with who they suit. A drink reps have answered on is deactivated, not deleted."
                     actions={
                         <>
                             <Link href={route('recipe.areaRules')} className="rd-btn rd-btn--lg">
@@ -144,28 +158,6 @@ export default function RecipesIndex({
                 </section>
 
                 <section className="rd-panel rd-panel--flush prod-list" aria-label="Drinks">
-                    <nav className="rd-tabs prod-list__tabs" aria-label="Main customers">
-                        <button
-                            type="button"
-                            className={clsx('rd-tabs__tab', values.group === '' && 'is-active')}
-                            aria-pressed={values.group === ''}
-                            onClick={() => choose('group', '')}
-                        >
-                            All customers
-                        </button>
-                        {options.customerGroups.map((group) => (
-                            <button
-                                key={group.value}
-                                type="button"
-                                className={clsx('rd-tabs__tab', values.group === group.value && 'is-active')}
-                                aria-pressed={values.group === group.value}
-                                onClick={() => choose('group', group.value)}
-                            >
-                                {group.label}
-                            </button>
-                        ))}
-                    </nav>
-
                     <form className="prod-list__toolbar" role="search" onSubmit={search}>
                         <label className="rd-search">
                             <i className="mdi mdi-magnify" aria-hidden="true" />
@@ -178,12 +170,26 @@ export default function RecipesIndex({
                                 onChange={(event) => set('search', event.target.value)}
                             />
                         </label>
+                        {/* A select, not tabs: all eight customer groups fit at any width. */}
+                        <SearchSelect
+                            compact
+                            ariaLabel="Main customers"
+                            className="prod-list__category"
+                            clearable={false}
+                            menuMinWidth={260}
+                            options={[{ value: '', label: 'All customers' }, ...options.customerGroups]}
+                            value={values.group}
+                            onChange={(value) => choose('group', value)}
+                        />
                         <Segmented<Status>
                             label="Status"
                             value={values.active as Status}
                             onChange={(value) => choose('active', value)}
                             options={[
                                 { value: '1', label: `Active ${stats.active}` },
+                                ...(stats.blocked > 0 || values.active === 'blocked'
+                                    ? [{ value: 'blocked' as const, label: `Not suggested ${stats.blocked}` }]
+                                    : []),
                                 { value: '0', label: `Inactive ${stats.total - stats.active}` },
                                 { value: 'all', label: `All ${stats.total}` },
                             ]}
@@ -242,7 +248,15 @@ export default function RecipesIndex({
                                             {recipe.on_menus > 0 ? recipe.on_menus : '—'}
                                         </td>
                                         <td data-label="Status">
-                                            {recipe.is_active ? (
+                                            {recipe.is_active && recipe.not_suggested ? (
+                                                <span className="rcp-table__status">
+                                                    <span className="rd-chip rd-chip--serious">
+                                                        <span className="rd-dot" />
+                                                        Not suggested
+                                                    </span>
+                                                    <span className="rcp-table__why">{recipe.not_suggested}</span>
+                                                </span>
+                                            ) : recipe.is_active ? (
                                                 <span className="rd-chip rd-chip--good">
                                                     <span className="rd-dot" />
                                                     Active
@@ -327,9 +341,9 @@ export default function RecipesIndex({
                     </div>
                 </section>
 
-                <IdeasCheckPanel check={ideasCheck} />
+                <IdeasCheckPanel check={ideasCheck} notSuggested={stats.blocked} />
 
-                {unrecognised.length > 0 && (
+                {(unrecognised.length > 0 || notDrinks.length > 0) && (
                     <section className="rd-panel" aria-labelledby="unrecognised-title">
                         <div>
                             <h2 id="unrecognised-title" className="rd-panel__title">
@@ -337,14 +351,45 @@ export default function RecipesIndex({
                             </h2>
                             <p className="rd-panel__sub">
                                 Rows on scanned menus that matched no drink, most common first. If one is a drink you
-                                list under another name, add it, and new scans will recognise it.
+                                list under another name, add it, and new scans will recognise it. Lines that look like
+                                food (nasi, toast, cake and the like) are left out.
                             </p>
                         </div>
-                        <ul className="menu-rows">
-                            {unrecognised.map((row) => (
-                                <UnrecognisedRow key={row.text} row={row} drinks={drinkOptions} />
-                            ))}
-                        </ul>
+                        {unrecognised.length > 0 ? (
+                            <ul className="menu-rows">
+                                {unrecognised.map((row) => (
+                                    <UnrecognisedRow key={row.text} row={row} drinks={drinkOptions} />
+                                ))}
+                            </ul>
+                        ) : (
+                            <p className="rd-muted mb-0">Every other line on the scanned menus is a drink we know.</p>
+                        )}
+                        {notDrinks.length > 0 && (
+                            <details className="menu-rows__left-out">
+                                <summary>Marked not a drink ({notDrinks.length})</summary>
+                                <ul className="menu-rows">
+                                    {notDrinks.map((line) => (
+                                        <li key={line.id}>
+                                            <span className="menu-rows__drink">{line.text}</span>
+                                            <button
+                                                type="button"
+                                                className="rd-btn rd-btn--sm rd-btn--quiet"
+                                                aria-label={`Put "${line.text}" back in the list`}
+                                                onClick={() =>
+                                                    router.post(
+                                                        route('recipe.notDrink.putBack', line.id),
+                                                        {},
+                                                        { preserveScroll: true },
+                                                    )
+                                                }
+                                            >
+                                                Put back
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </details>
+                        )}
                     </section>
                 )}
 

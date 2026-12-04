@@ -10,6 +10,7 @@ import type { AgingTone, TaskFilters, TaskListItem } from '@/types/tasks';
 
 /** The Last contact chip for each aging tone (TaskListItemResource::aging). */
 export const AGING_CHIP: Record<AgingTone, string> = {
+    none: 'rd-chip',
     good: 'rd-chip rd-chip--good',
     warn: 'rd-chip rd-chip--serious',
     danger: 'rd-chip rd-chip--critical',
@@ -23,6 +24,13 @@ interface TaskRowProps {
     open: boolean;
     onActivity: () => void;
     onAppointments: () => void;
+}
+
+/** The line under a due date: "Overdue · 9:00 AM", "At risk · 9:00 AM" or the time. */
+export function dueNote(due: NonNullable<TaskListItem['due']>): string {
+    const flag = due.overdue ? 'Overdue' : due.at_risk ? 'At risk' : null;
+
+    return [flag, due.time].filter(Boolean).join(' · ');
 }
 
 /** One task in the list. */
@@ -101,17 +109,14 @@ export default function TaskRow({ task, filters, open, onActivity, onAppointment
 
             <td className={clsx('task-table__due', !task.due && 'is-empty')}>
                 {task.due ? (
-                    <span className={clsx('task-due', task.due.overdue && 'is-overdue')}>
+                    <span
+                        className={clsx('task-due', task.due.overdue && 'is-overdue', task.due.at_risk && 'is-at-risk')}
+                        title={task.due.risk_reason ?? undefined}
+                    >
                         {/* Phones show rows as cards, without the column headings. */}
                         <span className="task-due__label">Due</span>
                         <span className="task-due__date">{task.due.date}</span>
-                        {(task.due.overdue || task.due.time) && (
-                            <span className="task-due__time">
-                                {task.due.overdue
-                                    ? ['Overdue', task.due.time].filter(Boolean).join(' · ')
-                                    : task.due.time}
-                            </span>
-                        )}
+                        {dueNote(task.due) && <span className="task-due__time">{dueNote(task.due)}</span>}
                     </span>
                 ) : (
                     <span className="rd-muted" aria-label="No due date">
@@ -137,13 +142,11 @@ export default function TaskRow({ task, filters, open, onActivity, onAppointment
                                     </span>
                                 )}
                             </span>
-                            {/* Only the appointments line opens them; the name is just the name. */}
-                            {task.subscriber.appointments.length > 0 ? (
+                            {/* Only the appointments line opens them; the name is just the name. Shown only when there are some. */}
+                            {task.subscriber.appointments.length > 0 && (
                                 <button type="button" className="task-sub__appts is-link" onClick={onAppointments}>
                                     {pluralize(task.subscriber.appointments.length, 'open appointment')}
                                 </button>
-                            ) : (
-                                <span className="task-sub__appts">No open appointments</span>
                             )}
                         </span>
                     </div>

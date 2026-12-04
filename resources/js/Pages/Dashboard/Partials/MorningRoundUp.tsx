@@ -23,7 +23,7 @@ interface MorningRoundUpProps {
 /**
  * The AI daily brief managers see (DailyDigestService), across the top of the
  * team dashboard: the summary, what to focus on today, and the rest on request.
- * An old one (the 7:00 am run was missed) is folded away behind a line saying
+ * An old one (the 7:00 AM run was missed) is folded away behind a line saying
  * so, because its figures disagree with the live ones below it.
  */
 export default function MorningRoundUp({ digest, status, className }: MorningRoundUpProps) {
@@ -118,7 +118,7 @@ export default function MorningRoundUp({ digest, status, className }: MorningRou
 
                 {!digest ? (
                     <p className="dash-roundup__lede">
-                        No Morning Round-Up yet. It is written at 7:00 am each day, or now if you ask for it.
+                        No Morning Round-Up yet. It is written at 7:00 AM each day, or now if you ask for it.
                     </p>
                 ) : stale ? (
                     <p className="dash-roundup__lede">

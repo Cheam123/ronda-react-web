@@ -30,6 +30,8 @@ class IfeReportListResource extends JsonResource
             'location'       => $this->location,
             // A report becomes a task once; after that it links to it.
             'has_task'       => (bool) $this->task_id,
+            // What "Make task" would set as its due time, for the confirm.
+            'task_due'       => $this->task_id ? null : $this->resource->followUpTaskDue()->format('j M Y, g:i A'),
         ];
     }
 }

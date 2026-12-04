@@ -8,7 +8,7 @@ import GpsStampField from '@/Components/form/GpsStampField';
 import SearchSelect from '@/Components/form/SearchSelect';
 import TextArea from '@/Components/form/TextArea';
 import TextInput from '@/Components/form/TextInput';
-import { optionList, peopleFor } from '@/lib/forms/schema';
+import { dateFromToday, optionList, peopleFor } from '@/lib/forms/schema';
 import type { AnswerValue, FieldElement, GpsAnswer, OptionCategory, Person } from '@/types/forms';
 import FileAnswerList from './FileAnswerList';
 
@@ -102,8 +102,7 @@ export default function FormFieldInput({
 
             case 'date': {
                 const minDays = Number(element.min_days ?? 0);
-                const min =
-                    minDays > 0 ? new Date(Date.now() + minDays * 86_400_000).toLocaleDateString('en-CA') : undefined;
+                const min = minDays > 0 ? dateFromToday(minDays) : undefined;
                 return (
                     <TextInput
                         id={id}

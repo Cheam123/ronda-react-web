@@ -4,6 +4,7 @@ import Field from '@/Components/form/Field';
 import SearchSelect from '@/Components/form/SearchSelect';
 import Dialog from '@/Components/surface/Dialog';
 import type { PageProps } from '@/types';
+import { attachmentsFor } from '@/lib/forms/replay';
 import type { Person } from '@/types/forms';
 
 /**
@@ -27,10 +28,19 @@ export default function AssigneePicker({ people }: { people: Person[] }) {
     if (!pending) return null;
 
     const replay = () => {
+        // The first post's attachments go again with it (lib/forms/replay.ts).
+        const files = attachmentsFor(pending.action);
+        const withFiles = Object.keys(files).length > 0;
+
         router.post(
             pending.action,
-            { ...pending.fields, next_assignee_ids: [picked] },
-            { onStart: () => setSending(true), onFinish: () => setSending(false) },
+            { ...pending.fields, next_assignee_ids: [picked], ...(withFiles ? { files } : {}) },
+            {
+                forceFormData: withFiles,
+                preserveScroll: true,
+                onStart: () => setSending(true),
+                onFinish: () => setSending(false),
+            },
         );
     };
 
