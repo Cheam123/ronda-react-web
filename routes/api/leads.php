@@ -30,7 +30,7 @@ Route::group(['middleware' => ['auth']], function () {
     # "Scan surroundings": look up what is around the outlet again (Amazon Location)
     Route::post('/{id}/area-scan', 'API\V1\AreaScanController@store')->name('lead.areaScan');
 
-    # What the rep did with a drink idea
+    # What the rep did with a product suggestion
     Route::post('/{id}/recommendations/feedback', 'API\V1\RecommendationFeedbackController@store')->name('lead.recommendations.feedback');
 
     # Ronda assistant on the outlet page (Claude)

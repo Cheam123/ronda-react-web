@@ -91,7 +91,13 @@ export const NAVIGATION: NavGroup[] = [
             {
                 label: 'Products',
                 href: () => route('product.index'),
-                active: ['product*'],
+                active: ['product', 'product/create*', 'product/view*', 'product/edit*'],
+                abilities: ['manage_product'],
+            },
+            {
+                label: 'Product suggestions',
+                href: () => route('product.suggestions'),
+                active: ['product/suggestions*'],
                 abilities: ['manage_product'],
             },
             {

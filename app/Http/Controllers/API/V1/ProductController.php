@@ -9,6 +9,7 @@ use App\Models\Leads;
 use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\Product;
+use App\Models\Recipe;
 use App\Support\Options;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -258,7 +259,29 @@ class ProductController extends Controller
             'product'    => ProductResource::make($product)->resolve(),
             'categories' => $categories,
             'units'      => $units,
+            'options'    => self::tagOptions($product),
         ]);
+    }
+
+    /** The choices for a product's suggestion tags, shared with its page. */
+    public static function tagOptions(?Product $product = null): array
+    {
+        $types = Helper::getBusinessCategoryListing();
+
+        return [
+            'customerGroups' => Options::fromMap(Recipe::customerGroups()),
+            'outletTypes'    => array_map(fn (int $id) => ['value' => $id, 'label' => $types[$id]], RecipeController::OUTLET_TYPES),
+            'priceTiers'     => Options::fromMap(Recipe::PRICE_TIERS),
+            'menuTags'       => Options::fromMap(Product::MENU_TAGS),
+            // What it can go with: every active product but itself.
+            'products'       => Product::active()
+                ->when($product?->id, fn ($query) => $query->whereKeyNot($product->id))
+                ->orderBy('category')
+                ->orderBy('name')
+                ->get(['id', 'name', 'category'])
+                ->map(fn (Product $other) => ['value' => $other->id, 'label' => $other->name, 'category' => $other->category])
+                ->all(),
+        ];
     }
 
     private function validated(Request $request, ?Product $product = null): array
@@ -272,12 +295,40 @@ class ProductController extends Controller
             'description' => 'nullable|string|max:2000',
             'is_halal'    => 'nullable|boolean',
             'base_monthly_qty' => 'nullable|numeric|min:0|max:99999',
+            'outlet_types'      => 'nullable|array',
+            'outlet_types.*'    => ['integer', Rule::in(RecipeController::OUTLET_TYPES)],
+            'customer_groups'   => 'nullable|array',
+            'customer_groups.*' => ['string', Rule::in(array_keys(Recipe::customerGroups()))],
+            'price_tier'        => ['nullable', Rule::in(array_keys(Recipe::PRICE_TIERS))],
+            'applications'      => 'nullable|array|max:20',
+            'applications.*'    => 'string|max:40',
+            'menu_tags'         => 'nullable|array',
+            'menu_tags.*'       => ['string', Rule::in(array_keys(Product::MENU_TAGS))],
+            'complements'       => 'nullable|array|max:8',
+            'complements.*'     => ['integer', 'distinct', Rule::exists('products', 'id')->whereNull('deleted_at')->whereNot('id', optional($product)->id ?? 0)],
+        ], [
+            'complements.*.exists' => 'Choose another product in the catalogue.',
         ]);
 
         $data['sku']       = strtoupper(trim($data['sku']));
         $data['category']  = isset($data['category']) && trim($data['category']) !== '' ? trim($data['category']) : null;
         $data['unit']      = trim($data['unit']);
         $data['is_active'] = $request->boolean('is_active');
+
+        // An empty list means "from its drinks, or any", the same as no list.
+        $data['outlet_types']    = !empty($data['outlet_types']) ? array_values(array_unique(array_map('intval', $data['outlet_types']))) : null;
+        $data['customer_groups'] = !empty($data['customer_groups']) ? array_values(array_unique($data['customer_groups'])) : null;
+        $data['menu_tags']       = !empty($data['menu_tags']) ? array_values(array_unique($data['menu_tags'])) : null;
+        $data['complements']     = !empty($data['complements']) ? array_values(array_unique(array_map('intval', $data['complements']))) : null;
+        $data['price_tier']      = $data['price_tier'] ?? null;
+        // Menu words: lower case, trimmed, no blanks or repeats.
+        $words = collect($data['applications'] ?? [])
+            ->map(fn ($word) => mb_strtolower(trim((string) $word)))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+        $data['applications'] = $words ?: null;
 
         return $data;
     }

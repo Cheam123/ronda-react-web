@@ -13,6 +13,7 @@ class OrderLine extends Model
         'unit_price',
         'line_total',
         'suggested',
+        'product_suggestion_id',
     ];
 
     protected $casts = [
@@ -21,6 +22,12 @@ class OrderLine extends Model
         'line_total' => 'float',
         'suggested'  => 'boolean',
     ];
+
+    /** The product suggestion this line was started from, when it was. */
+    public function suggestion()
+    {
+        return $this->belongsTo(ProductSuggestion::class, 'product_suggestion_id');
+    }
 
     public function order()
     {

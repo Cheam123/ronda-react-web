@@ -58,7 +58,7 @@ export default function RecipeShow({ recipe, feedback, options }: RecipeShowProp
                             <p className="rd-notice mb-0" role="status">
                                 <i className="mdi mdi-alert-outline" aria-hidden="true" />
                                 <span>
-                                    <strong>No outlet gets it as a Drink idea right now.</strong>{' '}
+                                    <strong>Product suggestions don&apos;t show it as a use right now.</strong>{' '}
                                     {`${recipe.not_suggested}. Make that product active again, or swap it in Edit drink.`}
                                 </span>
                             </p>
@@ -169,7 +169,7 @@ export default function RecipeShow({ recipe, feedback, options }: RecipeShowProp
                                         ? 'Inactive'
                                         : recipe.not_suggested
                                           ? 'Active, not suggested'
-                                          : 'Active, suggested as a Drink idea'}
+                                          : 'Active, shown as a use of its products'}
                                 </dd>
                             </dl>
                         </section>
@@ -177,7 +177,7 @@ export default function RecipeShow({ recipe, feedback, options }: RecipeShowProp
                         <section className="rd-panel" aria-labelledby="answers-title">
                             <div>
                                 <h2 id="answers-title" className="rd-panel__title">
-                                    What reps said
+                                    What reps said before product suggestions
                                 </h2>
                                 <p className="rd-panel__sub">Each outlet&apos;s latest answer on this drink</p>
                             </div>

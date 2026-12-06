@@ -29,7 +29,7 @@ function whenLine(stop: RoundStop): string {
 
 /**
  * A field rep's round: the outlets whose last visit report set a follow-up
- * for today or earlier, each with what to do there and one Drink idea to
+ * for today or earlier, each with what to do there and one product suggestion to
  * pitch. Worked out from the reports; visited ones drop to the end.
  */
 export default function TodaysRound({ round, canOrder, className }: TodaysRoundProps) {

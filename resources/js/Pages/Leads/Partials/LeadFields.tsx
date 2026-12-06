@@ -296,7 +296,7 @@ export default function LeadFields({ data, setData, errors = {}, options }: Lead
 
             <FormSection
                 title="What the outlet needs"
-                intro="What the owner tells you. Drink ideas use it. Leave anything you don't know empty."
+                intro="What the owner tells you. Product suggestions use it. Leave anything you don't know empty."
             >
                 <Field
                     label="Main customers"

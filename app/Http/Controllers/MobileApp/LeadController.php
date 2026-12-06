@@ -27,6 +27,7 @@ use App\Jobs\FirebaseNotification;
 use App\Jobs\ProfileOutletArea;
 use App\Services\OrderService;
 use App\Services\Recommendation\Area\AreaScan;
+use App\Services\Recommendation\ProductSuggestions;
 use Log;
 use Throwable;
 
@@ -579,9 +580,10 @@ class LeadController extends Controller
     }
 
     /**
-     * What the rep did with a drink idea.
-     * Body: lead_id, recipe_id, status (pitched | accepted | declined | cleared),
-     * optionally menu_scan_id, and optionally reason when declining.
+     * What the rep did with a product suggestion.
+     * Body: lead_id, product_id, status (interested | not_interested |
+     * already_using | not_pitched | cleared), optionally reason when not
+     * interested, and optionally a note.
      */
     public function addRecommendationFeedback(Request $request)
     {
@@ -592,7 +594,7 @@ class LeadController extends Controller
 
         $data = $request->validate(RecommendationFeedbackController::rules());
 
-        RecommendationFeedback::record($lead, $request->user(), $data);
+        app(ProductSuggestions::class)->answer($lead, $request->user(), $data);
 
         return $this->response_success(RecommendationFeedback::answersFor($lead), 'Saved.');
     }

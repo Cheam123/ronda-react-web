@@ -1,5 +1,5 @@
 // The Menu tab on an outlet (Pages/Leads/Partials/MenuTab): the scanned menu,
-// what was found on it, and the drink ideas. The idea cards reuse .drink-card.
+// what was found on it, and the product suggestions. The cards reuse .drink-card.
 
 .menu-tab {
     display: flex;
@@ -230,4 +230,257 @@
     li + li {
         margin-top: 2px;
     }
+}
+
+// Product suggestions (Leads/Partials/ProductSuggestionsPanel). The cards reuse .drink-card.
+
+// "Strong fit 86": how well a product fits, in words first, the score after.
+.fit-badge {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    min-height: 26px;
+    padding: 0 8px;
+    border: 1px solid $rd-line;
+    border-radius: 999px;
+    color: $rd-ink-2;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+
+    &__score {
+        color: $rd-muted;
+        font-variant-numeric: tabular-nums;
+        font-weight: 500;
+    }
+
+    &--strong {
+        border-color: $rd-good-line;
+        background: $rd-good-tint;
+        color: $rd-good;
+
+        .fit-badge__score {
+            color: $rd-good;
+        }
+    }
+}
+
+// What would make the suggestions closer: short notes, not warnings.
+.suggestion-missing {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: $rd-ink-2;
+    font-size: 13px;
+
+    li {
+        display: inline-flex;
+        gap: 6px;
+        align-items: baseline;
+    }
+
+    .mdi {
+        color: $rd-brand-ink;
+    }
+}
+
+// "How they can use it": what on their menu it goes into, drinks it makes, other uses.
+.suggestion-uses {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: $rd-row-alt;
+
+    &__label {
+        color: $rd-ink-2;
+        font-size: 12px;
+        font-weight: 600;
+    }
+}
+
+// A line the rep could say: built from the facts, never a claim.
+.suggestion-pitch {
+    margin: 0;
+    color: $rd-body;
+    font-size: 13px;
+    font-style: italic;
+    line-height: 1.45;
+
+    > span:first-child {
+        margin-right: 4px;
+        color: $rd-muted;
+        font-style: normal;
+        font-weight: 600;
+    }
+}
+
+// The optional note on an answer.
+.suggestion-note {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    &__text {
+        margin: 0;
+        color: $rd-body;
+        font-size: 13px;
+        line-height: 1.45;
+    }
+}
+
+// "Food" after a menu row the check step shows.
+.menu-rows__tag {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: $rd-row-alt;
+    color: $rd-ink-2;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+// Admin > Products > Suggestion performance and settings (Pages/Products/Suggestions*).
+.sugg-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+
+    > * {
+        min-width: 200px;
+    }
+
+    &__version {
+        min-width: 0;
+        margin-left: auto;
+        font-size: 13px;
+    }
+}
+
+.sugg-summary__note {
+    color: $rd-muted;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.sugg-table {
+    margin: 0;
+    font-size: 13px;
+
+    th[scope='row'] {
+        font-weight: 500;
+    }
+
+    td {
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__note {
+        font-size: 12px;
+        font-weight: 400;
+    }
+}
+
+// What needs improvement: one product and pattern a row.
+.sugg-flags {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    &__item {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 10px 0;
+        border-left: 3px solid $rd-line;
+        padding-left: 12px;
+
+        & + & {
+            margin-top: 8px;
+        }
+
+        &.is-price,
+        &.is-fit,
+        &.is-customers,
+        &.is-supplier,
+        &.is-rarely_pitched {
+            border-left-color: $rd-serious;
+        }
+
+        &.is-converts {
+            border-left-color: $rd-good;
+        }
+    }
+
+    &__title {
+        color: $rd-ink;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    &__detail {
+        color: $rd-body;
+        font-size: 13px;
+    }
+}
+
+.sugg-untagged {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+}
+
+// The weights of one product group, three a row while there is room.
+.sugg-weights {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
+    gap: 12px 16px;
+}
+
+.sugg-history {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    &__head {
+        color: $rd-ink;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    &__note {
+        color: $rd-body;
+        font-size: 13px;
+    }
+}
+
+// A short caveat under a figure: muted, and it wraps.
+.sugg-caveat {
+    margin: 0;
+    color: $rd-muted;
+    font-size: 12px;
+    line-height: 1.45;
 }

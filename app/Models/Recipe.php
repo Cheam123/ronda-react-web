@@ -89,9 +89,9 @@ class Recipe extends Model
     }
 
     /**
-     * Why an active drink can't become a Drink idea ("Decaf Blend is
-     * inactive"), or null when it can. MenuIdeas skips a drink with no
-     * products or with an inactive one. An inactive drink says so itself,
+     * Why product suggestions can't show an active drink as a use ("Decaf
+     * Blend is inactive"), or null when they can. ProductSuggestions skips a
+     * drink with no products or with an inactive one. An inactive drink says so itself,
      * so it gets null too.
      */
     public function notSuggestedReason(): ?string

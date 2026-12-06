@@ -42,7 +42,7 @@ Route::group(['middleware' => ['api'], 'prefix' => 'mobile'], function () {
         Route::get('/places/reverse', 'PlaceController@reverse')->name('mobile.places.reverse');
       });
 
-    // Outlet screen: visit history, order history, answers on drink ideas
+    // Outlet screen: visit history, order history, answers on product suggestions
       Route::get('/leads/visits', 'MobileApp\LeadController@getLeadVisits')->name('leads.visits');
       Route::get('/leads/orders', 'MobileApp\LeadController@getLeadOrders')->name('leads.orders');
       Route::post('/leads/orders/create', 'MobileApp\LeadController@addLeadOrder')->name('leads.orders.create');
@@ -52,7 +52,7 @@ Route::group(['middleware' => ['api'], 'prefix' => 'mobile'], function () {
 
     // Menu scans: the phone reads the photos, the server matches them to drinks.
       Route::get('/leads/menu', 'MobileApp\MenuScanController@show')->name('leads.menu');
-      Route::get('/leads/drink-ideas', 'MobileApp\MenuScanController@ideas')->name('leads.drinkIdeas');
+      Route::get('/leads/product-suggestions', 'MobileApp\MenuScanController@suggestions')->name('leads.productSuggestions');
       Route::post('/leads/menu-scans', 'MobileApp\MenuScanController@store')->name('leads.menuScans.store');
       Route::post('/leads/menu-scans/{id}/confirm', 'MobileApp\MenuScanController@confirm')->name('leads.menuScans.confirm');
 

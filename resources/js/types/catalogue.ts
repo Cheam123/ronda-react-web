@@ -16,6 +16,25 @@ export interface Product {
     drinks?: string[];
     /** Every drink that uses it, retired ones too; any keeps it from being deleted. Present when counted. */
     recipes_count?: number;
+    /** Suggestion tags. An empty list means "from its drinks", or any. */
+    outlet_types?: number[];
+    customer_groups?: string[];
+    price_tier?: string | null;
+    /** Words naming menu items it is used in. */
+    applications?: string[];
+    /** Menus it suits as a whole (drinks, hot_drinks, iced_drinks, espresso, food). */
+    menu_tags?: string[];
+    /** Ids of products it goes with. */
+    complements?: number[];
+}
+
+/** The choices for a product's suggestion tags (ProductController::tagOptions). */
+export interface ProductTagOptions {
+    customerGroups: { value: string; label: string }[];
+    outletTypes: { value: number; label: string }[];
+    priceTiers: { value: string; label: string }[];
+    menuTags: { value: string; label: string }[];
+    products: { value: number; label: string; category: string | null }[];
 }
 
 /** A row of the catalogue list: the product and how it sold (ProductController::index). */
@@ -82,9 +101,9 @@ export interface Recipe {
     customer_groups: string[];
     price_tier: string | null;
     is_active: boolean;
-    /** Why an active drink can't become a Drink idea ("Decaf Blend is inactive"); null when it can. */
+    /** Why product suggestions can't show an active drink as a use ("Decaf Blend is inactive"); null when they can. */
     not_suggested: string | null;
-    /** Most outlets already serve it: an idea only when a menu shows it's missing. */
+    /** Most outlets already serve it. Only the demo menus use this now. */
     everyday: boolean;
     /** Halal only when every ingredient is. */
     is_halal: boolean;
@@ -154,31 +173,78 @@ export interface IfeArea {
     reports_count: number;
 }
 
-/** One part's fit (0 to 1) in the ideas check: the top ideas against two simple ways of picking drinks. */
-export interface IdeasFit {
-    outlets: number;
-    engine: number | null;
-    same_type: number | null;
-    random: number | null;
+/** Precision and recall of one way of picking products (ProductCheck). */
+export interface CheckScores {
+    precision: number | null;
+    recall: number | null;
 }
 
-/** How the drink ideas behave across every outlet (IdeasCheck on the server). */
-export interface IdeasCheck {
+/** How well product suggestions find what outlets order, offline (ProductCheck on the server). */
+export interface ProductCheckResult {
     checked_at: string;
+    version: number;
+    draft: boolean;
+    k: number;
     outlets: number;
-    with_ideas: number;
-    ideas_per_outlet: number;
-    drinks_suggested: number;
-    drinks_active: number;
-    top_drinks: { name: string; outlets: number; share: number }[];
-    needs: IdeasFit & { changed: number | null };
-    area: IdeasFit;
-    answers: {
-        pitched: number;
-        accepted: number;
-        declined: number;
-        acceptance: number | null;
-        /** Decline reason label => how many. */
-        reasons: Record<string, number>;
-    };
+    engine: CheckScores;
+    popularity: CheckScores;
+    random: CheckScores;
+    area: { outlets: number; changed: number | null };
+    variety: { products: number; active: number; top: { name: string; outlets: number; share: number }[] };
+}
+
+/** The funnel and rates for a set of suggestions (SuggestionPerformance::totals). */
+export interface SuggestionTotals {
+    suggested: number;
+    answered: number;
+    pitched: number;
+    interested: number;
+    purchased: number;
+    direct: number;
+    /** Pitched, but still inside the purchase window. */
+    waiting: number;
+    pitch_rate: number | null;
+    acceptance: number | null;
+    interest_rate: number | null;
+    conversion: number | null;
+}
+
+/** Admin > Products > Suggestion performance (SuggestionPerformance::report). */
+export interface SuggestionReport {
+    totals: SuggestionTotals;
+    reasons: { label: string; count: number; share: number }[];
+    by_product: (SuggestionTotals & { product_id: number; name: string; group: string | null })[];
+    by_group: (SuggestionTotals & { group: string; label: string })[];
+    by_type: (SuggestionTotals & { type: number | null; label: string })[];
+    by_version: (SuggestionTotals & {
+        id: number;
+        number: number;
+        note: string;
+        by: string | null;
+        date_label: string;
+        current: boolean;
+    })[];
+    improve: { product_id: number; name: string; kind: string; title: string; detail: string }[];
+    untagged: { id: number; name: string }[];
+    window_days: number;
+}
+
+/** The settings product suggestions are worked out with. */
+export interface SuggestionSettings {
+    /** Group => part => weight. */
+    weights: Record<string, Record<string, number>>;
+    min_score: number;
+    limit: number;
+    window_days: number;
+}
+
+/** One version of the settings (ProductSuggestionController::versionSummary). */
+export interface SuggestionVersionSummary {
+    id: number;
+    number: number;
+    note: string;
+    by: string | null;
+    date_label: string;
+    current: boolean;
+    settings: SuggestionSettings;
 }

@@ -55,7 +55,6 @@ export default function RecipeForm({ recipe, products, options }: RecipeFormProp
         outlet_types: (recipe.outlet_types ?? []).map(String),
         price_tier: recipe.price_tier ?? '',
         is_active: recipe.is_active,
-        everyday: recipe.everyday,
         ingredients: (recipe.ingredients.length
             ? recipe.ingredients.map((ingredient) => ({
                   product_id: String(ingredient.product_id),
@@ -122,7 +121,7 @@ export default function RecipeForm({ recipe, products, options }: RecipeFormProp
         0,
     );
     const notHalal = chosen.filter(({ product }) => product?.is_halal === false).map(({ product }) => product!.label);
-    // Drink ideas skip a drink while any of its products is inactive (MenuIdeas).
+    // Product suggestions don't show a drink as a use while any of its products is inactive.
     const inactive = chosen.filter(({ product }) => product?.is_active === false).map(({ product }) => product!.label);
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -157,7 +156,7 @@ export default function RecipeForm({ recipe, products, options }: RecipeFormProp
                         { label: isNew ? 'Add drink' : 'Edit' },
                     ]}
                     title={title}
-                    lede="A drink is a recipe made from catalogue products, tagged with who it suits. Outlets it suits get it as a Drink idea while it and all its products are active."
+                    lede="A drink is a recipe made from catalogue products, tagged with who it suits. Menu scans recognise it, and product suggestions show it as a way to use its products while it and all of them are active."
                 />
 
                 <div className="rd-grid">
@@ -244,7 +243,9 @@ export default function RecipeForm({ recipe, products, options }: RecipeFormProp
                                 {errors.description ? (
                                     <span className="rd-field__error">{errors.description}</span>
                                 ) : (
-                                    <span className="rd-field__hint">Optional. Shown on the drink idea.</span>
+                                    <span className="rd-field__hint">
+                                        Optional. Ask Ronda can use it when it explains a product.
+                                    </span>
                                 )}
                             </div>
                         </Section>
@@ -413,25 +414,6 @@ export default function RecipeForm({ recipe, products, options }: RecipeFormProp
                                     <label htmlFor="is_active">{data.is_active ? 'Active' : 'Inactive'}</label>
                                     <p id="is_active-help">
                                         {data.is_active ? 'On the drinks list.' : 'Retired. Past feedback keeps it.'}
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="prod-form__availability">
-                                <button
-                                    id="everyday"
-                                    type="button"
-                                    role="switch"
-                                    className="rd-switch"
-                                    aria-checked={data.everyday}
-                                    aria-describedby="everyday-help"
-                                    onClick={() => setData('everyday', !data.everyday)}
-                                />
-                                <div>
-                                    <label htmlFor="everyday">Everyday drink</label>
-                                    <p id="everyday-help">
-                                        {data.everyday
-                                            ? 'Most outlets already serve it, so it is suggested only when their menu lacks it.'
-                                            : 'Suggested to any outlet it suits.'}
                                     </p>
                                 </div>
                             </div>

@@ -48,6 +48,15 @@ export function formatQuantity(value: number | string | null | undefined): strin
     return formatNumber(value, 2).replace(/\.?0+$/, '');
 }
 
+/** "11 kg", "1 box", "4 boxes", "72 litres": short units (kg, ml…) never take an s. */
+export function quantityWithUnit(quantity: number, unit: string | null | undefined): string {
+    const amount = formatQuantity(quantity);
+    if (!unit) return amount;
+    if (quantity === 1 || /^(kg|g|mg|l|ml|pcs?)$/i.test(unit)) return `${amount} ${unit}`;
+
+    return `${amount} ${/(s|x|ch|sh)$/.test(unit) ? `${unit}es` : `${unit}s`}`;
+}
+
 /** Laravel's Str::limit(): cut to `limit` characters and add an ellipsis. */
 export function truncate(text: string | null | undefined, limit: number): string {
     if (!text) return '';

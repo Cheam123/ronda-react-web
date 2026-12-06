@@ -10,6 +10,8 @@ export interface OrderLine {
     quantity: string;
     /** Started from a suggestion. Choosing another product clears it. */
     suggested?: boolean;
+    /** The product suggestion it was started from, when there is one. */
+    suggestion_id?: number;
 }
 
 interface OrderLineRowProps {
@@ -59,7 +61,9 @@ export default function OrderLineRow({
                         options={[]}
                         groups={productGroups}
                         value={line.product_id}
-                        onChange={(value) => onChange({ ...line, product_id: value, suggested: false })}
+                        onChange={(value) =>
+                            onChange({ ...line, product_id: value, suggested: false, suggestion_id: undefined })
+                        }
                     />
                 </FieldProvider>
                 {line.suggested && <span className="order-lines__suggested">Suggested</span>}

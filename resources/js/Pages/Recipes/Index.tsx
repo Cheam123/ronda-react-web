@@ -10,10 +10,9 @@ import { useFilters } from '@/hooks/useFilters';
 import AppLayout from '@/Layouts/AppLayout';
 import { formatMoney, pluralize } from '@/lib/format';
 import type { PageProps, QueryParams } from '@/types';
-import type { IdeasCheck, RecipeOptions, RecipeRow } from '@/types/catalogue';
-import IdeasCheckPanel from './Partials/IdeasCheckPanel';
+import type { RecipeOptions, RecipeRow } from '@/types/catalogue';
 
-/** "blocked": active drinks that can't become Drink ideas. */
+/** "blocked": active drinks product suggestions can't show as a use. */
 type Status = '1' | '0' | 'all' | 'blocked';
 
 /** A menu line no drink matched: the drink it could be another name for, or "Not a drink". */
@@ -71,7 +70,7 @@ function UnrecognisedRow({
 
 interface RecipesIndexProps {
     recipes: RecipeRow[];
-    /** blocked: active drinks that can't become Drink ideas (an inactive product). */
+    /** blocked: active drinks product suggestions can't show as a use (an inactive product). */
     stats: { total: number; active: number; blocked: number; menus: number };
     /** Menu rows no drink matched, most common first. */
     unrecognised: { text: string; menus: number }[];
@@ -79,8 +78,6 @@ interface RecipesIndexProps {
     notDrinks: { id: number; text: string }[];
     /** Drinks a row can become another name for. */
     drinkOptions: { value: number; label: string }[];
-    /** The newest "ideas:check" result; null before the first one. */
-    ideasCheck: IdeasCheck | null;
     filters: QueryParams;
     options: RecipeOptions;
 }
@@ -91,7 +88,6 @@ export default function RecipesIndex({
     unrecognised,
     notDrinks,
     drinkOptions,
-    ideasCheck,
     filters,
     options,
 }: RecipesIndexProps) {
@@ -129,7 +125,7 @@ export default function RecipesIndex({
                 <PageHeader
                     crumbs={[{ label: 'Home', href: '/index' }, { label: 'Admin' }, { label: 'Drinks' }]}
                     title="Drinks"
-                    lede="The drinks behind each outlet's Drink ideas: made from catalogue products and tagged with who they suit. A drink reps have answered on is deactivated, not deleted."
+                    lede="The drinks menu scans recognise, made from catalogue products and tagged with who they suit. Product suggestions show them as ways to use a product, and products without tags of their own take them from their drinks."
                     actions={
                         <>
                             <Link href={route('recipe.areaRules')} className="rd-btn rd-btn--lg">
@@ -340,8 +336,6 @@ export default function RecipesIndex({
                         <span>{pluralize(recipes.length, 'drink')}</span>
                     </div>
                 </section>
-
-                <IdeasCheckPanel check={ideasCheck} notSuggested={stats.blocked} />
 
                 {(unrecognised.length > 0 || notDrinks.length > 0) && (
                     <section className="rd-panel" aria-labelledby="unrecognised-title">

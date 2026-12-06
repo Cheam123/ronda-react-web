@@ -13,7 +13,6 @@ Route::group(['middleware' => ['auth']], function () {
     Route::post('/alias/{id}', 'API\V1\RecipeController@alias')->name('recipe.alias');
     Route::post('/not-drink', 'API\V1\RecipeController@notDrink')->name('recipe.notDrink');
     Route::post('/not-drink/{id}/put-back', 'API\V1\RecipeController@putBack')->name('recipe.notDrink.putBack');
-    Route::post('/ideas-check', 'API\V1\RecipeController@checkIdeas')->name('recipe.ideasCheck');
     Route::post('/update/{id}', 'API\V1\RecipeController@update')->name('recipe.update');
     Route::post('/delete', 'API\V1\RecipeController@delete')->name('recipe.delete');
 

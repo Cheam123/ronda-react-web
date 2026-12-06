@@ -127,8 +127,8 @@ export interface Order {
     lines: { quantity: number; unit: string | null; product: string | null }[];
 }
 
-/** What the rep did with a suggestion. */
-export type FeedbackStatus = 'pitched' | 'accepted' | 'declined';
+/** What happened when the rep had a product suggestion. */
+export type FeedbackStatus = 'interested' | 'not_interested' | 'already_using' | 'not_pitched';
 
 /** One row of a scanned menu: a drink we know, or a priced row we didn't recognise. */
 export interface MenuItem {
@@ -141,40 +141,73 @@ export interface MenuItem {
     /** False when the rep said it isn't on the menu. */
     kept: boolean;
     changed: boolean;
+    /** A row that isn't one of the drinks and looks like food. Product suggestions use it too. */
+    food: boolean;
 }
 
-/** A product a drink idea needs, with a starting monthly quantity. */
-export interface MenuIdeaProduct {
+/** One catalogue product that fits an outlet (App\Services\Recommendation\ProductFit). */
+export interface ProductSuggestion {
     product_id: number;
-    name: string | null;
+    /** The saved showing it belongs to; null when it wasn't saved ("Show more", Ask Ronda). */
+    suggestion_id: number | null;
+    name: string;
+    category: string | null;
+    group: 'drink' | 'food' | 'consumable';
+    group_label: string | null;
+    description: string | null;
+    /** How well it fits, 0 to 1: the weighted average of the known `parts`. */
+    score: number;
+    level: 'strong' | 'possible';
+    /** "Strong fit" or "Possible fit". */
+    level_label: string;
+    parts: Record<string, number>;
+    /** In plain words, why it fits, strongest first. */
+    reasons: string[];
+    /** How the outlet could use it. */
+    uses: { on_menu: string[]; new_drinks: string[]; other: string[] };
+    /** Other products it goes with, by name. */
+    goes_with: string[];
+    /** One line the rep could say, built from the facts. */
+    talking_point: string;
     unit: string | null;
     unit_price: number;
-    /** Per serve, as people say it ("15 ml"). */
-    amount: string | null;
-    quantity: number;
-    value: number;
-    already_buys: boolean;
+    /** A starting monthly quantity, scaled to the outlet's seats; null when the product has no typical month. */
+    quantity: number | null;
+    monthly_value: number | null;
+    /** The rep's newest answer, its reason and note. */
+    answer: FeedbackStatus | null;
+    reason: string | null;
+    note: string | null;
 }
 
-/** A drink the outlet could add to its menu (App\Services\Menu\MenuIdeas). */
-export interface MenuIdea {
-    recipe_id: number;
-    slug: string;
-    name: string;
-    serve: 'hot' | 'iced' | 'either';
-    category: string | null;
-    description: string | null;
-    /** How well it fits, 0 to 1: the average of `parts`. */
-    score: number;
-    parts: Record<string, number>;
-    /** In plain words, why it suits. */
-    reasons: string[];
-    cost_per_serve: number;
-    products: MenuIdeaProduct[];
-    est_monthly_value: number;
+/** Each product's newest answer, reason and note, by product id (RecommendationFeedback::answersFor). */
+export interface SuggestionAnswers {
+    product_feedback: Record<string, FeedbackStatus>;
+    product_reasons: Record<string, string>;
+    product_notes: Record<string, string>;
 }
 
-/** One menu scan (MenuScanService::present). A draft has no ideas yet. */
+/** An outlet's product suggestions as they stand now (ProductSuggestions::forLead()). */
+export interface ProductSuggestionList {
+    /** The first list, saved as shown. */
+    suggestions: ProductSuggestion[];
+    /** The rest that fit, under "Show more". */
+    more: ProductSuggestion[];
+    /** The settings version they were worked out with. */
+    version: number;
+    menu_scan_id: number | null;
+    /** What they were worked out from, in words: "their menu", "what the owner told you"… */
+    based_on: string[];
+    /** What would make them closer, most useful first. */
+    missing: string[];
+    answers: SuggestionAnswers;
+    /** The answers a rep can give: key => label. */
+    statuses: Record<FeedbackStatus, string>;
+    /** Why the customer wasn't interested: key => label. */
+    reasons: Record<string, string>;
+}
+
+/** One menu scan (MenuScanService::present). */
 export interface MenuScan {
     id: number;
     status: 'draft' | 'confirmed';
@@ -192,33 +225,11 @@ export interface MenuScan {
     photos: { id: number; name: string; url: string }[];
     /** On a draft, every line that was read, in reading order: to compare with the photos. */
     lines: string[];
-    ideas: MenuIdea[];
 }
 
-/** The outlet's menu: its newest confirmed scan, with what reps answered (MenuScanService::forLead). */
-/** Each drink idea's newest answer, and why it was declined, by drink id. */
-export interface IdeaAnswers {
-    drink_feedback: Record<string, FeedbackStatus>;
-    drink_reasons: Record<string, string>;
-}
-
+/** The outlet's menu: its newest confirmed scan (MenuScanService::forLead). */
 export interface OutletMenu extends MenuScan {
-    answers: IdeaAnswers;
-    /** Reasons a rep can give when declining: key => label. */
-    decline_reasons: Record<string, string>;
     scan_count: number;
-}
-
-/** An outlet's drink ideas as they stand now (MenuScanService::ideasFor()). */
-export interface DrinkIdeas {
-    ideas: MenuIdea[];
-    /** The menu the ideas used; null when the outlet has none. */
-    menu_scan_id: number | null;
-    /** What the ideas were worked out from, in words: "their menu", "what the owner told you"… */
-    based_on: string[];
-    answers: IdeaAnswers;
-    /** Reasons a rep can give when declining: key => label. */
-    decline_reasons: Record<string, string>;
 }
 
 /** What is known about where an outlet trades (Leads::areaProfile()). */

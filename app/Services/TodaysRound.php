@@ -6,7 +6,7 @@ use App\Models\IFEReport;
 use App\Models\Leads;
 use App\Models\Order;
 use App\Models\User;
-use App\Services\Menu\MenuScanService;
+use App\Services\Recommendation\ProductSuggestions;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -22,10 +22,10 @@ use Illuminate\Support\Collection;
  */
 final class TodaysRound
 {
-    /** Drink ideas are worked out for at most this many outlets still to visit. */
+    /** Product suggestions are worked out for at most this many outlets still to visit. */
     public const IDEAS_FOR = 12;
 
-    public function __construct(private MenuScanService $menus)
+    public function __construct(private ProductSuggestions $suggestions)
     {
     }
 
@@ -98,7 +98,7 @@ final class TodaysRound
         ];
     }
 
-    /** One Drink idea each (its name and first reason) for the outlets still to visit, the first few only. */
+    /** The top product suggestion each (its name and first reason) for the outlets still to visit, the first few only. */
     private function withIdeas(Collection $rows, Collection $leads): Collection
     {
         $left = self::IDEAS_FOR;
@@ -109,7 +109,7 @@ final class TodaysRound
             }
             $left--;
 
-            $top = $this->menus->ideasFor($leads[$row['lead_id']])['ideas'][0] ?? null;
+            $top = $this->suggestions->forLead($leads[$row['lead_id']])['suggestions'][0] ?? null;
             $row['idea'] = $top ? ['name' => $top['name'], 'reason' => $top['reasons'][0] ?? null] : null;
 
             return $row;

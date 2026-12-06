@@ -2,43 +2,33 @@
 
 namespace App\Services\Menu;
 
-use App\Helpers\Helper;
-use App\Models\AreaRule;
 use App\Models\DocumentUpload;
 use App\Models\Leads;
 use App\Models\MenuIgnoredLine;
 use App\Models\MenuScan;
 use App\Models\MenuScanItem;
-use App\Models\Order;
-use App\Models\OrderLine;
 use App\Models\Recipe;
-use App\Models\RecipeIngredient;
-use App\Models\RecommendationFeedback;
 use App\Models\User;
+use App\Services\Recommendation\ProductFit;
 use Illuminate\Http\File;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
  * Menu scans for the web and the mobile app alike: stores what was read,
- * matches it to the drinks list, takes the rep's corrections, and works out
- * the drink ideas when the scan is confirmed.
+ * matches it to the drinks list and takes the rep's corrections. A confirmed
+ * scan is the outlet's menu, which product suggestions read (every row kept
+ * on it, food included: ProductSuggestions::menuFor()).
  *
- * The rules live in MenuReader, MenuMatcher and MenuIdeas; this class only
- * fetches what they need and saves what they return.
+ * The rules live in MenuReader and MenuMatcher; this class only fetches what
+ * they need and saves what they return.
  */
 class MenuScanService
 {
     /** A scan keeps at most this many fragments and photos. */
     public const MAX_FRAGMENTS = 800;
     public const MAX_PHOTOS    = 4;
-
-    /** Loaded once per request: every drink, the area rules and the labels reasons use. */
-    private ?array $drinkFacts = null;
-    private ?array $areaRules  = null;
-    private ?array $labels     = null;
 
     public function __construct(private MenuReader $reader)
     {
@@ -196,8 +186,8 @@ class MenuScanService
     }
 
     /**
-     * Applies the rep's corrections and confirms the scan: its drinks become
-     * the outlet's menu, and the drink ideas are worked out from it.
+     * Applies the rep's corrections and confirms the scan: it becomes the
+     * outlet's menu, and its product suggestions follow it from then on.
      *
      * @param array<int, array{id: int, kept?: bool, recipe_id?: ?int}> $changes one entry per item the rep touched
      */
@@ -234,10 +224,7 @@ class MenuScanService
             $scan->load('items');
             $this->price($scan);
 
-            $scan->update([
-                'status' => MenuScan::STATUS_CONFIRMED,
-                'ideas'  => $this->ideas($scan),
-            ]);
+            $scan->update(['status' => MenuScan::STATUS_CONFIRMED]);
 
             return $scan->load('items.recipe', 'photos');
         });
@@ -253,13 +240,11 @@ class MenuScanService
             ->first();
 
         return $scan ? $this->present($scan) + [
-            'answers'         => RecommendationFeedback::answersFor($lead),
-            'decline_reasons' => RecommendationFeedback::REASONS,
-            'scan_count'      => MenuScan::where('lead_id', $lead->id)->where('status', MenuScan::STATUS_CONFIRMED)->count(),
+            'scan_count' => MenuScan::where('lead_id', $lead->id)->where('status', MenuScan::STATUS_CONFIRMED)->count(),
         ] : null;
     }
 
-    /** One scan for the page or the app: what was found, what wasn't recognised, and its ideas once confirmed. */
+    /** One scan for the page or the app: the drinks found, and the rows that aren't one of the drinks (food marked as food). */
     public function present(MenuScan $scan): array
     {
         $scan->loadMissing('items.recipe', 'photos', 'user:id,name');
@@ -272,6 +257,8 @@ class MenuScanService
             'drink'       => optional($item->recipe)->name,
             'kept'        => (bool) $item->kept,
             'changed'     => (bool) $item->changed_by_rep,
+            // A row that isn't one of the drinks may be food, which product suggestions use too.
+            'food'        => $item->recipe_id === null && self::looksLikeFood((string) $item->row_text),
         ];
 
         return [
@@ -295,7 +282,6 @@ class MenuScanService
             'lines'         => $scan->status === MenuScan::STATUS_DRAFT
                 ? array_column($this->reader->rows($scan->fragments ?? []), 'text')
                 : [],
-            'ideas'         => $scan->ideas ?? [],
         ];
     }
 
@@ -338,6 +324,13 @@ class MenuScanService
         'burger', 'fries', 'mee', 'noodle', 'noodles', 'rice', 'laksa', 'kuih', 'puff', 'waffle',
         'pancake', 'muffin', 'cookie', 'cookies', 'tart', 'pie', 'scone', 'bagel', 'pasta',
         'spaghetti', 'soup', 'salad', 'satay', 'curry', 'kari', 'goreng',
+        'carbonara', 'lasagna', 'risotto', 'pizza', 'quiche', 'benedict', 'egg', 'eggs', 'omelette',
+        'chicken', 'ayam', 'beef', 'daging', 'fish', 'ikan', 'lamb', 'mutton', 'kambing', 'prawn', 'prawns', 'udang',
+        'sausage', 'sausages', 'bacon', 'steak', 'wings', 'nugget', 'nuggets', 'hotdog', 'wrap', 'kebab',
+        'burrito', 'tacos', 'nachos', 'dumpling', 'dumplings', 'dimsum', 'bao', 'ramen', 'udon', 'sushi',
+        'bihun', 'kuey', 'teow', 'murtabak', 'rendang', 'porridge', 'bubur', 'fritter', 'fritters',
+        'pastry', 'danish', 'brioche', 'focaccia', 'bruschetta', 'donut', 'donuts', 'doughnut',
+        'cheesecake', 'tiramisu', 'macaron', 'macarons', 'croffle', 'granola', 'dessert',
     ];
 
     /** "Kaya Toast" looks like food; "Toasted Coconut Latte" doesn't. */
@@ -415,32 +408,8 @@ class MenuScanService
 
         $scan->update([
             'median_price' => $median,
-            'price_level'  => MenuIdeas::priceLevel($median, (array) config('ife.recommendation.menu.price_levels', [])),
+            'price_level'  => ProductFit::priceLevel($median, (array) config('ife.recommendation.menu.price_levels', [])),
         ]);
-    }
-
-    /**
-     * The outlet's drink ideas as they stand now, worked out on each call so
-     * an edit to the outlet shows at once: from its newest confirmed menu when
-     * it has one, what the owner told the rep, the area around it and its
-     * profile. With what they were based on and the rep's answers so far.
-     */
-    public function ideasFor(Leads $lead): array
-    {
-        $scan  = $this->currentScan($lead);
-        $needs = $lead->main_customers || $lead->best_selling_kinds || $lead->improvement_goals || $lead->typical_drink_price !== null;
-
-        return [
-            'ideas'           => $this->rankFor($lead, self::menuOf($scan)),
-            'menu_scan_id'    => $scan?->id,
-            'based_on'        => array_keys(array_filter([
-                'their menu'               => $scan !== null,
-                'what the owner told you'  => $needs,
-                'the places around them'   => $lead->areaForRanking()['shares'] !== [],
-            ])),
-            'answers'         => RecommendationFeedback::answersFor($lead),
-            'decline_reasons' => RecommendationFeedback::REASONS,
-        ];
     }
 
     /** The outlet's newest confirmed menu scan, or null. */
@@ -451,118 +420,6 @@ class MenuScanService
             ->where('status', MenuScan::STATUS_CONFIRMED)
             ->latest('id')
             ->first();
-    }
-
-    /** @return array{on_menu: int[], price_level: ?string} a scan as MenuIdeas reads a menu; empty for none */
-    public static function menuOf(?MenuScan $scan): array
-    {
-        return $scan ? ['on_menu' => $scan->drinkIds(), 'price_level' => $scan->price_level] : ['on_menu' => [], 'price_level' => null];
-    }
-
-    /** The drink ideas for a scan, from its confirmed drinks and what is known about the outlet. */
-    private function ideas(MenuScan $scan): array
-    {
-        return $this->rankFor($scan->lead, self::menuOf($scan));
-    }
-
-    /**
-     * @param array{on_menu: int[], price_level: ?string} $menu
-     */
-    private function rankFor(Leads $lead, array $menu): array
-    {
-        [$outlet, $declined, $bought] = $this->rankingInputs($lead);
-
-        return $this->ranker()->rank($outlet, $menu, $this->drinkFacts(), $declined, $bought);
-    }
-
-    /**
-     * What MenuIdeas needs to know about one outlet: its facts, the drinks the
-     * rep declined there lately and the products it has ordered lately.
-     *
-     * @return array{0: array, 1: int[], 2: int[]}
-     */
-    public function rankingInputs(Leads $lead): array
-    {
-        $settings = (array) config('ife.recommendation.menu', []);
-
-        $outlet = [
-            'type'          => $lead->business_category !== null ? (int) $lead->business_category : null,
-            // Who it serves, in the rep's words. What is around it is the area part, on its own.
-            'customers'     => array_values($lead->main_customers ?? []),
-            'best_sellers'  => array_values($lead->best_selling_kinds ?? []),
-            'goals'         => array_values($lead->improvement_goals ?? []),
-            'typical_price' => $lead->typical_drink_price,
-            'area'          => $lead->areaForRanking(),
-            'halal_only'    => (bool) $lead->is_halal,
-            'seats'         => $lead->seats,
-            'segment'       => $lead->segment,
-        ];
-
-        $declined = RecommendationFeedback::latestDrinksByLead([$lead->id])[$lead->id] ?? [];
-        $since    = Carbon::now()->subDays((int) ($settings['decline_days'] ?? 90));
-        $declined = array_keys(array_filter($declined, fn (RecommendationFeedback $row) => $row->status === 'declined' && $row->created_at->gte($since)));
-
-        $bought = OrderLine::query()
-            ->whereIn('order_id', Order::confirmed()
-                ->where('lead_id', $lead->id)
-                ->where('order_date', '>=', Carbon::now()->subDays((int) ($settings['bought_days'] ?? 180))->toDateString())
-                ->select('id'))
-            ->distinct()
-            ->pluck('product_id')
-            ->all();
-
-        return [$outlet, $declined, $bought];
-    }
-
-    /** The ranking with the app's settings; $overrides replaces any of them (a check asks for every drink). */
-    public function ranker(array $overrides = []): MenuIdeas
-    {
-        $settings = (array) config('ife.recommendation.menu', []);
-
-        return new MenuIdeas(
-            $overrides + [
-                'limit'        => (int) ($settings['idea_limit'] ?? 3),
-                'min_score'    => (float) ($settings['min_score'] ?? 0.5),
-                'weights'      => (array) ($settings['weights'] ?? []),
-                'price_levels' => (array) ($settings['price_levels'] ?? []),
-                'area_rules'   => $this->areaRules ??= AreaRule::forRanking(),
-            ],
-            $this->labels ??= [
-                'types'      => Helper::getBusinessCategoryListing(),
-                'groups'     => Recipe::customerGroups(),
-                'tiers'      => Recipe::PRICE_TIERS,
-                'categories' => Recipe::CATEGORIES,
-            ],
-        );
-    }
-
-    /** Every drink as MenuIdeas reads it, loaded once per request. */
-    public function drinkFacts(): array
-    {
-        return $this->drinkFacts ??= Recipe::with('ingredients.product')->get()->map(fn (Recipe $recipe) => [
-            'id'              => $recipe->id,
-            'slug'            => $recipe->slug,
-            'name'            => $recipe->name,
-            'serve'           => $recipe->serve,
-            'category'        => $recipe->category,
-            'description'     => $recipe->description,
-            'outlet_types'    => array_map('intval', $recipe->outlet_types ?? []),
-            'customer_groups' => $recipe->customer_groups ?? [],
-            'price_tier'      => $recipe->price_tier,
-            'is_active'       => (bool) $recipe->is_active,
-            'everyday'        => (bool) $recipe->everyday,
-            'is_halal'        => $recipe->isHalal(),
-            'cost_per_serve'  => $recipe->costPerServe(),
-            'ingredients'     => $recipe->ingredients->map(fn (RecipeIngredient $ingredient) => [
-                'product_id'       => $ingredient->product_id,
-                'name'             => optional($ingredient->product)->name,
-                'unit'             => optional($ingredient->product)->unit,
-                'unit_price'       => (float) optional($ingredient->product)->unit_price,
-                'base_monthly_qty' => optional($ingredient->product)->base_monthly_qty,
-                'amount_label'     => $ingredient->amount_label,
-                'is_active'        => (bool) optional($ingredient->product)->is_active,
-            ])->values()->all(),
-        ])->all();
     }
 
     /** Keeps a menu photo with the outlet's documents, tied to its scan. */

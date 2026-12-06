@@ -64,7 +64,7 @@ export default function AreaRules({ rules, scoring, options }: AreaRulesProps) {
                         { label: 'Area rules' },
                     ]}
                     title="Area rules"
-                    lede={`What suits each kind of area around an outlet. When a menu is scanned, drinks that fit the areas within ${formatDistance(scoring.radius)} rank higher in that outlet’s Drink ideas. These are starting guesses to guide the ideas, not measured facts, so change them as reps learn what sells.`}
+                    lede={`What suits each kind of area around an outlet. Products whose drinks fit the areas within ${formatDistance(scoring.radius)} rank a little higher in that outlet’s Product suggestions. These are starting guesses, not measured facts, so change them as reps learn what sells.`}
                 />
 
                 <div className="rd-grid">
@@ -165,9 +165,9 @@ export default function AreaRules({ rules, scoring, options }: AreaRulesProps) {
                                     .
                                 </li>
                                 <li>
-                                    A drink fits an area when its customers include the area&apos;s, and its kind and
-                                    price level are ones chosen here. That fit counts double in a drink idea&apos;s
-                                    score.
+                                    A product fits an area when its customers include the area&apos;s, and the kinds of
+                                    drink it goes into and its price level are ones chosen here. That fit is 10% of a
+                                    product suggestion&apos;s score (15% for consumables).
                                 </li>
                             </ol>
                         </section>

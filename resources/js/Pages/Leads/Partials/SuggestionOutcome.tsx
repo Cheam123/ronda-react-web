@@ -1,40 +1,55 @@
 import clsx from 'clsx';
+import { useId, useState } from 'react';
 import type { FeedbackStatus } from '@/types/leads';
 
-const OUTCOMES: { status: FeedbackStatus; label: string; icon: string }[] = [
-    { status: 'pitched', label: 'Pitched', icon: 'mdi-message-text-outline' },
-    { status: 'accepted', label: 'Accepted', icon: 'mdi-check' },
-    { status: 'declined', label: 'Declined', icon: 'mdi-close' },
-];
+const ICONS: Record<FeedbackStatus, string> = {
+    interested: 'mdi-thumb-up-outline',
+    not_interested: 'mdi-close',
+    already_using: 'mdi-swap-horizontal',
+    not_pitched: 'mdi-clock-outline',
+};
 
-/** What the rep did with one drink idea. A second tap on the chosen one takes it back. */
+/** Shorter labels for the buttons; the full answer is the button's name. */
+const SHORT: Record<FeedbackStatus, string> = {
+    interested: 'Interested',
+    not_interested: 'Not interested',
+    already_using: 'Already using',
+    not_pitched: 'Not pitched',
+};
+
+/** What happened with one product suggestion. A second tap on the chosen one takes it back. */
 export function OutcomeButtons({
     name,
+    statuses,
     status,
     busy,
     onPick,
 }: {
     name: string;
-    status: FeedbackStatus | undefined;
+    /** The answers a rep can give, as the server names them. */
+    statuses: Record<FeedbackStatus, string>;
+    status: FeedbackStatus | null | undefined;
     busy: boolean;
     onPick: (status: FeedbackStatus | 'cleared') => void;
 }) {
     return (
         <span className="lead-outcome" role="group" aria-label={`What happened with ${name}`}>
-            {OUTCOMES.map((outcome) => {
-                const chosen = status === outcome.status;
+            {(Object.keys(statuses) as FeedbackStatus[]).map((key) => {
+                const chosen = status === key;
 
                 return (
                     <button
-                        key={outcome.status}
+                        key={key}
                         type="button"
-                        className={clsx('lead-outcome__btn', chosen && `is-${outcome.status}`)}
+                        className={clsx('lead-outcome__btn', chosen && `is-${key}`)}
                         aria-pressed={chosen}
+                        aria-label={statuses[key]}
+                        title={statuses[key]}
                         disabled={busy}
-                        onClick={() => onPick(chosen ? 'cleared' : outcome.status)}
+                        onClick={() => onPick(chosen ? 'cleared' : key)}
                     >
-                        <i className={`mdi ${outcome.icon}`} aria-hidden="true" />
-                        {outcome.label}
+                        <i className={`mdi ${ICONS[key] ?? 'mdi-circle-outline'}`} aria-hidden="true" />
+                        {SHORT[key] ?? statuses[key]}
                     </button>
                 );
             })}
@@ -43,10 +58,11 @@ export function OutcomeButtons({
 }
 
 /**
- * Why it was declined, once it is: optional, one tap. The answer tells the
- * admin whether the price, a competitor or the fit was the problem.
+ * Why the customer wasn't interested, once they aren't: optional, one tap. The
+ * reasons tell the admin whether the price, the menu or a supplier was the
+ * problem, on Admin > Products > Suggestion performance.
  */
-export function DeclineReasons({
+export function NotInterestedReasons({
     name,
     reasons,
     value,
@@ -55,12 +71,12 @@ export function DeclineReasons({
 }: {
     name: string;
     reasons: Record<string, string>;
-    value: string | undefined;
+    value: string | null | undefined;
     busy: boolean;
     onPick: (reason: string) => void;
 }) {
     return (
-        <div className="drink-reason" role="group" aria-label={`Why ${name} was declined`}>
+        <div className="drink-reason" role="group" aria-label={`Why they weren't interested in ${name}`}>
             <span className="drink-reason__label">Why? Optional.</span>
             {Object.entries(reasons).map(([key, label]) => (
                 <button
@@ -74,6 +90,67 @@ export function DeclineReasons({
                     {label}
                 </button>
             ))}
+        </div>
+    );
+}
+
+/** An optional note on the answer: what the owner said, in the rep's words. */
+export function AnswerNote({
+    name,
+    note,
+    busy,
+    onSave,
+}: {
+    name: string;
+    note: string | null | undefined;
+    busy: boolean;
+    onSave: (note: string) => void;
+}) {
+    const id = useId();
+    const [open, setOpen] = useState(false);
+    const [text, setText] = useState(note ?? '');
+
+    if (!open) {
+        return (
+            <div className="suggestion-note">
+                {note && <p className="suggestion-note__text">&ldquo;{note}&rdquo;</p>}
+                <button type="button" className="menu-reasons__more" onClick={() => setOpen(true)}>
+                    {note ? 'Change the note' : 'Add a note'}
+                </button>
+            </div>
+        );
+    }
+
+    return (
+        <div className="suggestion-note">
+            <label className="drink-reason__label" htmlFor={id}>
+                Note on {name}. Optional.
+            </label>
+            <textarea
+                id={id}
+                className="rd-input"
+                rows={2}
+                maxLength={500}
+                value={text}
+                placeholder="What the owner said"
+                onChange={(event) => setText(event.target.value)}
+            />
+            <div className="d-flex gap-2">
+                <button
+                    type="button"
+                    className="rd-btn rd-btn--sm rd-btn--primary"
+                    disabled={busy}
+                    onClick={() => {
+                        onSave(text.trim());
+                        setOpen(false);
+                    }}
+                >
+                    Save note
+                </button>
+                <button type="button" className="rd-btn rd-btn--sm" disabled={busy} onClick={() => setOpen(false)}>
+                    Cancel
+                </button>
+            </div>
         </div>
     );
 }

@@ -6,6 +6,7 @@ use App\Models\Leads;
 use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\Product;
+use App\Models\ProductSuggestion;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -21,8 +22,10 @@ class OrderService
     public const MAX_QUANTITY = 100000;
 
     /**
-     * @param array  $lines     list of ['product_id' => int, 'quantity' => number, 'suggested' => ?bool]
-     *                          suggested: the line was pre-filled from a suggestion
+     * @param array  $lines     list of ['product_id' => int, 'quantity' => number, 'suggested' => ?bool, 'suggestion_id' => ?int]
+     *                          suggested: the line was pre-filled from a suggestion;
+     *                          suggestion_id: which product suggestion, kept when it
+     *                          is this outlet's and this product's
      * @param string $orderDate Y-m-d, default today; may not be in the future
      * @throws ValidationException keyed "lines", "lines.N.product_id", "lines.N.quantity", "order_date"
      */
@@ -44,6 +47,7 @@ class OrderService
         $products   = Product::active()->whereIn('id', $productIds)->get()->keyBy('id');
         $quantities = [];
         $suggested  = [];
+        $fromIds    = [];
 
         foreach (array_values($lines) as $index => $line) {
             $productId = (int) ($line['product_id'] ?? 0);
@@ -64,6 +68,9 @@ class OrderService
             if (filter_var($line['suggested'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
                 $suggested[$productId] = true;
             }
+            if (!empty($line['suggestion_id'])) {
+                $fromIds[$productId] = (int) $line['suggestion_id'];
+            }
         }
 
         if (empty($quantities) && empty($errors)) {
@@ -74,7 +81,15 @@ class OrderService
             throw ValidationException::withMessages($errors);
         }
 
-        $order = DB::transaction(function () use ($lead, $user, $date, $remark, $quantities, $products, $suggested) {
+        // A suggestion id counts only when it is this outlet's suggestion of this product.
+        $from = $fromIds === [] ? [] : ProductSuggestion::query()
+            ->where('lead_id', $lead->id)
+            ->whereIn('id', array_values($fromIds))
+            ->pluck('product_id', 'id')
+            ->all();
+        $fromIds = array_filter($fromIds, fn (int $id, int $productId) => (int) ($from[$id] ?? 0) === $productId, ARRAY_FILTER_USE_BOTH);
+
+        $order = DB::transaction(function () use ($lead, $user, $date, $remark, $quantities, $products, $suggested, $fromIds) {
             $order = Order::create([
                 'lead_id'      => $lead->id,
                 'order_date'   => $date->toDateString(),
@@ -96,7 +111,8 @@ class OrderService
                     'quantity'   => $quantity,
                     'unit_price' => $price,
                     'line_total' => $lineTotal,
-                    'suggested'  => isset($suggested[$productId]),
+                    'suggested'  => isset($suggested[$productId]) || isset($fromIds[$productId]),
+                    'product_suggestion_id' => $fromIds[$productId] ?? null,
                 ]);
             }
 

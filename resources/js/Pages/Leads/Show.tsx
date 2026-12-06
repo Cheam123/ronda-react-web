@@ -17,12 +17,12 @@ import { areaHue, tagClass } from '@/lib/tags';
 import type { SelectOption } from '@/types';
 import type { DocumentFile } from '@/types/documents';
 import type {
-    DrinkIdeas,
     FollowUpTopic,
     Lead,
     LeadFormOptions,
     Order,
     OutletMenu,
+    ProductSuggestionList,
     TaskSummary,
     Visit,
     VisitBrief as Brief,
@@ -48,8 +48,8 @@ interface ShowLeadProps extends LeadFormOptions {
     menuDrinks: SelectOption<number>[];
     /** Whether menu photos can be uploaded: Amazon Textract is set up. */
     menuPhotos: boolean;
-    /** Drink ideas as they stand now, with or without a menu. */
-    drinkIdeas: DrinkIdeas;
+    /** Product suggestions as they stand now, with or without a menu. */
+    productSuggestions: ProductSuggestionList;
     brief: Brief | null;
     /** Whether Claude is set up for the rep assistant. */
     assistant: { available: boolean };
@@ -88,7 +88,7 @@ export default function ShowLead({
     menu,
     menuDrinks,
     menuPhotos,
-    drinkIdeas,
+    productSuggestions,
     brief,
     assistant,
     areaScan,
@@ -127,7 +127,7 @@ export default function ShowLead({
         { key: 'tasks', label: 'Tasks', count: tasks.length },
         { key: 'visits', label: 'Visits', count: visits.length },
         { key: 'orders', label: 'Orders', count: orders.length },
-        { key: 'menu', label: 'Drink ideas', count: drinkIdeas.ideas.length },
+        { key: 'menu', label: 'Product suggestions', count: productSuggestions.suggestions.length },
         // Only once some form's records are about an outlet, or this one has records.
         ...(outletForms.length > 0 || formRecords.length > 0
             ? [{ key: 'forms' as const, label: 'Forms', count: formRecords.length }]
@@ -161,7 +161,7 @@ export default function ShowLead({
                     // Keyed by the scan, so a newly saved menu starts the tab afresh.
                     <MenuTab
                         key={menu?.id ?? 'none'}
-                        ideas={drinkIdeas}
+                        suggestions={productSuggestions}
                         menu={menu}
                         drinks={menuDrinks}
                         canReadPhotos={menuPhotos}

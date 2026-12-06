@@ -61,19 +61,60 @@ return [
             'recreation'  => 'Gym-goers and park visitors',
         ],
 
-        // Menu scans: how a read menu is matched and which drinks become ideas.
+        // Product suggestions: which catalogue products fit an outlet, and why.
+        // These are version 1 of the settings. An admin changes them on
+        // Admin > Products > Suggestion settings, and every save there is a
+        // new version (App\Models\SuggestionVersion). The weights are the
+        // author's starting values, not tested ones.
+        'products' => [
+            // How many suggestions show before "Show more", and the lowest fit score.
+            'limit'     => (int) env('SUGGESTION_LIMIT', 5),
+            'min_score' => (float) env('SUGGESTION_MIN_SCORE', 0.5),
+            // A fit from this score up is "Strong", below it "Possible".
+            'strong_score' => 0.8,
+            // The known parts of a fit must carry at least this share of the
+            // group's weights: the outlet type alone suggests nothing.
+            'min_coverage' => 0.45,
+            // Consumables suit nearly every outlet, so the first list shows
+            // at most this many; the rest wait under "Show more".
+            'top_consumables' => 1,
+            // Each product category belongs to a group, and each group weighs
+            // the parts of the fit its own way. A category not listed goes by
+            // what the product is: an ingredient of a drink, a consumable (it
+            // names the menus it suits), or food.
+            'category_groups' => [
+                'Coffee Beans'       => 'drink',
+                'Dairy & Alt'        => 'drink',
+                'Syrups & Sauces'    => 'drink',
+                'Syrups'             => 'drink',
+                'Tea & Powders'      => 'drink',
+                'Beverages'          => 'drink',
+                'Bar & Mixers'       => 'drink',
+                'Bakery Ingredients' => 'food',
+                'Kitchen Staples'    => 'food',
+                'Frozen & Protein'   => 'food',
+                'Consumables'        => 'consumable',
+            ],
+            'weights' => [
+                'drink'      => ['type' => 20, 'menu' => 30, 'customers' => 15, 'price' => 15, 'needs' => 10, 'area' => 10],
+                'food'       => ['type' => 25, 'menu' => 30, 'customers' => 10, 'price' => 15, 'needs' => 10, 'area' => 10],
+                // Offices, transit and universities around an outlet point to takeaway.
+                'consumable' => ['type' => 30, 'menu' => 30, 'customers' => 10, 'price' => 10, 'needs' => 5, 'area' => 15],
+            ],
+            // An order for the product this many days after it was pitched counts as bought because of it.
+            'window_days' => (int) env('SUGGESTION_WINDOW_DAYS', 30),
+            // "What needs improvement" looks at a product once it has been
+            // pitched this often, and flags a reason given for this share of
+            // its turn-downs or more.
+            'flags' => ['min_pitches' => 5, 'reason_share' => 0.4],
+            // Not interested / Already using keeps a product off an outlet's list this long.
+            'hide_days'   => (int) env('SUGGESTION_HIDE_DAYS', 90),
+            // A product ordered within this many days counts as "already buys" and isn't suggested.
+            'bought_days' => (int) env('SUGGESTION_BOUGHT_DAYS', 180),
+        ],
+
+        // Menu scans: how a read menu is read and matched to the drinks list.
         'menu' => [
-            // How many drink ideas a scan gives, and the lowest score an idea may have.
-            'idea_limit' => (int) env('MENU_IDEA_LIMIT', 3),
-            'min_score'  => (float) env('MENU_MIN_SCORE', 0.5),
-            // How much each part of an idea's score weighs. The area around the
-            // outlet and what the owner told the rep count double; a part not
-            // listed weighs 1.
-            'weights' => ['type' => 1, 'customers' => 1, 'area' => 2, 'needs' => 2, 'price' => 1, 'easy' => 1, 'new' => 1],
-            // A Declined drink stays off an outlet's ideas this long.
-            'decline_days' => (int) env('MENU_DECLINE_DAYS', 90),
-            // A product ordered within this many days counts as "already buys".
-            'bought_days'  => (int) env('MENU_BOUGHT_DAYS', 180),
             // The middle drink price on a menu, or the rep's typical drink
             // price, in RM. Below the first is budget, above the second is
             // premium, between is mid-range.

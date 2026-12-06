@@ -24,6 +24,12 @@ class Product extends Model
         'base_monthly_qty',
         'description',
         'is_active',
+        'outlet_types',
+        'customer_groups',
+        'price_tier',
+        'applications',
+        'menu_tags',
+        'complements',
     ];
 
     protected $casts = [
@@ -31,10 +37,48 @@ class Product extends Model
         'is_halal'         => 'boolean',
         'base_monthly_qty' => 'float',
         'is_active'        => 'boolean',
+        'outlet_types'     => 'array',
+        'customer_groups'  => 'array',
+        'applications'     => 'array',
+        'menu_tags'        => 'array',
+        'complements'      => 'array',
     ];
 
     /** Products with no confirmed order this many days are flagged for review. */
     public const STALE_DAYS = 90;
+
+    /**
+     * Menus a product suits as a whole, rather than through named items: cups
+     * suit any menu with drinks, straws one with iced drinks.
+     */
+    public const MENU_TAGS = [
+        'drinks'      => 'Any drinks',
+        'hot_drinks'  => 'Hot drinks',
+        'iced_drinks' => 'Iced drinks',
+        'espresso'    => 'Espresso coffee',
+        'food'        => 'Food',
+    ];
+
+    /** The groups product suggestions weigh differently (see ife.recommendation.products). */
+    public const GROUPS = [
+        'drink'      => 'Drink ingredients',
+        'food'       => 'Food ingredients',
+        'consumable' => 'Consumables',
+    ];
+
+    /**
+     * Which group a product's fit is weighed as: its category's, else an
+     * ingredient of a drink, a consumable (it names the menus it suits), or food.
+     */
+    public static function groupFor(?string $category, bool $makesDrinks, bool $hasMenuTags): string
+    {
+        $group = config('ife.recommendation.products.category_groups', [])[(string) $category] ?? null;
+        if (isset(self::GROUPS[$group])) {
+            return $group;
+        }
+
+        return $makesDrinks ? 'drink' : ($hasMenuTags ? 'consumable' : 'food');
+    }
 
     public function scopeActive($query)
     {
@@ -70,9 +114,9 @@ class Product extends Model
     }
 
     /**
-     * The active drinks whose recipe uses it, by name: the ones drink ideas
-     * stop suggesting while it is inactive (MenuIdeas skips a drink with an
-     * inactive product).
+     * The active drinks whose recipe uses it, by name: the uses product
+     * suggestions stop showing while it is inactive (ProductSuggestions skips
+     * a drink with an inactive product).
      */
     public function drinks()
     {

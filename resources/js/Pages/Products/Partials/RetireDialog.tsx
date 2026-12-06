@@ -14,9 +14,9 @@ export type RetiringProduct = Required<Pick<Product, 'order_lines_count' | 'drin
     };
 
 /**
- * What retiring a product does to drink ideas: "Stops 18 drinks being
- * suggested to outlets: Latte, Flat White, Mocha and 15 more." Null when no
- * active drink uses it.
+ * What retiring a product does to the drinks it goes into: "Stops 18 drinks
+ * being shown as uses in product suggestions: Latte, Flat White, Mocha and 15
+ * more." Null when no active drink uses it.
  */
 export function drinksStopped(drinks: string[]): string | null {
     if (drinks.length === 0) return null;
@@ -24,7 +24,7 @@ export function drinksStopped(drinks: string[]): string | null {
     const more = drinks.length - shown.length;
     const names = more > 0 ? `${shown.join(', ')} and ${more} more` : shown.join(', ');
 
-    return `Stops ${pluralize(drinks.length, 'drink')} being suggested to outlets: ${names}.`;
+    return `It stops being suggested, and ${pluralize(drinks.length, 'drink')} stop being shown as uses: ${names}.`;
 }
 
 interface RetireDialogProps {
@@ -36,7 +36,7 @@ interface RetireDialogProps {
 /**
  * Deactivate a product that is on orders or in a drink, or delete one that
  * is in neither (ProductController::delete decides the same way). Says what
- * will change, drink ideas included, before anything does.
+ * will change, product suggestions included, before anything does.
  */
 export default function RetireDialog({ product, onClose }: RetireDialogProps) {
     const { currency } = usePage<PageProps>().props.app;

@@ -8,12 +8,14 @@ use App\Models\MenuScan;
 use App\Services\Menu\MenuPhotoError;
 use App\Services\Menu\MenuScanService;
 use App\Services\Menu\TextractPhotoReader;
+use App\Services\Recommendation\ProductSuggestions;
 use Illuminate\Http\Request;
 
 /**
  * Menu scans from the mobile app. The phone sends the photos with its own
  * reading of them; with Amazon Textract set up the photos are read again here
- * and Textract's reading is used. The matching and the drink ideas happen here.
+ * and Textract's reading is used. The matching happens here, and the product
+ * suggestions come from ProductSuggestions.
  */
 class MenuScanController extends Controller
 {
@@ -22,8 +24,8 @@ class MenuScanController extends Controller
     }
 
     /**
-     * The outlet's menu: its newest confirmed scan with the drink ideas, or
-     * null before the first scan. reads_photos tells the scan screen whether
+     * The outlet's menu: its newest confirmed scan, or null before the first
+     * scan. reads_photos tells the scan screen whether
      * to send the photos as they are (Amazon Textract reads them here) or to
      * read them on the phone first.
      */
@@ -41,18 +43,20 @@ class MenuScanController extends Controller
     }
 
     /**
-     * The outlet's drink ideas as they stand now, with or without a menu: the
-     * ideas, what they were based on, the rep's answers so far and the decline
-     * reasons, as the web outlet page gets them.
+     * The outlet's product suggestions as they stand now, with or without a
+     * menu: the first list and "Show more", what they were based on, what
+     * would make them closer, the rep's answers so far, and the answers and
+     * reasons a rep can give, as the web outlet page gets them. The first list
+     * is saved as shown.
      */
-    public function ideas(Request $request)
+    public function suggestions(Request $request, ProductSuggestions $suggestions)
     {
         $lead = $this->lead($request, $request->input('lead_id'));
         if (!$lead) {
             return $this->response_failed('We could not find this outlet.');
         }
 
-        return $this->response_success(['ideas' => $this->scans->ideasFor($lead)], 'Drink ideas retrieved successfully.');
+        return $this->response_success(['suggestions' => $suggestions->forLead($lead, true)], 'Product suggestions retrieved successfully.');
     }
 
     /**
@@ -102,7 +106,7 @@ class MenuScanController extends Controller
         ], 'Menu read.');
     }
 
-    /** The rep's check of a draft. Body: items, a list of {id, kept, recipe_id}. Answers with the menu and its ideas. */
+    /** The rep's check of a draft. Body: items, a list of {id, kept, recipe_id}. Answers with the menu. */
     public function confirm(Request $request, $id)
     {
         $scan = MenuScan::find($id);

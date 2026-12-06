@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\API\V1;
 
-use App\Console\Commands\CheckDrinkIdeas;
 use App\Helpers\Helper;
 use App\Http\Controllers\Controller;
 use App\Models\MenuIgnoredLine;
@@ -13,7 +12,6 @@ use App\Models\RecommendationFeedback;
 use App\Services\Menu\MenuScanService;
 use App\Support\Options;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -43,7 +41,7 @@ class RecipeController extends Controller
             return $this->accessError();
         }
 
-        // "blocked": active drinks that can't become Drink ideas (an inactive product).
+        // "blocked": active drinks no product suggestion can show as a use (an inactive product).
         $status  = in_array($request->get('active'), ['0', 'all', 'blocked'], true) ? $request->get('active') : '1';
         $menus   = app(MenuScanService::class);
         $onMenus = $menus->onMenuCounts();
@@ -73,8 +71,6 @@ class RecipeController extends Controller
             // Lines an admin marked "Not a drink", so they can be put back.
             'notDrinks'    => MenuIgnoredLine::orderBy('text')->get(['id', 'text']),
             'drinkOptions' => $menus->drinkOptions(),
-            // The newest "ideas:check" result, or null before the first one.
-            'ideasCheck'   => CheckDrinkIdeas::lastResult(),
             'filters' => ['active' => $status] + $request->only(['search', 'group']),
             'options' => $this->options(),
         ]);
@@ -109,7 +105,7 @@ class RecipeController extends Controller
                 'accepted' => $latest->where('status', 'accepted')->count(),
                 'declined' => $latest->where('status', 'declined')->count(),
                 'reasons'  => collect($reasons)->map(fn ($count, $reason) => [
-                    'reason' => RecommendationFeedback::REASONS[$reason] ?? $reason,
+                    'reason' => RecommendationFeedback::DRINK_REASONS[$reason] ?? $reason,
                     'count'  => $count,
                 ])->values(),
             ],
@@ -211,18 +207,6 @@ class RecipeController extends Controller
         }
 
         MenuIgnoredLine::whereKey($id)->delete();
-
-        return redirect()->back();
-    }
-
-    /** Runs "ideas:check" again for the "How the drink ideas behave" panel. */
-    public function checkIdeas()
-    {
-        if (!Auth::guard('web')->user()->can('manage_product')) {
-            return $this->accessError();
-        }
-
-        Artisan::call('ideas:check');
 
         return redirect()->back();
     }
@@ -337,7 +321,6 @@ class RecipeController extends Controller
             'customer_groups.*'          => ['string', Rule::in(array_keys(Recipe::customerGroups()))],
             'price_tier'                 => ['nullable', Rule::in(array_keys(Recipe::PRICE_TIERS))],
             'is_active'                  => 'boolean',
-            'everyday'                   => 'boolean',
             'ingredients'                => 'required|array|min:1|max:12',
             'ingredients.*.product_id'   => ['required', 'integer', 'distinct', Rule::exists('products', 'id')->whereNull('deleted_at')->where(
                 fn ($query) => $query->where('is_active', true)->orWhereIn('id', $keep ?: [0]),
@@ -359,7 +342,6 @@ class RecipeController extends Controller
 
         $data['name']            = trim($data['name']);
         $data['is_active']       = $request->boolean('is_active');
-        $data['everyday']        = $request->boolean('everyday');
         // An empty list means "any", the same as no list.
         $data['outlet_types']    = !empty($data['outlet_types']) ? array_map('intval', $data['outlet_types']) : null;
         $data['customer_groups'] = !empty($data['customer_groups']) ? array_values($data['customer_groups']) : null;
@@ -404,7 +386,7 @@ class RecipeController extends Controller
             'customer_groups' => $recipe->customer_groups ?? [],
             'price_tier'      => $recipe->price_tier,
             'is_active'       => (bool) $recipe->is_active,
-            // Why an active drink can't become a Drink idea; null when it can.
+            // Why an active drink can't be shown as a use of its products; null when it can.
             'not_suggested'   => $recipe->exists ? $recipe->notSuggestedReason() : null,
             'everyday'        => (bool) $recipe->everyday,
             'is_halal'        => $recipe->exists ? $recipe->isHalal() : true,

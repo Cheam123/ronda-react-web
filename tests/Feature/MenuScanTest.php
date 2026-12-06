@@ -7,6 +7,7 @@ use App\Models\Leads;
 use App\Models\MenuIgnoredLine;
 use App\Models\MenuScan;
 use App\Models\Product;
+use App\Models\ProductSuggestion;
 use App\Models\Recipe;
 use App\Models\RecipeIngredient;
 use App\Models\RecommendationFeedback;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
-/** A menu scan from reading to drink ideas, through the real app and web routes. */
+/** A menu scan from reading to the product suggestions it brings, through the real app and web routes. */
 class MenuScanTest extends TestCase
 {
     use DatabaseTransactions;
@@ -37,8 +38,9 @@ class MenuScanTest extends TestCase
         Bus::fake();
         Storage::fake();
 
-        // Only this test's drinks may match, whatever the test database already holds.
+        // Only this test's drinks and products may match, whatever the test database already holds.
         Recipe::query()->update(['is_active' => false]);
+        Product::query()->update(['is_active' => false]);
 
         $this->rep      = User::withoutEvents(fn () => User::factory()->create(['type' => User::TYPE_USER, 'status' => 1]));
         $this->otherRep = User::withoutEvents(fn () => User::factory()->create(['type' => User::TYPE_USER, 'status' => 1]));
@@ -112,7 +114,7 @@ class MenuScanTest extends TestCase
         $this->assertSame(['Yuzu Americano 13.00'], array_column($scan['unrecognised'], 'text'));
         $this->assertEquals(10.0, $scan['median_price']);
         $this->assertSame('mid_range', $scan['price_level']);
-        $this->assertSame([], $scan['ideas'], 'ideas wait for the rep to confirm');
+        $this->assertFalse($scan['unrecognised'][0]['food']);
 
         // The photo is kept with the outlet's documents and tied to the scan.
         $photo = DocumentUpload::where('menu_scan_id', $scan['id'])->firstOrFail();
@@ -123,30 +125,43 @@ class MenuScanTest extends TestCase
         $this->assertNull($this->getJson('/api/mobile/leads/menu?lead_id=' . $this->lead->id)->assertOk()->json('data.menu'));
     }
 
-    public function test_confirming_gives_ideas_that_are_not_on_the_menu(): void
+    /** The outlet's product suggestions, as the app gets them. */
+    private function suggestions(): array
+    {
+        return $this->getJson('/api/mobile/leads/product-suggestions?lead_id=' . $this->lead->id)->assertOk()->json('data.suggestions');
+    }
+
+    public function test_a_confirmed_menu_brings_suggestions_for_what_is_on_it(): void
     {
         Sanctum::actingAs($this->rep);
 
+        // A cafe for students and nothing else known: too little to suggest anything.
+        $this->assertSame([], $this->suggestions()['suggestions']);
+
         $scanId = $this->post('/api/mobile/leads/menu-scans', ['lead_id' => $this->lead->id, 'fragments' => $this->fragments()])->json('data.scan.id');
         $menu   = $this->postJson("/api/mobile/leads/menu-scans/{$scanId}/confirm", ['items' => []])->assertOk()->json('data.menu');
-
         $this->assertSame('confirmed', $menu['status']);
-        // The vanilla latte comes first: it is also a kind they lack, and it uses the espresso and milk they have.
-        $this->assertSame(['Iced Vanilla Latte', 'Iced Peach Green Tea'], array_column($menu['ideas'], 'name'));
 
-        $peach = $menu['ideas'][1];
-        $this->assertContains('Their menu has no fruit tea yet', $peach['reasons']);
-        $this->assertContains('For their customers: Students', $peach['reasons']);
-        $this->assertSame(['Test Green Tea', 'Test Peach Syrup'], array_column($peach['products'], 'name'));
-        $this->assertEquals(4.0, $peach['products'][0]['quantity']);
+        $list = $this->suggestions();
+        $this->assertSame($scanId, $list['menu_scan_id']);
+        $this->assertSame(['their menu', 'their main customers'], $list['based_on']);
 
-        // The same menu is what the app reads back, with the reasons a rep can give for declining.
-        $again = $this->getJson('/api/mobile/leads/menu?lead_id=' . $this->lead->id)->assertOk()->json('data.menu');
-        $this->assertSame($menu['id'], $again['id']);
-        $this->assertArrayHasKey('too_expensive', $again['decline_reasons']);
+        // Espresso and milk go into the Latte and Cappuccino on the menu; the rest fit the cafe and its students only.
+        $names = array_column($list['suggestions'], 'name');
+        $this->assertSame(['Test Espresso', 'Test Milk'], array_slice($names, 0, 2));
+        $espresso = $list['suggestions'][0];
+        $this->assertEquals(1.0, $espresso['score']);
+        $this->assertSame('strong', $espresso['level']);
+        $this->assertSame('Their menu has Latte and Cappuccino, which use it', $espresso['reasons'][0]);
+        $this->assertSame(['Latte', 'Cappuccino'], $espresso['uses']['on_menu']);
+        $this->assertSame(['Iced Vanilla Latte'], $espresso['uses']['new_drinks']);
+        $this->assertEquals(4.0, $espresso['quantity']);
+        $this->assertSame('Since you already serve Latte, Test Espresso could go straight into it.', $espresso['talking_point']);
+        $this->assertSame('Interested', $list['statuses']['interested']);
+        $this->assertSame('Too expensive', $list['reasons']['too_expensive']);
     }
 
-    public function test_the_reps_corrections_change_the_menu_and_the_ideas(): void
+    public function test_the_reps_corrections_change_the_menu_and_the_suggestions(): void
     {
         Sanctum::actingAs($this->rep);
 
@@ -163,33 +178,40 @@ class MenuScanTest extends TestCase
         $this->assertSame(['Latte', 'Iced Vanilla Latte'], array_column(array_filter($menu['matched'], fn ($item) => $item['kept']), 'drink'));
         $this->assertSame([], $menu['unrecognised']);
 
-        $ideas = array_column($menu['ideas'], 'name');
-        $this->assertContains('Cappuccino', $ideas, 'what the rep unticked can be an idea again');
-        $this->assertNotContains('Iced Vanilla Latte', $ideas);
+        $vanilla = collect($this->suggestions()['suggestions'])->firstWhere('name', 'Test Vanilla Syrup');
+        $this->assertSame('Their menu has Iced Vanilla Latte, which uses it', $vanilla['reasons'][0]);
+        $this->assertEquals(1.0, $vanilla['parts']['menu']);
     }
 
-    public function test_a_declined_drink_stays_off_the_next_scans_ideas_and_the_answer_names_its_scan(): void
+    public function test_a_product_turned_down_stays_off_the_list_and_the_answer_names_its_suggestion(): void
     {
         Sanctum::actingAs($this->rep);
 
-        $first = $this->post('/api/mobile/leads/menu-scans', ['lead_id' => $this->lead->id, 'fragments' => $this->fragments()])->json('data.scan.id');
-        $this->postJson("/api/mobile/leads/menu-scans/{$first}/confirm", [])->assertOk();
+        $scanId = $this->post('/api/mobile/leads/menu-scans', ['lead_id' => $this->lead->id, 'fragments' => $this->fragments()])->json('data.scan.id');
+        $this->postJson("/api/mobile/leads/menu-scans/{$scanId}/confirm", [])->assertOk();
 
-        $peach = $this->drinks['Iced Peach Green Tea'];
+        $vanilla = Product::where('name', 'Test Vanilla Syrup')->firstOrFail();
+        $shown   = collect($this->suggestions()['suggestions'])->firstWhere('product_id', $vanilla->id);
+        $this->assertNotNull($shown['suggestion_id'], 'the first list is saved as shown');
+
+        // Not pitched yet: that is no answer from the customer, so it stays.
+        $this->postJson('/api/mobile/leads/recommendations/feedback', ['lead_id' => $this->lead->id, 'product_id' => $vanilla->id, 'status' => 'not_pitched'])->assertOk();
+        $this->assertContains($vanilla->id, array_column($this->suggestions()['suggestions'], 'product_id'));
+
         $this->postJson('/api/mobile/leads/recommendations/feedback', [
-            'lead_id' => $this->lead->id, 'recipe_id' => $peach->id, 'menu_scan_id' => $first, 'status' => 'declined', 'reason' => 'not_their_customers',
-        ])->assertOk();
+            'lead_id' => $this->lead->id, 'product_id' => $vanilla->id, 'status' => 'not_interested', 'reason' => 'too_expensive', 'note' => 'Owner says syrups cost too much',
+        ])->assertOk()->assertJsonPath('data.product_feedback.' . $vanilla->id, 'not_interested');
 
-        $this->assertSame($first, RecommendationFeedback::where('recipe_id', $peach->id)->value('menu_scan_id'));
+        $answer = RecommendationFeedback::where('product_id', $vanilla->id)->latest('id')->firstOrFail();
+        $this->assertSame($shown['suggestion_id'], $answer->product_suggestion_id);
+        $this->assertSame($scanId, $answer->menu_scan_id);
+        $this->assertSame('too_expensive', $answer->reason);
+        $this->assertSame('Owner says syrups cost too much', $answer->note);
 
-        $second = $this->post('/api/mobile/leads/menu-scans', ['lead_id' => $this->lead->id, 'fragments' => $this->fragments()])->json('data.scan.id');
-        $menu   = $this->postJson("/api/mobile/leads/menu-scans/{$second}/confirm", [])->assertOk()->json('data.menu');
-
-        $this->assertNotContains('Iced Peach Green Tea', array_column($menu['ideas'], 'name'));
-        $this->assertSame('declined', $menu['answers']['drink_feedback'][$peach->id]);
-        $this->assertSame(2, $menu['scan_count']);
+        $list = $this->suggestions();
+        $this->assertNotContains($vanilla->id, array_column(array_merge($list['suggestions'], $list['more']), 'product_id'));
+        $this->assertSame('not_interested', $list['answers']['product_feedback'][$vanilla->id]);
     }
-
     public function test_a_rep_cannot_scan_or_confirm_for_someone_elses_outlet(): void
     {
         Sanctum::actingAs($this->rep);
@@ -226,59 +248,46 @@ class MenuScanTest extends TestCase
         $this->assertSame('typed', $scan['source']);
         $this->assertSame(['Latte', 'Cappuccino', 'Iced Vanilla Latte'], array_column($scan['matched'], 'drink'));
         $this->assertSame(['Nasi Lemak 9.90'], array_column($scan['unrecognised'], 'text'));
+        $this->assertTrue($scan['unrecognised'][0]['food'], 'food stays on the menu, marked as food');
 
         $this->actingAs($this->otherRep)->postJson(route('lead.menuScans.confirm', $scan['id']), [])->assertNotFound();
         $this->actingAs($this->rep)->postJson(route('lead.menuScans.confirm', $scan['id']), [])
             ->assertOk()
-            ->assertJsonPath('data.menu.ideas.0.name', 'Iced Peach Green Tea');
+            ->assertJsonPath('data.menu.status', 'confirmed');
 
         $this->withoutVite()->actingAs($this->rep)->get(route('lead.view', $this->lead->id))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Leads/Show')
                 ->where('menu.status', 'confirmed')
-                ->where('menu.ideas.0.name', 'Iced Peach Green Tea')
-                ->where('drinkIdeas.menu_scan_id', $scan['id'])
-                ->where('drinkIdeas.ideas.0.name', 'Iced Peach Green Tea')
-                ->where('drinkIdeas.based_on', ['their menu', 'what the owner told you'])
+                ->where('productSuggestions.menu_scan_id', $scan['id'])
+                ->where('productSuggestions.suggestions.0.name', 'Test Espresso')
+                ->where('productSuggestions.based_on', ['their menu', 'their main customers'])
                 ->has('menuDrinks'));
+
+        // What the page showed is saved, once per product while its fit stays the same.
+        $shown = ProductSuggestion::where('lead_id', $this->lead->id)->count();
+        $this->assertGreaterThan(0, $shown);
+        $this->withoutVite()->actingAs($this->rep)->get(route('lead.view', $this->lead->id))->assertOk();
+        $this->assertSame($shown, ProductSuggestion::where('lead_id', $this->lead->id)->count());
     }
 
-    public function test_the_app_gets_the_same_live_ideas_and_only_for_its_own_outlets(): void
+    public function test_the_app_gets_the_same_live_suggestions_and_only_for_its_own_outlets(): void
     {
         Sanctum::actingAs($this->otherRep);
-        $this->getJson('/api/mobile/leads/drink-ideas?lead_id=' . $this->lead->id)->assertJsonPath('status', 'error');
+        $this->getJson('/api/mobile/leads/product-suggestions?lead_id=' . $this->lead->id)->assertJsonPath('status', 'error');
 
         Sanctum::actingAs($this->rep);
         $this->lead->update(['best_selling_kinds' => ['fruit_tea']]);
 
-        $this->getJson('/api/mobile/leads/drink-ideas?lead_id=' . $this->lead->id)
+        $this->getJson('/api/mobile/leads/product-suggestions?lead_id=' . $this->lead->id)
             ->assertOk()
-            ->assertJsonPath('data.ideas.menu_scan_id', null)
-            ->assertJsonPath('data.ideas.ideas.0.name', 'Iced Peach Green Tea')
-            ->assertJsonPath('data.ideas.based_on', ['what the owner told you'])
-            ->assertJsonPath('data.ideas.decline_reasons.too_expensive', 'Too expensive');
+            ->assertJsonPath('data.suggestions.menu_scan_id', null)
+            ->assertJsonPath('data.suggestions.suggestions.0.name', 'Test Green Tea')
+            ->assertJsonPath('data.suggestions.based_on', ['what the owner told you', 'their main customers'])
+            ->assertJsonPath('data.suggestions.missing.0', 'No menu yet: scan it for a closer match.')
+            ->assertJsonPath('data.suggestions.reasons.too_expensive', 'Too expensive');
     }
-
-    public function test_the_ideas_check_reports_fit_against_simple_picks_and_the_reps_answers(): void
-    {
-        $this->lead->update(['best_selling_kinds' => ['fruit_tea'], 'improvement_goals' => ['improve_drinks']]);
-        RecommendationFeedback::record($this->lead, $this->rep, ['recipe_id' => $this->drinks['Cappuccino']->id, 'status' => 'accepted']);
-        RecommendationFeedback::record($this->lead, $this->rep, ['recipe_id' => $this->drinks['Latte']->id, 'status' => 'declined', 'reason' => 'too_expensive']);
-
-        // One idea each, so the top idea can differ from a random pick among three.
-        config(['ife.recommendation.menu.idea_limit' => 1]);
-        $result = app(\App\Services\Menu\IdeasCheck::class)->run([$this->lead->fresh()]);
-
-        $this->assertSame(1, $result['outlets']);
-        $this->assertSame(1, $result['with_ideas']);
-        // Peach tea is the one fruit tea, so it leads; the others meet no need.
-        $this->assertSame('Iced Peach Green Tea', $result['top_drinks'][0]['name']);
-        $this->assertGreaterThan($result['needs']['random'], $result['needs']['engine']);
-        $this->assertSame(1.0, $result['needs']['changed'], 'without the needs the top ideas differ');
-        $this->assertSame(['pitched' => 0, 'accepted' => 1, 'declined' => 1, 'acceptance' => 0.5, 'reasons' => ['Too expensive' => 1]], $result['answers']);
-    }
-
     /** Textract switched on, with a stand-in that reads "Latte 10.00" from each photo, or fails. */
     private function fakeTextract(int $monthlyPhotos = 10, bool $fails = false): void
     {
@@ -443,44 +452,28 @@ class MenuScanTest extends TestCase
         rmdir($dir);
     }
 
-    public function test_an_admin_can_run_the_ideas_check_from_the_drinks_page(): void
+    public function test_the_outlet_page_gives_suggestions_before_any_menu_and_the_needs_change_them(): void
     {
-        config(['ife.recommendation.menu.check_path' => sys_get_temp_dir() . '/ronda-ideas-check-' . uniqid() . '.json']);
-        $admin = User::withoutEvents(fn () => User::factory()->create(['type' => User::TYPE_ADMIN, 'status' => 1]));
-
-        $this->withoutVite()->actingAs($admin)->get(route('recipe.index'))->assertInertia(fn ($page) => $page->where('ideasCheck', null));
-
-        $this->actingAs($admin)->post(route('recipe.ideasCheck'))->assertRedirect();
-
-        $this->withoutVite()->actingAs($admin)->get(route('recipe.index'))
-            ->assertInertia(fn ($page) => $page->has('ideasCheck.checked_at')->has('ideasCheck.needs.engine'));
-
-        @unlink(config('ife.recommendation.menu.check_path'));
-    }
-
-    public function test_the_outlet_page_gives_ideas_before_any_menu_and_the_needs_change_them(): void
-    {
-        $ideas = fn () => $this->withoutVite()->actingAs($this->rep)->get(route('lead.view', $this->lead->id))
+        $list = fn () => $this->withoutVite()->actingAs($this->rep)->get(route('lead.view', $this->lead->id))
             ->assertOk()
-            ->viewData('page')['props']['drinkIdeas'];
+            ->viewData('page')['props']['productSuggestions'];
 
-        // A cafe for students, nothing else known: every drink fits as well, so they go by name.
-        $before = $ideas();
+        // A cafe for students, nothing else known: the outlet type and customers alone are too little.
+        $before = $list();
         $this->assertNull($before['menu_scan_id']);
-        $this->assertSame(['what the owner told you'], $before['based_on']);
-        $this->assertSame(['Cappuccino', 'Iced Peach Green Tea', 'Iced Vanilla Latte'], array_column($before['ideas'], 'name'));
+        $this->assertSame(['their main customers'], $before['based_on']);
+        $this->assertSame([], $before['suggestions']);
 
         // The owner says fruit tea sells best and wants to raise spend; the typical drink is RM 9.
         $this->lead->update(['best_selling_kinds' => ['fruit_tea'], 'improvement_goals' => ['average_spend'], 'typical_drink_price' => 9]);
 
-        $after = $ideas()['ideas'][0];
-        $this->assertSame('Iced Peach Green Tea', $after['name']);
-        $this->assertSame('Like their best sellers: fruit tea', $after['reasons'][0]);
-        // Best seller 1, spend 0.5 (same mid-range level as RM 9).
-        $this->assertSame(0.75, $after['parts']['needs']);
-        $this->assertSame(1.0, $after['parts']['price']);
+        $after = $list()['suggestions'];
+        $this->assertSame(['Test Green Tea', 'Test Peach Syrup'], array_column(array_slice($after, 0, 2), 'name'));
+        $this->assertSame('Goes into their best sellers: fruit tea', $after[0]['reasons'][0]);
+        $this->assertSame(1.0, $after[0]['parts']['needs']);
+        // Espresso goes into no fruit tea, so it meets no need and comes after.
+        $this->assertSame(0.0, collect($after)->firstWhere('name', 'Test Espresso')['parts']['needs']);
     }
-
     public function test_an_admin_sees_what_menus_hold_and_can_add_an_unrecognised_line_as_another_name(): void
     {
         $admin = User::withoutEvents(fn () => User::factory()->create(['type' => User::TYPE_ADMIN, 'status' => 1]));
@@ -511,6 +504,16 @@ class MenuScanTest extends TestCase
         // The next scan of the same menu recognises it.
         $next = $this->actingAs($this->rep)->postJson(route('lead.menuScans.store', $this->lead->id), ['text' => $text])->json('data.scan');
         $this->assertSame(['Latte', 'Iced Vanilla Latte'], array_column($next['matched'], 'drink'));
+    }
+
+    public function test_common_dishes_look_like_food_and_tea_does_not(): void
+    {
+        foreach (['Chicken Carbonara', 'Eggs Benedict', 'Nasi Lemak Ayam', 'Margherita Pizza', 'Char Kuey Teow', 'Tiramisu'] as $dish) {
+            $this->assertTrue(\App\Services\Menu\MenuScanService::looksLikeFood($dish), $dish);
+        }
+        foreach (['English Breakfast Tea', 'Iced Spanish Latte', 'Cheese Foam Latte', 'Teh Tarik'] as $drink) {
+            $this->assertFalse(\App\Services\Menu\MenuScanService::looksLikeFood($drink), $drink);
+        }
     }
 
     public function test_food_lines_and_lines_marked_not_a_drink_stay_off_the_unrecognised_list(): void

@@ -1,16 +1,10 @@
-import { Link, router, usePage } from '@inertiajs/react';
-import clsx from 'clsx';
+import { router, usePage } from '@inertiajs/react';
 import { useRef, useState } from 'react';
-import { formatMoney, listWords, pluralize } from '@/lib/format';
+import { formatMoney, pluralize } from '@/lib/format';
 import { errorMessage, postJson } from '@/lib/http';
 import type { ApiEnvelope, PageProps, SelectOption } from '@/types';
-import type { DrinkIdeas, FeedbackStatus, IdeaAnswers, MenuIdea, MenuItem, MenuScan, OutletMenu } from '@/types/leads';
-import { DeclineReasons, OutcomeButtons } from './SuggestionOutcome';
-
-const SERVE: Record<MenuIdea['serve'], string> = { hot: 'Hot', iced: 'Iced', either: 'Hot or iced' };
-
-/** Reasons shown on a card before "more reasons"; the strongest come first. */
-const REASONS_SHOWN = 3;
+import type { MenuItem, MenuScan, OutletMenu, ProductSuggestionList } from '@/types/leads';
+import ProductSuggestionsPanel from './ProductSuggestionsPanel';
 
 /** How a menu got here, for "Read from photos on 14 Nov 2026". */
 const SOURCE_WORDS: Record<MenuScan['source'], string> = {
@@ -23,8 +17,8 @@ const SOURCE_WORDS: Record<MenuScan['source'], string> = {
 const MAX_PHOTOS = 4;
 
 interface MenuTabProps {
-    /** The outlet's drink ideas as they stand now, with or without a menu. */
-    ideas: DrinkIdeas;
+    /** The outlet's product suggestions as they stand now, with or without a menu. */
+    suggestions: ProductSuggestionList;
     /** The outlet's newest confirmed menu scan; null before the first one. */
     menu: OutletMenu | null;
     /** Drinks a row the reader didn't recognise can be named as. */
@@ -39,12 +33,13 @@ interface MenuTabProps {
 type Changes = Record<number, { kept?: boolean; recipe_id?: number | null }>;
 
 /**
- * An outlet's drink ideas, and the drinks menu they use when there is one. The
- * ideas come from the menu, what the owner told the rep and the places around
- * the outlet. A menu is scanned with the mobile app, uploaded as photos (read
- * by Amazon Textract), or typed in here; either way it is checked before it counts.
+ * An outlet's product suggestions, and the menu they read when there is one.
+ * The suggestions come from the menu, the outlet's profile and needs, what it
+ * already orders and the places around it. A menu is scanned with the mobile
+ * app, uploaded as photos (read by Amazon Textract), or typed in here; either
+ * way it is checked before it counts.
  */
-export default function MenuTab({ ideas, menu, drinks, canReadPhotos, leadId, canOrder }: MenuTabProps) {
+export default function MenuTab({ suggestions, menu, drinks, canReadPhotos, leadId, canOrder }: MenuTabProps) {
     const { currency } = usePage<PageProps>().props.app;
     const [typing, setTyping] = useState(false);
     const [text, setText] = useState('');
@@ -53,8 +48,6 @@ export default function MenuTab({ ideas, menu, drinks, canReadPhotos, leadId, ca
     const [busy, setBusy] = useState(false);
     const [readingPhotos, setReadingPhotos] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [answers, setAnswers] = useState<IdeaAnswers>(ideas.answers);
-    const [saving, setSaving] = useState<number | null>(null);
     const photoInput = useRef<HTMLInputElement>(null);
 
     const readPhotos = async (files: File[]) => {
@@ -68,7 +61,10 @@ export default function MenuTab({ ideas, menu, drinks, canReadPhotos, leadId, ca
         setReadingPhotos(true);
         setError(null);
         try {
-            const response = await postJson<ApiEnvelope<{ scan: MenuScan }>>(route('lead.menuScans.store', leadId), form);
+            const response = await postJson<ApiEnvelope<{ scan: MenuScan }>>(
+                route('lead.menuScans.store', leadId),
+                form,
+            );
             setDraft(response.data?.scan ?? null);
             setChanges({});
         } catch (caught) {
@@ -105,30 +101,12 @@ export default function MenuTab({ ideas, menu, drinks, canReadPhotos, leadId, ca
             });
             setDraft(null);
             setText('');
-            // The page's own props carry the menu and the ideas; the tab remounts on the new scan.
-            router.reload({ only: ['menu', 'drinkIdeas'] });
+            // The page's own props carry the menu and the suggestions; the tab remounts on the new scan.
+            router.reload({ only: ['menu', 'productSuggestions'] });
         } catch (caught) {
             setError(errorMessage(caught, 'The menu could not be saved. Please try again.'));
         } finally {
             setBusy(false);
-        }
-    };
-
-    const answer = async (recipeId: number, status: FeedbackStatus | 'cleared', reason?: string) => {
-        setSaving(recipeId);
-        setError(null);
-        try {
-            const response = await postJson<ApiEnvelope<IdeaAnswers>>(route('lead.recommendations.feedback', leadId), {
-                recipe_id: recipeId,
-                menu_scan_id: ideas.menu_scan_id,
-                status,
-                reason,
-            });
-            if (response.data) setAnswers(response.data);
-        } catch (caught) {
-            setError(errorMessage(caught, 'Your answer could not be saved. Please try again.'));
-        } finally {
-            setSaving(null);
         }
     };
 
@@ -158,7 +136,7 @@ export default function MenuTab({ ideas, menu, drinks, canReadPhotos, leadId, ca
             <div className="menu-tab">
                 <div className="rd-field">
                     <label className="rd-field__label" htmlFor="menu-text">
-                        The drinks menu
+                        The menu
                     </label>
                     <textarea
                         id="menu-text"
@@ -170,7 +148,8 @@ export default function MenuTab({ ideas, menu, drinks, canReadPhotos, leadId, ca
                         onChange={(event) => setText(event.target.value)}
                     />
                     <span className="rd-field__hint" id="menu-text-help">
-                        One drink per line, with its price if you have it. You check what was found before it is saved.
+                        One item per line, drinks and food, with its price if you have it. You check what was found
+                        before it is saved.
                     </span>
                 </div>
                 {error && (
@@ -196,6 +175,8 @@ export default function MenuTab({ ideas, menu, drinks, canReadPhotos, leadId, ca
     }
 
     const onMenu = menu ? menu.matched.filter((item) => item.kept) : [];
+    const food = menu ? menu.unrecognised.filter((item) => item.kept && item.food) : [];
+    const other = menu ? menu.unrecognised.filter((item) => item.kept && !item.food) : [];
 
     return (
         <div className="menu-tab">
@@ -205,38 +186,7 @@ export default function MenuTab({ ideas, menu, drinks, canReadPhotos, leadId, ca
                 </p>
             )}
 
-            <section aria-labelledby="menu-ideas-title">
-                <h3 id="menu-ideas-title" className="menu-tab__title">
-                    Drink ideas <span className="rd-muted">{ideas.ideas.length}</span>
-                </h3>
-                {ideas.based_on.length > 0 && (
-                    <p className="lead-activity__note">Based on {listWords(ideas.based_on)}.</p>
-                )}
-                {ideas.ideas.length === 0 ? (
-                    <p className="lead-activity__note">
-                        {ideas.based_on.length === 0
-                            ? 'Too little is known about this outlet for drink ideas yet. Fill in what the outlet needs, or add its menu.'
-                            : 'No drink ideas right now. None of the drinks suits this outlet well enough, or the ones that would were declined lately.'}
-                    </p>
-                ) : (
-                    <div className="menu-ideas">
-                        {ideas.ideas.map((idea) => (
-                            <IdeaCard
-                                key={idea.recipe_id}
-                                idea={idea}
-                                leadId={leadId}
-                                canOrder={canOrder}
-                                currency={currency}
-                                status={answers.drink_feedback[idea.recipe_id]}
-                                reason={answers.drink_reasons[idea.recipe_id]}
-                                declineReasons={ideas.decline_reasons}
-                                busy={saving === idea.recipe_id}
-                                onAnswer={(status, reason) => answer(idea.recipe_id, status, reason)}
-                            />
-                        ))}
-                    </div>
-                )}
-            </section>
+            <ProductSuggestionsPanel list={suggestions} leadId={leadId} canOrder={canOrder} currency={currency} />
 
             <section aria-labelledby="menu-on-title">
                 <div className="menu-tab__head">
@@ -292,7 +242,7 @@ export default function MenuTab({ ideas, menu, drinks, canReadPhotos, leadId, ca
                                   ? `. ${menu.price_label} prices: the middle drink is ${currency} ${formatMoney(menu.median_price)}.`
                                   : '. No prices were read.'
                           }`
-                        : `No menu yet. Scan the drinks menu with the mobile app on your next visit, or ${canReadPhotos ? 'add photos of it or ' : ''}type it in here. With a menu, the ideas leave out drinks they already sell.`}
+                        : `No menu yet. Scan the menu with the mobile app on your next visit, or ${canReadPhotos ? 'add photos of it or ' : ''}type it in here. With a menu, Ronda can tell which products go into what they sell.`}
                 </p>
                 {!menu ? null : onMenu.length === 0 ? (
                     <p className="lead-activity__note">None of your drinks were found on this menu.</p>
@@ -308,16 +258,35 @@ export default function MenuTab({ ideas, menu, drinks, canReadPhotos, leadId, ca
                 )}
             </section>
 
-            {menu && menu.unrecognised.length > 0 && (
-                <section aria-labelledby="menu-unknown-title">
-                    <h3 id="menu-unknown-title" className="menu-tab__title">
-                        Not recognised <span className="rd-muted">{menu.unrecognised.length}</span>
+            {food.length > 0 && (
+                <section aria-labelledby="menu-food-title">
+                    <h3 id="menu-food-title" className="menu-tab__title">
+                        Food <span className="rd-muted">{food.length}</span>
                     </h3>
                     <p className="lead-activity__note">
-                        Rows with a price that match none of your drinks: drinks you don&apos;t list, or food.
+                        Food on their menu. Product suggestions match it to food products, like flour for bread.
                     </p>
                     <ul className="menu-rows">
-                        {menu.unrecognised.map((item) => (
+                        {food.map((item) => (
+                            <li key={item.id}>
+                                <span className="menu-rows__text">{item.text}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
+
+            {other.length > 0 && (
+                <section aria-labelledby="menu-unknown-title">
+                    <h3 id="menu-unknown-title" className="menu-tab__title">
+                        Not recognised <span className="rd-muted">{other.length}</span>
+                    </h3>
+                    <p className="lead-activity__note">
+                        Rows with a price that match none of your drinks and don&apos;t look like food. Product
+                        suggestions still read their words.
+                    </p>
+                    <ul className="menu-rows">
+                        {other.map((item) => (
                             <li key={item.id}>
                                 <span className="menu-rows__text">{item.text}</span>
                             </li>
@@ -383,7 +352,8 @@ function Check({
             {draft.lines.length > 0 && (
                 <details className="menu-lines">
                     <summary>
-                        Everything that was read <span className="rd-muted">{pluralize(draft.lines.length, 'line')}</span>
+                        Everything that was read{' '}
+                        <span className="rd-muted">{pluralize(draft.lines.length, 'line')}</span>
                     </summary>
                     <ol>
                         {draft.lines.map((line, index) => (
@@ -428,12 +398,16 @@ function Check({
                         Not recognised
                     </h3>
                     <p className="lead-activity__note">
-                        If one of these is a drink you list under another name, say which. Leave the rest.
+                        If one of these is a drink you list under another name, say which. Leave the rest: food stays on
+                        the menu for product suggestions.
                     </p>
                     <ul className="menu-rows menu-rows--check">
                         {draft.unrecognised.map((item) => (
                             <li key={item.id}>
-                                <span className="menu-rows__text">{item.text}</span>
+                                <span className="menu-rows__text">
+                                    {item.text}
+                                    {item.food && <span className="menu-rows__tag">Food</span>}
+                                </span>
                                 <select
                                     className="rd-input rd-input--md menu-rows__pick"
                                     aria-label={`Which drink is "${item.text}"?`}
@@ -455,124 +429,5 @@ function Check({
                 </section>
             )}
         </>
-    );
-}
-
-/** One drink idea: why it suits, what it needs, and what the rep did with it. */
-function IdeaCard({
-    idea,
-    leadId,
-    canOrder,
-    currency,
-    status,
-    reason,
-    declineReasons,
-    busy,
-    onAnswer,
-}: {
-    idea: MenuIdea;
-    leadId: number;
-    canOrder: boolean;
-    currency: string;
-    status: FeedbackStatus | undefined;
-    reason: string | undefined;
-    declineReasons: Record<string, string>;
-    busy: boolean;
-    onAnswer: (status: FeedbackStatus | 'cleared', reason?: string) => void;
-}) {
-    const [allReasons, setAllReasons] = useState(false);
-    const toOrder = idea.products.filter((product) => !product.already_buys);
-    const has = idea.products.filter((product) => product.already_buys);
-    const orderHref = route('lead.orders.create', {
-        id: leadId,
-        suggested: toOrder.map((product) => `${product.product_id}:${product.quantity}`).join(','),
-    });
-
-    return (
-        <article
-            className={clsx('drink-card', status === 'declined' && 'drink-card--declined')}
-            aria-labelledby={`idea-${idea.recipe_id}`}
-        >
-            <div className="drink-card__head">
-                <div className="d-flex flex-column gap-1">
-                    <h4 id={`idea-${idea.recipe_id}`} className="drink-card__name m-0">
-                        {idea.name}
-                    </h4>
-                    <span className="drink-card__meta">
-                        {SERVE[idea.serve]} &middot; {currency} {formatMoney(idea.cost_per_serve)} of ingredients per
-                        serve
-                    </span>
-                </div>
-            </div>
-            {idea.description && <p className="drink-card__description">{idea.description}</p>}
-            {idea.reasons.length > 0 && (
-                <ul className="menu-reasons" id={`idea-${idea.recipe_id}-reasons`}>
-                    {(allReasons ? idea.reasons : idea.reasons.slice(0, REASONS_SHOWN)).map((text) => (
-                        <li key={text}>
-                            <i className="mdi mdi-check" aria-hidden="true" />
-                            {text}
-                        </li>
-                    ))}
-                </ul>
-            )}
-            {idea.reasons.length > REASONS_SHOWN && (
-                <button
-                    type="button"
-                    className="menu-reasons__more"
-                    aria-expanded={allReasons}
-                    aria-controls={`idea-${idea.recipe_id}-reasons`}
-                    onClick={() => setAllReasons(!allReasons)}
-                >
-                    {allReasons ? 'Fewer reasons' : `${idea.reasons.length - REASONS_SHOWN} more reasons`}
-                </button>
-            )}
-            {has.length > 0 && (
-                <p className="drink-card__has">
-                    <span>Already buys</span> {has.map((product) => product.name).join(', ')}
-                </p>
-            )}
-            {toOrder.length > 0 && (
-                <p className="drink-card__needs">
-                    <span>Needs</span>{' '}
-                    {toOrder.map((product, index) => (
-                        <span key={product.product_id}>
-                            {index > 0 && ', '}
-                            {product.name}{' '}
-                            <span className="rd-muted">
-                                ({product.quantity} {product.unit} a month)
-                            </span>
-                        </span>
-                    ))}
-                </p>
-            )}
-            {toOrder.length === 0 && (
-                <p className="drink-card__needs">
-                    <span>Needs</span> nothing new. They already buy everything it takes.
-                </p>
-            )}
-            <div className="drink-card__foot">
-                {canOrder && toOrder.length > 0 && (
-                    <Link href={orderHref} className="rd-btn rd-btn--sm">
-                        <i className="mdi mdi-cart-plus" aria-hidden="true" />
-                        Order {pluralize(toOrder.length, 'product')}
-                    </Link>
-                )}
-                {toOrder.length > 0 && (
-                    <span className="drink-card__meta">
-                        About {currency} {formatMoney(idea.est_monthly_value)} a month to start
-                    </span>
-                )}
-            </div>
-            <OutcomeButtons name={idea.name} status={status} busy={busy} onPick={(next) => onAnswer(next)} />
-            {status === 'declined' && (
-                <DeclineReasons
-                    name={idea.name}
-                    reasons={declineReasons}
-                    value={reason}
-                    busy={busy}
-                    onPick={(picked) => onAnswer('declined', picked)}
-                />
-            )}
-        </article>
     );
 }

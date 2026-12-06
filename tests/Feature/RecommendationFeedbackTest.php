@@ -5,16 +5,17 @@ namespace Tests\Feature;
 use App\Models\Leads;
 use App\Models\OrderLine;
 use App\Models\Product;
-use App\Models\Recipe;
+use App\Models\ProductSuggestion;
 use App\Models\RecommendationFeedback;
 use App\Models\User;
 use App\Services\OrderService;
+use App\Services\Recommendation\ProductSuggestions;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Bus;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
-/** Pitched / Accepted / Declined on a drink idea, and order lines that came from one, through the real routes. */
+/** A rep's answers on a product suggestion, and order lines that came from one, through the real routes. */
 class RecommendationFeedbackTest extends TestCase
 {
     use DatabaseTransactions;
@@ -23,7 +24,6 @@ class RecommendationFeedbackTest extends TestCase
     private User $otherRep;
     private Leads $lead;
     private Product $product;
-    private Recipe $drink;
 
     protected function setUp(): void
     {
@@ -42,76 +42,121 @@ class RecommendationFeedbackTest extends TestCase
 
         $this->product = Product::create([
             'sku' => 'OAT', 'name' => 'Oat Milk', 'unit' => 'litre', 'unit_price' => 14, 'is_active' => true, 'base_monthly_qty' => 10,
+            'outlet_types' => [2],
         ]);
-
-        $this->drink = Recipe::create(['name' => 'Test Oat Latte', 'slug' => 'test-oat-latte-' . uniqid(), 'serve' => 'iced', 'is_active' => true]);
     }
 
     private function send(array $body)
     {
-        return $this->postJson('/api/mobile/leads/recommendations/feedback', ['lead_id' => $this->lead->id, 'recipe_id' => $this->drink->id] + $body);
+        return $this->postJson('/api/mobile/leads/recommendations/feedback', ['lead_id' => $this->lead->id, 'product_id' => $this->product->id] + $body);
+    }
+
+    private function answer(string $status, array $more = []): void
+    {
+        app(ProductSuggestions::class)->answer($this->lead, $this->rep, ['product_id' => $this->product->id, 'status' => $status] + $more);
     }
 
     public function test_the_mobile_endpoint_records_who_answered_what(): void
     {
         Sanctum::actingAs($this->rep);
 
-        $this->send(['status' => 'pitched'])
+        $this->send(['status' => 'interested', 'note' => 'Wants a sample'])
             ->assertOk()
-            ->assertJsonPath('data.drink_feedback.' . $this->drink->id, 'pitched');
+            ->assertJsonPath('data.product_feedback.' . $this->product->id, 'interested')
+            ->assertJsonPath('data.product_notes.' . $this->product->id, 'Wants a sample');
 
         $row = RecommendationFeedback::where('lead_id', $this->lead->id)->firstOrFail();
 
-        $this->assertSame($this->drink->id, $row->recipe_id);
+        $this->assertSame($this->product->id, $row->product_id);
+        $this->assertNull($row->recipe_id);
         $this->assertSame($this->rep->id, $row->user_id);
-        $this->assertSame('pitched', $row->status);
+        $this->assertSame('interested', $row->status);
     }
 
     public function test_a_rep_cannot_answer_for_someone_elses_outlet(): void
     {
         Sanctum::actingAs($this->otherRep);
 
-        $this->send(['status' => 'declined']);
+        $this->send(['status' => 'not_interested']);
 
         $this->assertSame(0, RecommendationFeedback::where('lead_id', $this->lead->id)->count());
     }
 
-    public function test_an_unknown_status_or_a_missing_drink_is_refused(): void
+    public function test_an_unknown_answer_or_a_missing_product_is_refused(): void
     {
         Sanctum::actingAs($this->rep);
 
         $this->send(['status' => 'maybe'])->assertStatus(422);
-        $this->postJson('/api/mobile/leads/recommendations/feedback', ['lead_id' => $this->lead->id, 'status' => 'pitched'])->assertStatus(422);
+        $this->send(['status' => 'pitched'])->assertStatus(422);
+        $this->postJson('/api/mobile/leads/recommendations/feedback', ['lead_id' => $this->lead->id, 'status' => 'interested'])->assertStatus(422);
     }
 
-    public function test_a_drink_can_be_declined_with_a_reason_and_the_answer_taken_back(): void
+    public function test_not_interested_takes_a_reason_and_an_answer_can_be_taken_back(): void
     {
         Sanctum::actingAs($this->rep);
 
-        $this->send(['status' => 'declined', 'reason' => 'too_expensive'])
+        $this->send(['status' => 'not_interested', 'reason' => 'too_expensive'])
             ->assertOk()
-            ->assertJsonPath('data.drink_feedback.' . $this->drink->id, 'declined')
-            ->assertJsonPath('data.drink_reasons.' . $this->drink->id, 'too_expensive');
+            ->assertJsonPath('data.product_feedback.' . $this->product->id, 'not_interested')
+            ->assertJsonPath('data.product_reasons.' . $this->product->id, 'too_expensive');
 
-        // A reason only goes with a decline.
-        $this->send(['status' => 'pitched', 'reason' => 'too_expensive'])->assertOk();
-        $this->assertNull(RecommendationFeedback::where('recipe_id', $this->drink->id)->latest('id')->value('reason'));
+        // A reason only goes with "not interested".
+        $this->send(['status' => 'interested', 'reason' => 'too_expensive'])->assertOk();
+        $this->assertNull(RecommendationFeedback::where('product_id', $this->product->id)->latest('id')->value('reason'));
 
         $this->send(['status' => 'cleared'])->assertOk();
-        $this->assertArrayNotHasKey($this->drink->id, RecommendationFeedback::answersFor($this->lead)['drink_feedback']);
+        $this->assertArrayNotHasKey($this->product->id, RecommendationFeedback::answersFor($this->lead)['product_feedback']);
 
-        $this->send(['status' => 'declined', 'reason' => 'the moon'])->assertStatus(422);
+        $this->send(['status' => 'not_interested', 'reason' => 'the moon'])->assertStatus(422);
     }
 
     public function test_answers_are_added_never_replaced_and_the_newest_one_counts(): void
     {
-        RecommendationFeedback::record($this->lead, $this->rep, ['recipe_id' => $this->drink->id, 'status' => 'pitched']);
-        RecommendationFeedback::record($this->lead, $this->rep, ['recipe_id' => $this->drink->id, 'status' => 'accepted']);
+        $this->answer('not_pitched');
+        $this->answer('interested');
 
-        $this->assertSame(['pitched', 'accepted'], RecommendationFeedback::where('lead_id', $this->lead->id)->orderBy('id')->pluck('status')->all());
-        $this->assertSame('accepted', RecommendationFeedback::answersFor($this->lead)['drink_feedback'][$this->drink->id]);
+        $this->assertSame(['not_pitched', 'interested'], RecommendationFeedback::where('lead_id', $this->lead->id)->orderBy('id')->pluck('status')->all());
+        $this->assertSame('interested', RecommendationFeedback::answersFor($this->lead)['product_feedback'][$this->product->id]);
     }
 
+    public function test_an_answer_names_the_newest_suggestion_of_the_product_at_the_outlet(): void
+    {
+        $suggestion = $this->showSuggestion();
+
+        $this->answer('interested');
+
+        $this->assertSame($suggestion->id, RecommendationFeedback::where('product_id', $this->product->id)->value('product_suggestion_id'));
+    }
+
+    /** A saved showing of the product at the outlet, as the outlet page would make. */
+    private function showSuggestion(): ProductSuggestion
+    {
+        return ProductSuggestion::create([
+            'lead_id' => $this->lead->id, 'product_id' => $this->product->id, 'suggestion_version_id' => \App\Models\SuggestionVersion::current()->id,
+            'score' => 0.8, 'rank' => 1, 'parts' => ['type' => 1], 'reasons' => [], 'inputs' => [], 'quantity' => 10, 'monthly_value' => 140,
+            'first_shown_at' => now(), 'last_shown_at' => now(),
+        ]);
+    }
+
+    public function test_an_order_line_started_from_a_suggestion_keeps_it(): void
+    {
+        $suggestion = $this->showSuggestion();
+        $elsewhere  = ProductSuggestion::create(['lead_id' => Leads::create(['name' => 'Other', 'belong_to' => $this->rep->id])->id] + $suggestion->only([
+            'product_id', 'suggestion_version_id', 'score', 'rank', 'parts', 'reasons', 'inputs', 'quantity', 'monthly_value', 'first_shown_at', 'last_shown_at',
+        ]));
+
+        $order = app(OrderService::class)->record($this->lead, $this->rep, [
+            ['product_id' => $this->product->id, 'quantity' => 2, 'suggested' => true, 'suggestion_id' => $suggestion->id],
+        ]);
+        $this->assertSame($suggestion->id, OrderLine::where('order_id', $order->id)->value('product_suggestion_id'));
+
+        // Another outlet's suggestion is not kept.
+        $order = app(OrderService::class)->record($this->lead, $this->rep, [
+            ['product_id' => $this->product->id, 'quantity' => 2, 'suggested' => true, 'suggestion_id' => $elsewhere->id],
+        ]);
+        $this->assertNull(OrderLine::where('order_id', $order->id)->value('product_suggestion_id'));
+        $this->assertTrue((bool) OrderLine::where('order_id', $order->id)->value('suggested'));
+    }
     public function test_a_saved_order_keeps_which_lines_came_from_a_suggestion(): void
     {
         $other = Product::create(['sku' => 'BEAN', 'name' => 'Beans', 'unit' => 'kg', 'unit_price' => 80, 'is_active' => true]);
@@ -187,13 +232,13 @@ class RecommendationFeedbackTest extends TestCase
     public function test_the_web_feedback_route_answers_only_for_visible_outlets(): void
     {
         $this->actingAs($this->otherRep)
-            ->postJson(route('lead.recommendations.feedback', $this->lead->id), ['recipe_id' => $this->drink->id, 'status' => 'pitched'])
+            ->postJson(route('lead.recommendations.feedback', $this->lead->id), ['product_id' => $this->product->id, 'status' => 'interested'])
             ->assertNotFound();
 
         $this->actingAs($this->rep)
-            ->postJson(route('lead.recommendations.feedback', $this->lead->id), ['recipe_id' => $this->drink->id, 'status' => 'pitched'])
+            ->postJson(route('lead.recommendations.feedback', $this->lead->id), ['product_id' => $this->product->id, 'status' => 'interested'])
             ->assertOk()
-            ->assertJsonPath('data.drink_feedback.' . $this->drink->id, 'pitched');
+            ->assertJsonPath('data.product_feedback.' . $this->product->id, 'interested');
 
         $this->assertSame(1, RecommendationFeedback::where('lead_id', $this->lead->id)->count());
     }

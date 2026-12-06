@@ -28,6 +28,7 @@ use App\Repositories\S3ClientRepo;
 use App\Jobs\ProfileOutletArea;
 use App\Services\Ai\OutletAssistantService;
 use App\Services\Menu\MenuScanService;
+use App\Services\Recommendation\ProductSuggestions;
 use App\Services\FormRecordService;
 use App\Http\Resources\DocumentResource;
 use App\Http\Resources\Forms\RecordRowResource;
@@ -215,8 +216,9 @@ class LeadController extends Controller
             'menuDrinks'     => $menus->drinkOptions(),
             // Whether menu photos can be uploaded here: Amazon Textract is set up.
             'menuPhotos'     => \App\Services\Menu\TextractPhotoReader::enabled(),
-            // Drink ideas as they stand now, with or without a menu.
-            'drinkIdeas'     => $menus->ideasFor($customerDetail),
+            // Product suggestions as they stand now, with or without a menu. The
+            // first ones are saved as shown, so answers and orders can be traced to them.
+            'productSuggestions' => app(ProductSuggestions::class)->forLead($customerDetail, true),
             'brief'          => $assistant->briefPayload($customerDetail),
             'assistant'      => ['available' => $assistant->isAvailable()],
             // "Scan surroundings": only with a live lookup to ask, and a pin to ask about.

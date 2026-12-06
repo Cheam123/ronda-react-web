@@ -45,8 +45,10 @@ interface CreateOrderProps {
 const amount = (quantity: number, unit: string | null) => [Number(quantity.toFixed(2)), unit].filter(Boolean).join(' ');
 
 /**
- * Starting lines from a suggestion: ?suggested=12:6,40:2.5
- * (product id and quantity). Products no longer in the catalogue are skipped.
+ * Starting lines from a suggestion: ?suggested=12:6,40:2.5:31
+ * (product id, quantity, and the product suggestion it came from when there
+ * is one). A quantity of 0 leaves the amount for the rep to fill in.
+ * Products no longer in the catalogue are skipped.
  */
 function suggestedLines(url: string, products: Product[]): OrderLine[] {
     const param = new URLSearchParams(url.split('?')[1] ?? '').get('suggested') ?? '';
@@ -55,8 +57,13 @@ function suggestedLines(url: string, products: Product[]): OrderLine[] {
     return param
         .split(',')
         .map((pair) => pair.split(':'))
-        .filter(([id, quantity]) => active.has(id) && Number(quantity) > 0)
-        .map(([id, quantity]) => ({ product_id: id, quantity: String(Number(quantity)), suggested: true }));
+        .filter(([id]) => active.has(id))
+        .map(([id, quantity, from]) => ({
+            product_id: id,
+            quantity: Number(quantity) > 0 ? String(Number(quantity)) : '',
+            suggested: true,
+            suggestion_id: from && Number(from) > 0 ? Number(from) : undefined,
+        }));
 }
 
 /** Record what an outlet ordered (lead.orders.store). */
@@ -160,13 +167,14 @@ export default function CreateOrder({ lead, products, lastOrder, boughtBefore, t
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
-        // "suggested" stays on the saved line, so orders can be traced back to a suggestion.
+        // "suggested" and the suggestion stay on the saved line, so orders can be traced back to it.
         transform((current) => ({
             ...current,
-            lines: current.lines.map(({ product_id, quantity, suggested }) => ({
+            lines: current.lines.map(({ product_id, quantity, suggested, suggestion_id }) => ({
                 product_id,
                 quantity,
                 suggested: Boolean(suggested),
+                suggestion_id: suggested ? (suggestion_id ?? null) : null,
             })),
         }));
         post(route('lead.orders.store', lead.id));

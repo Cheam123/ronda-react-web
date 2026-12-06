@@ -219,7 +219,8 @@ class IFEReportController extends Controller
         }
 
         $param = $request->all();
-        $id    = $param['id'];
+        $id    = $param['id'] ?? null;
+        abort_unless(is_numeric($id), 404);
 
         $ifeReport = IFEReport::visibleTo(Auth::guard('web')->user())->findOrFail($id);
 

@@ -41,7 +41,7 @@ Ronda is built around the routine of doing the rounds ("Every outlet, every roun
 - Outlets (still called "leads" in the code) with activity history, a visit brief, "Ask Ronda", follow-up drafts and a map location picker.
 - Tasks with appointments and risk checks; Focus Alerts for at-risk and overdue work.
 - Products and orders.
-- Drinks (recipes made from catalogue products) and Drink ideas: the drinks an outlet could start serving, picked from its menu, what the owner said and the area around it. Menu scans and area rules feed them.
+- Product suggestions: the catalogue products that fit an outlet best, worked out by rules (not AI) from its menu, its type and customers, what the owner said, what it already orders and the area around it (Amazon Location). Each shows why it fits, how the outlet could use it and a starting monthly quantity; the rep answers Interested, Not interested, Already using or Not pitched, and orders from the card. Admins tag products, read Suggestion performance and change the settings, each save a new version. Drinks (recipes made from catalogue products) are what menu scans recognise, and they show as ways to use a product.
 - IFE reports.
 - Areas and users.
 - A form builder with multi-stage approvals, filling in, records and tasks.
@@ -53,8 +53,8 @@ Ronda is built around the routine of doing the rounds ("Every outlet, every roun
 
 - Name: **Ronda**. Tagline: **"Every outlet, every round."**
 - Voice: `brand-voice.md` is the voice guide. Reliable and routine-focused, supportive, simple and clear (plain English at CEFR B1 level, no idioms or jargon), and trustworthy (never sneaky or pressure-filled).
-- Words: use outlet, customer, visit, round, location stamp, routine, schedule, Drink ideas, at-risk, overdue, record. Avoid lead, prospect, track, monitor, surveillance, upsell, AI picks, Suggested Orders, recommended products, problem, error, mistake.
-- Feature names: Morning Round-Up, Drink ideas, Focus Alert, Location Stamp. "Drink ideas" replaced "Suggested Orders" when the KNN product engine was replaced by ideas from menus, outlet needs and the area; say "Drink ideas" everywhere, screens and docs alike.
+- Words: use outlet, customer, visit, round, location stamp, routine, schedule, Product suggestions, at-risk, overdue, record. Avoid lead, prospect, track, monitor, surveillance, upsell, AI picks, Suggested Orders, Drink ideas, recommended products, problem, error, mistake.
+- Feature names: Morning Round-Up, Product suggestions, Focus Alert, Location Stamp. "Product suggestions" replaced "Drink ideas" on 6 Dec 2026, when the engine moved from ranking drinks to ranking catalogue products (drinks stay as ways to use a product); "Drink ideas" had replaced "Suggested Orders" before that. Say "Product suggestions" everywhere, screens and docs alike.
 - Style: sentence case for every heading, label and button; numerals ("3 visits"); dates as "28 Sep 2026"; times as "2:30 PM"; money as "RM 1,234.00".
 
 ## Evidence on Hand
