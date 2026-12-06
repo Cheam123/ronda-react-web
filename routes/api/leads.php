@@ -23,10 +23,6 @@ Route::group(['middleware' => ['auth']], function () {
     Route::post('/{id}/orders', 'API\V1\OrderController@store')->name('lead.orders.store');
     Route::post('/orders/{order}/cancel', 'API\V1\OrderController@cancel')->name('lead.orders.cancel');
 
-    # A menu typed in on the outlet page, and the check of a scan
-    Route::post('/{id}/menu-scans', 'API\V1\MenuScanController@store')->name('lead.menuScans.store');
-    Route::post('/menu-scans/{scan}/confirm', 'API\V1\MenuScanController@confirm')->name('lead.menuScans.confirm');
-
     # "Scan surroundings": look up what is around the outlet again (Amazon Location)
     Route::post('/{id}/area-scan', 'API\V1\AreaScanController@store')->name('lead.areaScan');
 

@@ -97,7 +97,7 @@ export default function TodaysRound({ round, canOrder, className }: TodaysRoundP
                                     <p className="dash-round__idea">
                                         <i className="mdi mdi-lightbulb-outline" aria-hidden="true" />
                                         <span>
-                                            <Link href={route('lead.view', { id: stop.lead_id, tab: 'menu' })}>
+                                            <Link href={route('lead.view', { id: stop.lead_id, tab: 'suggestions' })}>
                                                 {stop.idea.name}
                                             </Link>
                                             {stop.idea.reason && (

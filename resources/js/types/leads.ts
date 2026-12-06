@@ -130,21 +130,6 @@ export interface Order {
 /** What happened when the rep had a product suggestion. */
 export type FeedbackStatus = 'interested' | 'not_interested' | 'already_using' | 'not_pitched';
 
-/** One row of a scanned menu: a drink we know, or a priced row we didn't recognise. */
-export interface MenuItem {
-    id: number;
-    /** The row as it was read. */
-    text: string;
-    price: number | null;
-    recipe_id: number | null;
-    drink: string | null;
-    /** False when the rep said it isn't on the menu. */
-    kept: boolean;
-    changed: boolean;
-    /** A row that isn't one of the drinks and looks like food. Product suggestions use it too. */
-    food: boolean;
-}
-
 /** One catalogue product that fits an outlet (App\Services\Recommendation\ProductFit). */
 export interface ProductSuggestion {
     product_id: number;
@@ -161,8 +146,8 @@ export interface ProductSuggestion {
     parts: Record<string, number>;
     /** In plain words, why it fits, strongest first. */
     reasons: string[];
-    /** How the outlet could use it. */
-    uses: { on_menu: string[]; new_drinks: string[]; other: string[] };
+    /** How the outlet could use it: drinks it makes, and other uses. */
+    uses: { drinks: string[]; other: string[] };
     /** Other products it goes with, by name. */
     goes_with: string[];
     /** One line the rep could say, built from the facts. */
@@ -193,8 +178,7 @@ export interface ProductSuggestionList {
     more: ProductSuggestion[];
     /** The settings version they were worked out with. */
     version: number;
-    menu_scan_id: number | null;
-    /** What they were worked out from, in words: "their menu", "what the owner told you"… */
+    /** What they were worked out from, in words: "what the owner told you", "their main customers"… */
     based_on: string[];
     /** What would make them closer, most useful first. */
     missing: string[];
@@ -203,31 +187,6 @@ export interface ProductSuggestionList {
     statuses: Record<FeedbackStatus, string>;
     /** Why the customer wasn't interested: key => label. */
     reasons: Record<string, string>;
-}
-
-/** One menu scan (MenuScanService::present). */
-export interface MenuScan {
-    id: number;
-    status: 'draft' | 'confirmed';
-    source: 'phone' | 'typed' | 'textract';
-    scanned_at: string;
-    /** "14 Nov 2026" */
-    scanned_label: string;
-    scanned_by: string | null;
-    price_level: string | null;
-    price_label: string | null;
-    /** The middle drink price on the menu. */
-    median_price: number | null;
-    matched: MenuItem[];
-    unrecognised: MenuItem[];
-    photos: { id: number; name: string; url: string }[];
-    /** On a draft, every line that was read, in reading order: to compare with the photos. */
-    lines: string[];
-}
-
-/** The outlet's menu: its newest confirmed scan (MenuScanService::forLead). */
-export interface OutletMenu extends MenuScan {
-    scan_count: number;
 }
 
 /** What is known about where an outlet trades (Leads::areaProfile()). */

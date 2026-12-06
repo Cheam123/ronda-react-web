@@ -5,8 +5,6 @@ namespace App\Services\Recommendation;
 use App\Helpers\Helper;
 use App\Models\AreaRule;
 use App\Models\Leads;
-use App\Models\MenuScan;
-use App\Models\MenuScanItem;
 use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\Product;
@@ -24,12 +22,11 @@ use Illuminate\Support\Facades\DB;
  * products, saves the ones shown to a rep, and records the rep's answers.
  *
  * The suggestions are worked out fresh every time, so they follow the outlet:
- * a new menu, a purchase or an answer changes them straight away.
+ * an edit to the outlet, a purchase or an answer changes them straight away.
  */
 final class ProductSuggestions
 {
     private ?array $productFacts = null;
-    private ?array $drinkFacts = null;
     private ?array $areaRules = null;
 
     /**
@@ -59,7 +56,6 @@ final class ProductSuggestions
             'suggestions'  => array_map($present, array_slice($ranked, 0, $limit)),
             'more'         => array_map($present, array_slice($ranked, $limit)),
             'version'      => $version->number(),
-            'menu_scan_id' => $inputs['menu']['scan_id'],
             'based_on'     => $this->basedOn($inputs),
             'missing'      => $this->missing($lead, $inputs),
             'answers'      => $answers,
@@ -71,7 +67,7 @@ final class ProductSuggestions
     /**
      * Everything the rules need to know about one outlet.
      *
-     * @return array{outlet: array, menu: array{known: bool, drinks: int[], lines: string[], price_level: ?string, scan_id: ?int}, hidden: int[], bought: int[], area_source: ?string}
+     * @return array{outlet: array, hidden: int[], bought: int[], area_source: ?string}
      */
     public function inputs(Leads $lead): array
     {
@@ -100,7 +96,6 @@ final class ProductSuggestions
 
         return [
             'outlet'      => $outlet,
-            'menu'        => $this->menuFor($lead),
             'hidden'      => $hidden,
             'bought'      => $this->boughtBy([$lead->id], (int) ($settings['bought_days'] ?? 180))[$lead->id] ?? [],
             'area_source' => $lead->area_source,
@@ -112,9 +107,7 @@ final class ProductSuggestions
     {
         return $this->fit($version, $overrides)->rank(
             $inputs['outlet'],
-            $inputs['menu'],
             $this->productFacts(),
-            $this->drinkFacts(),
             $inputs['hidden'],
             $inputs['bought'],
         );
@@ -131,7 +124,7 @@ final class ProductSuggestions
                 'min_score'    => (float) $version->setting('min_score'),
                 'strong_score' => (float) config('ife.recommendation.products.strong_score', 0.8),
                 'min_coverage' => (float) config('ife.recommendation.products.min_coverage', 0.4),
-                'price_levels' => (array) config('ife.recommendation.menu.price_levels', []),
+                'price_levels' => (array) config('ife.recommendation.products.price_levels', []),
                 'area_rules'   => $this->areaRules ??= AreaRule::forRanking(),
             ],
             [
@@ -139,38 +132,8 @@ final class ProductSuggestions
                 'groups'     => Recipe::customerGroups(),
                 'tiers'      => Recipe::PRICE_TIERS,
                 'categories' => Recipe::CATEGORIES,
-                'menu_tags'  => Product::MENU_TAGS,
             ],
         );
-    }
-
-    /**
-     * The outlet's menu as the rules read it: the newest confirmed scan's
-     * drinks and every row kept on it (food included), or an unknown menu.
-     *
-     * @return array{known: bool, drinks: int[], lines: string[], price_level: ?string, scan_id: ?int}
-     */
-    public function menuFor(Leads $lead): array
-    {
-        $scan = MenuScan::with('items')
-            ->where('lead_id', $lead->id)
-            ->where('status', MenuScan::STATUS_CONFIRMED)
-            ->latest('id')
-            ->first();
-
-        if ($scan === null) {
-            return ['known' => false, 'drinks' => [], 'lines' => [], 'price_level' => null, 'scan_id' => null];
-        }
-
-        $kept = $scan->items->where('kept', true);
-
-        return [
-            'known'       => true,
-            'drinks'      => $kept->where('kind', MenuScanItem::KIND_MATCHED)->pluck('recipe_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all(),
-            'lines'       => $kept->pluck('row_text')->map(fn ($text) => (string) $text)->values()->all(),
-            'price_level' => $scan->price_level,
-            'scan_id'     => $scan->id,
-        ];
     }
 
     /**
@@ -264,18 +227,9 @@ final class ProductSuggestions
                 'customer_groups'  => $own($product->customer_groups) !== [] ? $own($product->customer_groups) : ($drinks !== [] ? $fromDrinks($tagsOf[$product->id]['groups']) : []),
                 'price_tier'       => $product->price_tier ?: null,
                 'applications'     => $own($product->applications),
-                'menu_tags'        => $own($product->menu_tags),
                 'complements'      => array_keys($complement[$product->id] ?? []),
             ];
         })->values()->all();
-    }
-
-    /** @return array<int, array{name: string, category: ?string, serve: ?string}> every active drink by id */
-    public function drinkFacts(): array
-    {
-        return $this->drinkFacts ??= Recipe::active()->get(['id', 'name', 'category', 'serve'])
-            ->mapWithKeys(fn (Recipe $recipe) => [$recipe->id => ['name' => $recipe->name, 'category' => $recipe->category, 'serve' => $recipe->serve]])
-            ->all();
     }
 
     /**
@@ -359,7 +313,6 @@ final class ProductSuggestions
             'lead_id'               => $lead->id,
             'product_id'            => $productId,
             'product_suggestion_id' => $suggestion?->id,
-            'menu_scan_id'          => $suggestion?->inputs['menu_scan_id'] ?? null,
             'user_id'               => $user->id,
             'status'                => $data['status'],
             'reason'                => $data['status'] === 'not_interested' ? ($data['reason'] ?? null) : null,
@@ -373,9 +326,7 @@ final class ProductSuggestions
         $outlet = $inputs['outlet'];
 
         return [
-            'menu_scan_id' => $inputs['menu']['scan_id'],
-            'price_level'  => $inputs['menu']['price_level']
-                ?? ProductFit::priceLevel($outlet['typical_price'], (array) config('ife.recommendation.menu.price_levels', []))
+            'price_level'  => ProductFit::priceLevel($outlet['typical_price'], (array) config('ife.recommendation.products.price_levels', []))
                 ?? $outlet['segment'],
             'area_source'  => $inputs['area_source'],
             'area_types'   => array_keys($outlet['area']['shares'] ?? []),
@@ -389,13 +340,12 @@ final class ProductSuggestions
         ];
     }
 
-    /** @return string[] "their menu", "what the owner told you"… */
+    /** @return string[] "what the owner told you", "their main customers"… */
     private function basedOn(array $inputs): array
     {
         $outlet = $inputs['outlet'];
 
         return array_keys(array_filter([
-            'their menu'               => $inputs['menu']['known'],
             'what the owner told you'  => $outlet['best_sellers'] !== [] || $outlet['goals'] !== [] || $outlet['typical_price'] !== null,
             'their main customers'     => $outlet['customers'] !== [],
             'the places around them'   => ($outlet['area']['shares'] ?? []) !== [],
@@ -409,7 +359,6 @@ final class ProductSuggestions
         $outlet = $inputs['outlet'];
 
         return array_values(array_filter([
-            $inputs['menu']['known'] ? null : 'No menu yet: scan it for a closer match.',
             $outlet['customers'] !== [] ? null : 'Add their main customers.',
             $outlet['best_sellers'] !== [] || $outlet['goals'] !== [] ? null : 'Record what the owner needs.',
             $lead->latitude !== null && $lead->longitude !== null ? null : 'Put the outlet on the map to see who is around it.',

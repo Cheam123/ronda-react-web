@@ -47,7 +47,8 @@ final class SuggestionPerformance
         $window  = (int) $current->setting('window_days');
         $flags   = (array) $current->setting('flags');
 
-        $products = Product::withTrashed()->get(['id', 'name', 'category', 'outlet_types', 'applications', 'menu_tags', 'is_active'])->keyBy('id');
+        $products = Product::withTrashed()->get(['id', 'name', 'category', 'outlet_types', 'applications', 'is_active'])->keyBy('id');
+        $facts    = collect(app(ProductSuggestions::class)->productFacts())->keyBy('id');
         $categories = $products->map(fn (Product $product) => $product->category ?: null);
         $types      = Helper::getBusinessCategoryListing();
 
@@ -94,7 +95,7 @@ final class SuggestionPerformance
             'improve'     => $this->improve($byProduct, $rows, $flags, $types),
             // Active products Ronda can't suggest: nothing says who or what they are for.
             'untagged'    => $products->filter(fn (Product $product) => $product->is_active
-                && empty($product->outlet_types) && empty($product->applications) && empty($product->menu_tags)
+                && empty($product->outlet_types) && empty($product->applications)
                 && ($facts[$product->id]['drinks'] ?? []) === [])
                 ->map(fn (Product $product) => ['id' => $product->id, 'name' => $product->name])->values()->all(),
             'window_days' => $window,
@@ -265,7 +266,7 @@ final class SuggestionPerformance
 
                 $out[] = match ($top) {
                     'too_expensive' => $this->flag($product, 'price', 'Check its price level', "{$pct}% of turn-downs say it is too expensive.{$where}"),
-                    'not_relevant'  => $this->flag($product, 'fit', 'Check its outlet types and uses', "{$pct}% of turn-downs say it isn't relevant to the menu.{$where}"),
+                    'not_relevant'  => $this->flag($product, 'fit', 'Check its outlet types and uses', "{$pct}% of turn-downs say it isn't relevant to what they serve.{$where}"),
                     'no_demand'     => $this->flag($product, 'customers', 'Check who it suits', "{$pct}% of turn-downs say there isn't enough demand.{$where}"),
                     'has_supplier'  => $this->flag($product, 'supplier', 'Outlets already buy it elsewhere', "{$pct}% of turn-downs say they already have a supplier or a similar product.{$where}"),
                     default         => $this->flag($product, 'other', 'Turned down for other reasons', "{$pct}% of turn-downs give \"Other\". Ask the reps what they hear."),

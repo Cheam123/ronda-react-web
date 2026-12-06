@@ -27,7 +27,7 @@ Ronda is a university final-year project (FYP). Success is a working, credible p
 Ronda is built around the routine of doing the rounds ("Every outlet, every round"), not around surveillance:
 
 - Location is stamped only when the user performs an action, such as stamping a form, never tracked in the background.
-- Suggestions for an outlet come from data the back end holds (the outlet's menu, what is nearby, its orders). The language model explains them and writes the morning brief from figures the back end hands it. Every suggestion shows its reason in plain terms.
+- Suggestions for an outlet come from data the back end holds (what the rep recorded about the outlet, what is nearby, its orders). The language model explains them and writes the morning brief from figures the back end hands it. Every suggestion shows its reason in plain terms.
 
 ## Operating Context
 
@@ -41,7 +41,7 @@ Ronda is built around the routine of doing the rounds ("Every outlet, every roun
 - Outlets (still called "leads" in the code) with activity history, a visit brief, "Ask Ronda", follow-up drafts and a map location picker.
 - Tasks with appointments and risk checks; Focus Alerts for at-risk and overdue work.
 - Products and orders.
-- Product suggestions: the catalogue products (drink ingredients only: coffee, milk, syrups, tea and mixers, no food or packaging) that fit an outlet best, worked out by rules (not AI) from its menu, its type and customers, what the owner said, what it already orders and the area around it (Amazon Location). Each shows why it fits, how the outlet could use it and a starting monthly quantity; the rep answers Interested, Not interested, Already using or Not pitched, and orders from the card. Admins tag products, read Suggestion performance and change the settings, each save a new version. Drinks (recipes made from catalogue products) are what menu scans recognise, and they show as ways to use a product.
+- Product suggestions: the catalogue products (drink ingredients only: coffee, milk, syrups, tea and mixers, no food or packaging) that fit an outlet best, worked out by rules (not AI) from its type and customers, what the owner said (best-selling drinks, goals, typical drink price), what it already orders and the area around it (Amazon Location). Menus are not captured. Each shows why it fits, how the outlet could use it and a starting monthly quantity; the rep answers Interested, Not interested, Already using or Not pitched, and orders from the card. Admins tag products, read Suggestion performance and change the settings, each save a new version. Drinks (recipes made from catalogue products) show as ways to use a product.
 - IFE reports.
 - Areas and users.
 - A form builder with multi-stage approvals, filling in, records and tasks.

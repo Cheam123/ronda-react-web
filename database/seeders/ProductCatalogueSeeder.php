@@ -28,7 +28,7 @@ class ProductCatalogueSeeder extends Seeder
     {
     }
 
-    /** @return array<int, array{name: string, category: string, unit: string, unit_price: float, monthly_quantity: float, halal: bool, for?: string[], customers?: string[], price_tier?: string, uses?: string[], menu_tags?: string[], goes_with?: string[]}> */
+    /** @return array<int, array{name: string, category: string, unit: string, unit_price: float, monthly_quantity: float, halal: bool, for?: string[], customers?: string[], price_tier?: string, uses?: string[], goes_with?: string[]}> */
     public static function products(?string $path = null): array
     {
         $file = $path ?? database_path('data/products.json');
@@ -90,7 +90,6 @@ class ProductCatalogueSeeder extends Seeder
                 'customer_groups' => array_values($row['customers'] ?? []),
                 'price_tier'      => $row['price_tier'] ?? null,
                 'applications'    => array_values($row['uses'] ?? []),
-                'menu_tags'       => array_values($row['menu_tags'] ?? []),
                 'complements'     => array_values(array_filter(array_map(
                     fn ($name) => $byName[mb_strtolower($name)]->id ?? null,
                     $row['goes_with'] ?? [],

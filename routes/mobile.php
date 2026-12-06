@@ -50,11 +50,8 @@ Route::group(['middleware' => ['api'], 'prefix' => 'mobile'], function () {
       // "Scan surroundings": nearby places again from Amazon Location, when the rep asks
       Route::post('/leads/area-scan', 'MobileApp\LeadController@scanArea')->name('leads.areaScan');
 
-    // Menu scans: the phone reads the photos, the server matches them to drinks.
-      Route::get('/leads/menu', 'MobileApp\MenuScanController@show')->name('leads.menu');
-      Route::get('/leads/product-suggestions', 'MobileApp\MenuScanController@suggestions')->name('leads.productSuggestions');
-      Route::post('/leads/menu-scans', 'MobileApp\MenuScanController@store')->name('leads.menuScans.store');
-      Route::post('/leads/menu-scans/{id}/confirm', 'MobileApp\MenuScanController@confirm')->name('leads.menuScans.confirm');
+    // Product suggestions for an outlet, as the web outlet page shows them.
+      Route::get('/leads/product-suggestions', 'MobileApp\ProductSuggestionController@index')->name('leads.productSuggestions');
 
     // Ronda assistant on the outlet screen (Claude), as on the web.
       Route::get('/leads/{id}/assistant/brief', 'MobileApp\OutletAssistantController@showBrief')->name('leads.assistant.showBrief');

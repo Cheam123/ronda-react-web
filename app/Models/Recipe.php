@@ -19,7 +19,7 @@ class Recipe extends Model
         'either' => 'Hot or iced',
     ];
 
-    /** The kind of drink. A menu with none of a kind has a gap there. */
+    /** The kind of drink, as best sellers and area rules name them. */
     public const CATEGORIES = [
         'coffee'           => 'Coffee',
         'flavoured_coffee' => 'Flavoured coffee',
@@ -41,7 +41,6 @@ class Recipe extends Model
     protected $fillable = [
         'name',
         'slug',
-        'aliases',
         'category',
         'description',
         'serve',
@@ -49,27 +48,18 @@ class Recipe extends Model
         'customer_groups',
         'price_tier',
         'is_active',
-        'everyday',
     ];
 
     protected $casts = [
-        'aliases'         => 'array',
         'outlet_types'    => 'array',
         'customer_groups' => 'array',
         'is_active'       => 'boolean',
-        'everyday'        => 'boolean',
     ];
 
     /** @return array<string, string> area kind => label */
     public static function customerGroups(): array
     {
         return config('ife.recommendation.customer_groups', []);
-    }
-
-    /** @return string[] every name a menu may use for this drink: its name first, then the other names */
-    public function names(): array
-    {
-        return array_values(array_unique(array_filter(array_map('trim', array_merge([(string) $this->name], $this->aliases ?? [])))));
     }
 
     public function ingredients()

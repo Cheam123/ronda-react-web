@@ -89,7 +89,6 @@ export default function ProductForm({ product, categories, units, options }: Pro
         price_tier: product.price_tier ?? '',
         // Typed as one line, sent as a list.
         applications: (product.applications ?? []).join(', '),
-        menu_tags: product.menu_tags ?? [],
         complements: (product.complements ?? []).map(String),
     });
     const { data, post, processing, errors, transform, isDirty } = form;
@@ -410,7 +409,7 @@ export default function ProductForm({ product, categories, units, options }: Pro
                                 id="applications"
                                 label="Used for"
                                 error={firstError('applications')}
-                                hint={`Words that name menu items it goes into, separated by commas: croissant, burger, latte.${drinkCount > 0 ? ' The drinks it goes into count already.' : ''}`}
+                                hint={`What it is used for, separated by commas: latte, cappuccino, smoothie. Shown on its suggestion cards.${drinkCount > 0 ? ' The drinks it goes into show there already.' : ''}`}
                             >
                                 <input
                                     id="applications"
@@ -420,14 +419,6 @@ export default function ProductForm({ product, categories, units, options }: Pro
                                     onChange={(event) => setData('applications', event.target.value)}
                                 />
                             </Field>
-                            <MultiChoices
-                                legend="Suits menus with"
-                                hint="For products a whole menu needs, like cups for drinks or takeaway boxes for food."
-                                options={options.menuTags}
-                                value={data.menu_tags}
-                                error={firstError('menu_tags')}
-                                onChange={(value) => setData('menu_tags', value)}
-                            />
                             <div className="rd-field">
                                 <label className="rd-field__label" htmlFor="complements">
                                     Goes with

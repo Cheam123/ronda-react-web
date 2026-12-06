@@ -27,7 +27,6 @@ use App\Models\DocumentUpload;
 use App\Repositories\S3ClientRepo;
 use App\Jobs\ProfileOutletArea;
 use App\Services\Ai\OutletAssistantService;
-use App\Services\Menu\MenuScanService;
 use App\Services\Recommendation\ProductSuggestions;
 use App\Services\FormRecordService;
 use App\Http\Resources\DocumentResource;
@@ -187,7 +186,6 @@ class LeadController extends Controller
                                 ->findOrFail($id);
 
         $assistant = app(OutletAssistantService::class);
-        $menus     = app(MenuScanService::class);
 
         if ($customerDetail->state_id) {
             $states = States::where('id',$customerDetail->state_id)->get();
@@ -211,13 +209,8 @@ class LeadController extends Controller
             'tasks'          => TaskSummaryResource::collection($customerDetail->tasks)->resolve(),
             'visits'         => VisitResource::collection($customerDetail->visits)->resolve(),
             'orders'         => OrderResource::collection($customerDetail->orders)->resolve(),
-            // The newest confirmed menu scan, and the drinks a row can be named as.
-            'menu'           => $menus->forLead($customerDetail),
-            'menuDrinks'     => $menus->drinkOptions(),
-            // Whether menu photos can be uploaded here: Amazon Textract is set up.
-            'menuPhotos'     => \App\Services\Menu\TextractPhotoReader::enabled(),
-            // Product suggestions as they stand now, with or without a menu. The
-            // first ones are saved as shown, so answers and orders can be traced to them.
+            // Product suggestions as they stand now. The first ones are saved
+            // as shown, so answers and orders can be traced to them.
             'productSuggestions' => app(ProductSuggestions::class)->forLead($customerDetail, true),
             'brief'          => $assistant->briefPayload($customerDetail),
             'assistant'      => ['available' => $assistant->isAvailable()],

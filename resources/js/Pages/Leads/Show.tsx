@@ -14,14 +14,13 @@ import { formatDate } from '@/lib/dates';
 import { formatMoney, listWords } from '@/lib/format';
 import { formatPhone, phoneHref } from '@/lib/phone';
 import { areaHue, tagClass } from '@/lib/tags';
-import type { SelectOption } from '@/types';
+import type { PageProps, SelectOption } from '@/types';
 import type { DocumentFile } from '@/types/documents';
 import type {
     FollowUpTopic,
     Lead,
     LeadFormOptions,
     Order,
-    OutletMenu,
     ProductSuggestionList,
     TaskSummary,
     Visit,
@@ -30,8 +29,8 @@ import type {
 import AskRonda from './Partials/AskRonda';
 import FollowUpDialog from './Partials/FollowUpDialog';
 import AreaCard, { type AreaScanState } from './Partials/AreaCard';
-import MenuTab from './Partials/MenuTab';
 import OutletForms, { type OutletRecord } from './Partials/OutletForms';
+import ProductSuggestionsPanel from './Partials/ProductSuggestionsPanel';
 import { OrderHistory, VisitHistory } from './Partials/OutletActivity';
 import TaskHistories from './Partials/TaskHistories';
 import VisitBrief from './Partials/VisitBrief';
@@ -42,13 +41,7 @@ interface ShowLeadProps extends LeadFormOptions {
     tasks: TaskSummary[];
     visits: Visit[];
     orders: Order[];
-    /** The newest confirmed menu scan; null before the first scan. */
-    menu: OutletMenu | null;
-    /** Drinks a menu row can be named as. */
-    menuDrinks: SelectOption<number>[];
-    /** Whether menu photos can be uploaded: Amazon Textract is set up. */
-    menuPhotos: boolean;
-    /** Product suggestions as they stand now, with or without a menu. */
+    /** Product suggestions as they stand now. */
     productSuggestions: ProductSuggestionList;
     brief: Brief | null;
     /** Whether Claude is set up for the rep assistant. */
@@ -61,9 +54,9 @@ interface ShowLeadProps extends LeadFormOptions {
     outletForms: { id: number; name: string }[];
 }
 
-type Tab = 'tasks' | 'visits' | 'orders' | 'menu' | 'forms';
+type Tab = 'tasks' | 'visits' | 'orders' | 'suggestions' | 'forms';
 
-const TABS: Tab[] = ['tasks', 'visits', 'orders', 'menu', 'forms'];
+const TABS: Tab[] = ['tasks', 'visits', 'orders', 'suggestions', 'forms'];
 
 /** "28 Sep" from "28 Sep 2026" or "28 Sep 2026, 10:42 AM". */
 const dayMonth = (label: string) => label.split(', ')[0].split(' ').slice(0, 2).join(' ');
@@ -85,9 +78,6 @@ export default function ShowLead({
     tasks,
     visits,
     orders,
-    menu,
-    menuDrinks,
-    menuPhotos,
     productSuggestions,
     brief,
     assistant,
@@ -97,8 +87,9 @@ export default function ShowLead({
     ...options
 }: ShowLeadProps) {
     const { can } = useAuth();
-    const { url } = usePage();
-    // ?tab=menu opens a tab directly. Otherwise the page opens on the first of
+    const { url, props } = usePage<PageProps>();
+    const { currency } = props.app;
+    // ?tab=suggestions opens a tab directly. Otherwise the page opens on the first of
     // tasks, visits and orders that has something in it, not on an empty list.
     const [tab, setTab] = useState<Tab>(() => {
         const wanted = new URLSearchParams(url.split('?')[1] ?? '').get('tab') as Tab | null;
@@ -127,7 +118,7 @@ export default function ShowLead({
         { key: 'tasks', label: 'Tasks', count: tasks.length },
         { key: 'visits', label: 'Visits', count: visits.length },
         { key: 'orders', label: 'Orders', count: orders.length },
-        { key: 'menu', label: 'Product suggestions', count: productSuggestions.suggestions.length },
+        { key: 'suggestions', label: 'Product suggestions', count: productSuggestions.suggestions.length },
         // Only once some form's records are about an outlet, or this one has records.
         ...(outletForms.length > 0 || formRecords.length > 0
             ? [{ key: 'forms' as const, label: 'Forms', count: formRecords.length }]
@@ -157,17 +148,15 @@ export default function ShowLead({
                 {tab === 'tasks' && <TaskHistories tasks={tasks} />}
                 {tab === 'visits' && <VisitHistory visits={visits} />}
                 {tab === 'orders' && <OrderHistory orders={orders} />}
-                {tab === 'menu' && (
-                    // Keyed by the scan, so a newly saved menu starts the tab afresh.
-                    <MenuTab
-                        key={menu?.id ?? 'none'}
-                        suggestions={productSuggestions}
-                        menu={menu}
-                        drinks={menuDrinks}
-                        canReadPhotos={menuPhotos}
-                        leadId={lead.id}
-                        canOrder={can('record_order')}
-                    />
+                {tab === 'suggestions' && (
+                    <div className="suggestions-tab">
+                        <ProductSuggestionsPanel
+                            list={productSuggestions}
+                            leadId={lead.id}
+                            canOrder={can('record_order')}
+                            currency={currency}
+                        />
+                    </div>
                 )}
                 {tab === 'forms' && <OutletForms leadId={lead.id} records={formRecords} forms={outletForms} />}
             </div>

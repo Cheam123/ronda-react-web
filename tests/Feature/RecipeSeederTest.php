@@ -52,7 +52,6 @@ class RecipeSeederTest extends TestCase
         $this->assertSame(['university', 'retail', 'office'], $latte->customer_groups);
         $this->assertSame('mid_range', $latte->price_tier);
         $this->assertSame('flavoured_coffee', $latte->category);
-        $this->assertSame(['Iced Vanilla Latte', 'Vanilla Latte'], $latte->names());
         $this->assertSame(
             ['House Espresso Blend', 'Full Cream Milk', 'Vanilla Syrup'],
             $latte->ingredients->pluck('product.name')->all()

@@ -133,19 +133,14 @@ export default function RecipeShow({ recipe, feedback, options }: RecipeShowProp
                     </div>
 
                     <aside className="rd-span-4 d-flex flex-column gap-4">
-                        <section className="rd-panel" aria-labelledby="menu-title">
-                            <h2 id="menu-title" className="rd-panel__title">
-                                On a menu
+                        <section className="rd-panel" aria-labelledby="kind-title">
+                            <h2 id="kind-title" className="rd-panel__title">
+                                Kind of drink
                             </h2>
-                            <dl className="rcp-summary">
-                                <dt>Kind of drink</dt>
-                                <dd>
-                                    {options.categories.find((option) => option.value === recipe.category)?.label ??
-                                        'Not set'}
-                                </dd>
-                                <dt>Other names</dt>
-                                <dd>{recipe.aliases.length ? recipe.aliases.join(', ') : 'None'}</dd>
-                            </dl>
+                            <p className="mb-0">
+                                {options.categories.find((option) => option.value === recipe.category)?.label ??
+                                    'Not set'}
+                            </p>
                         </section>
 
                         <section className="rd-panel" aria-labelledby="suits-title">

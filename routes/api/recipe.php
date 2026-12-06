@@ -10,9 +10,6 @@ Route::group(['middleware' => ['auth']], function () {
     Route::get('/view/{id}', 'API\V1\RecipeController@view')->name('recipe.view');
     Route::get('/edit/{id}', 'API\V1\RecipeController@edit')->name('recipe.edit');
     Route::post('/activate/{id}', 'API\V1\RecipeController@activate')->name('recipe.activate');
-    Route::post('/alias/{id}', 'API\V1\RecipeController@alias')->name('recipe.alias');
-    Route::post('/not-drink', 'API\V1\RecipeController@notDrink')->name('recipe.notDrink');
-    Route::post('/not-drink/{id}/put-back', 'API\V1\RecipeController@putBack')->name('recipe.notDrink.putBack');
     Route::post('/update/{id}', 'API\V1\RecipeController@update')->name('recipe.update');
     Route::post('/delete', 'API\V1\RecipeController@delete')->name('recipe.delete');
 

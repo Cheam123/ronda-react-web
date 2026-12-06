@@ -114,7 +114,7 @@ export function AnswerNote({
         return (
             <div className="suggestion-note">
                 {note && <p className="suggestion-note__text">&ldquo;{note}&rdquo;</p>}
-                <button type="button" className="menu-reasons__more" onClick={() => setOpen(true)}>
+                <button type="button" className="suggestion-reasons__more" onClick={() => setOpen(true)}>
                     {note ? 'Change the note' : 'Add a note'}
                 </button>
             </div>

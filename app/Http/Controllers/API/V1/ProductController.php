@@ -272,7 +272,6 @@ class ProductController extends Controller
             'customerGroups' => Options::fromMap(Recipe::customerGroups()),
             'outletTypes'    => array_map(fn (int $id) => ['value' => $id, 'label' => $types[$id]], RecipeController::OUTLET_TYPES),
             'priceTiers'     => Options::fromMap(Recipe::PRICE_TIERS),
-            'menuTags'       => Options::fromMap(Product::MENU_TAGS),
             // What it can go with: every active product but itself.
             'products'       => Product::active()
                 ->when($product?->id, fn ($query) => $query->whereKeyNot($product->id))
@@ -302,8 +301,6 @@ class ProductController extends Controller
             'price_tier'        => ['nullable', Rule::in(array_keys(Recipe::PRICE_TIERS))],
             'applications'      => 'nullable|array|max:20',
             'applications.*'    => 'string|max:40',
-            'menu_tags'         => 'nullable|array',
-            'menu_tags.*'       => ['string', Rule::in(array_keys(Product::MENU_TAGS))],
             'complements'       => 'nullable|array|max:8',
             'complements.*'     => ['integer', 'distinct', Rule::exists('products', 'id')->whereNull('deleted_at')->whereNot('id', optional($product)->id ?? 0)],
         ], [
@@ -318,10 +315,9 @@ class ProductController extends Controller
         // An empty list means "from its drinks, or any", the same as no list.
         $data['outlet_types']    = !empty($data['outlet_types']) ? array_values(array_unique(array_map('intval', $data['outlet_types']))) : null;
         $data['customer_groups'] = !empty($data['customer_groups']) ? array_values(array_unique($data['customer_groups'])) : null;
-        $data['menu_tags']       = !empty($data['menu_tags']) ? array_values(array_unique($data['menu_tags'])) : null;
         $data['complements']     = !empty($data['complements']) ? array_values(array_unique(array_map('intval', $data['complements']))) : null;
         $data['price_tier']      = $data['price_tier'] ?? null;
-        // Menu words: lower case, trimmed, no blanks or repeats.
+        // Use words: lower case, trimmed, no blanks or repeats.
         $words = collect($data['applications'] ?? [])
             ->map(fn ($word) => mb_strtolower(trim((string) $word)))
             ->filter()

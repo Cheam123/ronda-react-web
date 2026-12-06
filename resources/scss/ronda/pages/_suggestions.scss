@@ -1,7 +1,7 @@
-// The Menu tab on an outlet (Pages/Leads/Partials/MenuTab): the scanned menu,
-// what was found on it, and the product suggestions. The cards reuse .drink-card.
+// The Product suggestions tab on an outlet (Pages/Leads/Show) and the admin
+// suggestion pages. The cards reuse .drink-card.
 
-.menu-tab {
+.suggestions-tab {
     display: flex;
     flex-direction: column;
     gap: 24px;
@@ -11,33 +11,10 @@
         padding: 16px;
     }
 
-    &--empty {
-        align-items: center;
-        gap: 4px;
-        padding-bottom: 32px;
-
-        .lead-activity__empty {
-            max-width: 46ch;
-            padding-bottom: 16px;
-        }
-    }
-
     > section {
         display: flex;
         flex-direction: column;
         gap: 10px;
-    }
-
-    &__head {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px 16px;
-
-        .lead-activity__note {
-            margin: 0;
-        }
     }
 
     &__title {
@@ -52,28 +29,22 @@
         }
     }
 
-    &__actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-    }
-
     .lead-activity__note,
     .rd-status {
         margin: 0;
     }
 }
 
-// Idea cards side by side while there is room, one a row on a phone.
-// 320px leaves room for the three outcome buttons on one line.
-.menu-ideas {
+// Suggestion cards side by side while there is room, one a row on a phone.
+// 320px leaves room for the four answer buttons to wrap tidily.
+.suggestion-cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
     gap: 12px;
 }
 
-// Why a drink suits, as a short list (not chips: these are sentences).
-.menu-reasons {
+// Why a product fits, as a short list (not chips: these are sentences).
+.suggestion-reasons {
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -107,128 +78,6 @@
         &:hover {
             text-decoration: underline;
         }
-    }
-}
-
-// A menu row: the drink it was read as, then the row as it was read.
-.menu-rows {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    border: 1px solid $rd-line;
-    border-radius: 12px;
-
-    > li {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 4px 16px;
-        min-height: 44px;
-        padding: 8px 14px;
-
-        & + li {
-            border-top: 1px solid $rd-line-soft;
-        }
-    }
-
-    label {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        margin: 0;
-        cursor: pointer;
-    }
-
-    &__drink {
-        color: $rd-ink;
-        font-size: 14px;
-        font-weight: 600;
-    }
-
-    &__text {
-        color: $rd-muted;
-        font-size: 13px;
-        overflow-wrap: anywhere;
-    }
-
-    &__pick {
-        width: auto;
-        min-width: 220px;
-        max-width: 100%;
-    }
-
-    // Lines marked "Not a drink", folded away under the list.
-    &__left-out {
-        > summary {
-            width: fit-content;
-            min-height: 40px;
-            padding: 10px 0;
-            color: $rd-ink-2;
-            font-size: 13px;
-            font-weight: 500;
-            cursor: pointer;
-        }
-
-        > .menu-rows {
-            margin-bottom: 0;
-        }
-    }
-}
-
-.menu-photos {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-
-    img {
-        display: block;
-        width: 120px;
-        height: 120px;
-        border: 1px solid $rd-line;
-        border-radius: 12px;
-        object-fit: cover;
-    }
-
-    a:focus-visible {
-        display: block;
-        border-radius: 12px;
-        outline: 2px solid $rd-brand;
-        outline-offset: 2px;
-    }
-}
-
-// Ways to add a menu: photos (when Textract is set up) and typing.
-.menu-tab__add {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-// On a draft: every line the reader found, to compare with the photos.
-.menu-lines {
-    border: 1px solid $rd-line;
-    border-radius: 12px;
-    padding: 10px 14px;
-
-    summary {
-        cursor: pointer;
-        font-weight: 600;
-    }
-
-    ol {
-        margin: 10px 0 0;
-        padding-left: 2.2em;
-        max-height: 320px;
-        overflow-y: auto;
-        overflow-wrap: anywhere;
-    }
-
-    li + li {
-        margin-top: 2px;
     }
 }
 
@@ -332,18 +181,6 @@
         font-size: 13px;
         line-height: 1.45;
     }
-}
-
-// "Food" after a menu row the check step shows.
-.menu-rows__tag {
-    display: inline-block;
-    margin-left: 8px;
-    padding: 1px 6px;
-    border-radius: 4px;
-    background: $rd-row-alt;
-    color: $rd-ink-2;
-    font-size: 11px;
-    font-weight: 600;
 }
 
 // Admin > Products > Suggestion performance and settings (Pages/Products/Suggestions*).

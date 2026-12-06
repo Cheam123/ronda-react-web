@@ -15,7 +15,7 @@ use Inertia\Inertia;
 /**
  * Area rules: for each area type around an outlet, the kinds of drink and
  * price levels that suit it. Admin only (the products permission), next to
- * Drinks. The menu ranking reads them for the Area part of an idea's score.
+ * Drinks. Product suggestions read them for the Area part of a product's fit.
  */
 class AreaRuleController extends Controller
 {
@@ -96,7 +96,7 @@ class AreaRuleController extends Controller
             }
         });
 
-        alert()->success(trans('translation.success'), 'Area rules saved. New menu scans use them.')->showConfirmButton()->focusConfirm(true);
+        alert()->success(trans('translation.success'), 'Area rules saved. Product suggestions use them from now on.')->showConfirmButton()->focusConfirm(true);
 
         return redirect()->route('recipe.areaRules');
     }

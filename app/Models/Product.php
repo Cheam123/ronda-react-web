@@ -28,7 +28,6 @@ class Product extends Model
         'customer_groups',
         'price_tier',
         'applications',
-        'menu_tags',
         'complements',
     ];
 
@@ -40,23 +39,12 @@ class Product extends Model
         'outlet_types'     => 'array',
         'customer_groups'  => 'array',
         'applications'     => 'array',
-        'menu_tags'        => 'array',
         'complements'      => 'array',
     ];
 
     /** Products with no confirmed order this many days are flagged for review. */
     public const STALE_DAYS = 90;
 
-    /**
-     * Menus a product suits as a whole, rather than through named drinks: a
-     * coffee bean no drink names suits any menu with espresso coffee.
-     */
-    public const MENU_TAGS = [
-        'drinks'      => 'Any drinks',
-        'hot_drinks'  => 'Hot drinks',
-        'iced_drinks' => 'Iced drinks',
-        'espresso'    => 'Espresso coffee',
-    ];
 
     public function scopeActive($query)
     {

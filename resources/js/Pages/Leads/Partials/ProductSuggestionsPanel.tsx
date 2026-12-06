@@ -19,8 +19,8 @@ interface Answer {
 /**
  * An outlet's product suggestions: the catalogue products that fit it best,
  * each with why, how they could use it and what the rep did with it. Worked
- * out by rules from the outlet's menu, profile, needs, orders and the places
- * around it. Nothing here is decided by AI.
+ * out by rules from the outlet's profile, needs, orders and the places around
+ * it. Nothing here is decided by AI.
  */
 export default function ProductSuggestionsPanel({
     list,
@@ -73,7 +73,7 @@ export default function ProductSuggestionsPanel({
 
     return (
         <section aria-labelledby="suggestions-title">
-            <h3 id="suggestions-title" className="menu-tab__title">
+            <h3 id="suggestions-title" className="suggestions-tab__title">
                 Product suggestions <span className="rd-muted">{list.suggestions.length}</span>
             </h3>
             {list.based_on.length > 0 && (
@@ -99,11 +99,11 @@ export default function ProductSuggestionsPanel({
             {list.suggestions.length === 0 ? (
                 <p className="lead-activity__note">
                     {list.based_on.length === 0
-                        ? 'Too little is known about this outlet for product suggestions yet. Fill in its type and what it needs, or add its menu.'
+                        ? 'Too little is known about this outlet for product suggestions yet. Fill in its type, main customers and what it needs.'
                         : 'No product suggestions right now. Nothing in the catalogue fits this outlet well enough, or it already buys or turned down the ones that would.'}
                 </p>
             ) : (
-                <div className="menu-ideas">{list.suggestions.map(card)}</div>
+                <div className="suggestion-cards">{list.suggestions.map(card)}</div>
             )}
             {list.more.length > 0 && (
                 <>
@@ -118,7 +118,7 @@ export default function ProductSuggestionsPanel({
                         {showMore ? 'Show fewer' : `Show ${pluralize(list.more.length, 'more product')}`}
                     </button>
                     {showMore && (
-                        <div className="menu-ideas" id="suggestions-more">
+                        <div className="suggestion-cards" id="suggestions-more">
                             {list.more.map(card)}
                         </div>
                     )}
@@ -185,7 +185,7 @@ function SuggestionCard({
             </div>
 
             {item.reasons.length > 0 && (
-                <ul className="menu-reasons" id={`${titleId}-reasons`}>
+                <ul className="suggestion-reasons" id={`${titleId}-reasons`}>
                     {(allReasons ? item.reasons : item.reasons.slice(0, REASONS_SHOWN)).map((text) => (
                         <li key={text}>
                             <i className="mdi mdi-check" aria-hidden="true" />
@@ -197,7 +197,7 @@ function SuggestionCard({
             {item.reasons.length > REASONS_SHOWN && (
                 <button
                     type="button"
-                    className="menu-reasons__more"
+                    className="suggestion-reasons__more"
                     aria-expanded={allReasons}
                     aria-controls={`${titleId}-reasons`}
                     onClick={() => setAllReasons(!allReasons)}
@@ -260,24 +260,19 @@ function SuggestionCard({
     );
 }
 
-/** How the outlet could use the product: what on their menu it goes into, new drinks, other uses. */
+/** How the outlet could use the product: drinks it makes, and other uses. */
 function Uses({ item }: { item: ProductSuggestion }) {
-    const { on_menu: onMenu, new_drinks: newDrinks, other } = item.uses;
-    if (onMenu.length === 0 && newDrinks.length === 0 && other.length === 0) {
+    const { drinks, other } = item.uses;
+    if (drinks.length === 0 && other.length === 0) {
         return null;
     }
 
     return (
         <div className="suggestion-uses">
             <span className="suggestion-uses__label">How they can use it</span>
-            {onMenu.length > 0 && (
+            {drinks.length > 0 && (
                 <p className="drink-card__needs">
-                    <span>On their menu</span> {onMenu.join(', ')}
-                </p>
-            )}
-            {newDrinks.length > 0 && (
-                <p className="drink-card__needs">
-                    <span>Drinks it makes</span> {newDrinks.join(', ')}
+                    <span>Drinks it makes</span> {drinks.join(', ')}
                 </p>
             )}
             {other.length > 0 && (

@@ -41,7 +41,7 @@ class RecommendationFeedback extends Model
     ];
 
     protected $fillable = [
-        'lead_id', 'recipe_id', 'product_id', 'product_suggestion_id', 'menu_scan_id', 'user_id', 'status', 'reason', 'note',
+        'lead_id', 'recipe_id', 'product_id', 'product_suggestion_id', 'user_id', 'status', 'reason', 'note',
     ];
 
     /**

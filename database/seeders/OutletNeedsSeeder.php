@@ -52,7 +52,7 @@ class OutletNeedsSeeder extends Seeder
         'premium'   => ['improve_drinks', 'expand_menu', 'average_spend', 'new_customers'],
     ];
 
-    /** Segment => the typical drink price range in RM, from the menu price levels. */
+    /** Segment => the typical drink price range in RM, from the price levels. */
     private const PRICES = [
         'budget'    => [4.5, 7.5],
         'mid_range' => [8.5, 13.5],

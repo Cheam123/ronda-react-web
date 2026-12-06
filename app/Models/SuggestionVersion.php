@@ -18,7 +18,7 @@ class SuggestionVersion extends Model
     /** The parts of a product's fit, as the settings page names them. */
     public const PARTS = [
         'type'      => 'Outlet type suits',
-        'menu'      => 'Menu',
+        'goes_with' => 'Goes with what they order',
         'customers' => 'Main customers',
         'price'     => 'Price level',
         'needs'     => 'What the owner needs',

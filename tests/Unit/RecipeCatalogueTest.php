@@ -99,21 +99,12 @@ class RecipeCatalogueTest extends TestCase
         }
     }
 
-    public function test_every_drink_has_a_known_kind_and_no_two_drinks_share_a_name_a_menu_may_use(): void
+    public function test_every_drink_has_a_known_kind(): void
     {
         $kinds = ['coffee', 'flavoured_coffee', 'kopitiam', 'tea', 'fruit_tea', 'matcha', 'chocolate', 'sparkling'];
-        $owner = [];
 
         foreach (self::drinks() as $drink) {
             $this->assertContains($drink['category'], $kinds, $drink['name']);
-            $this->assertIsArray($drink['aliases'], $drink['name']);
-
-            foreach (array_merge([$drink['name']], $drink['aliases']) as $name) {
-                $key = mb_strtolower(trim($name));
-                $this->assertNotSame('', $key, $drink['name']);
-                $this->assertArrayNotHasKey($key, $owner, "\"{$name}\" is a name of both {$drink['name']} and " . ($owner[$key] ?? ''));
-                $owner[$key] = $drink['name'];
-            }
         }
     }
 

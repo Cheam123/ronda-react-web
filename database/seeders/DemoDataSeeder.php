@@ -87,7 +87,7 @@ class DemoDataSeeder extends Seeder
         foreach ($catalogue as [$sku, $name, $category, $unit, $price]) {
             $products[$sku] = Product::firstOrCreate(
                 ['sku' => $sku],
-                ['name' => $name, 'category' => $category, 'unit' => $unit, 'unit_price' => $price, 'is_active' => true]
+                ['name' => $name, 'category' => $category, 'unit' => $unit, 'unit_price' => $price, 'is_halal' => true, 'is_active' => true]
             );
         }
 

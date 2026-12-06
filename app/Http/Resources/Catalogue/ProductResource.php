@@ -29,7 +29,6 @@ class ProductResource extends JsonResource
             'customer_groups'   => array_values($this->customer_groups ?? []),
             'price_tier'        => $this->price_tier,
             'applications'      => array_values($this->applications ?? []),
-            'menu_tags'         => array_values($this->menu_tags ?? []),
             'complements'       => array_map('intval', $this->complements ?? []),
             'order_lines_count' => $this->whenCounted('orderLines'),
             // Active drinks that use it, so retiring it can say which stop being suggested.

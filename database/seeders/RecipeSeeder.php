@@ -59,7 +59,6 @@ class RecipeSeeder extends Seeder
             DB::transaction(function () use ($drink, $products, $types, $groups) {
                 $recipe = Recipe::updateOrCreate(['slug' => $drink['slug']], [
                     'name'            => $drink['name'],
-                    'aliases'         => !empty($drink['aliases']) ? array_values($drink['aliases']) : null,
                     'category'        => $drink['category'] ?? null,
                     'description'     => $drink['description'] ?? null,
                     'serve'           => $drink['serve'],
@@ -67,7 +66,6 @@ class RecipeSeeder extends Seeder
                     'customer_groups' => array_values(array_intersect($drink['customer_groups'], $groups)),
                     'price_tier'      => $drink['price_tier'] ?? null,
                     'is_active'       => true,
-                    'everyday'        => (bool) ($drink['everyday'] ?? false),
                 ]);
 
                 $recipe->ingredients()->delete();

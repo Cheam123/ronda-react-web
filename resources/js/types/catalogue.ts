@@ -20,10 +20,8 @@ export interface Product {
     outlet_types?: number[];
     customer_groups?: string[];
     price_tier?: string | null;
-    /** Words naming menu items it is used in. */
+    /** What it is used for ("latte", "smoothie"), shown on suggestion cards. */
     applications?: string[];
-    /** Menus it suits as a whole (drinks, hot_drinks, iced_drinks, espresso, food). */
-    menu_tags?: string[];
     /** Ids of products it goes with. */
     complements?: number[];
 }
@@ -33,7 +31,6 @@ export interface ProductTagOptions {
     customerGroups: { value: string; label: string }[];
     outletTypes: { value: number; label: string }[];
     priceTiers: { value: string; label: string }[];
-    menuTags: { value: string; label: string }[];
     products: { value: number; label: string; category: string | null }[];
 }
 
@@ -89,8 +86,6 @@ export interface Recipe {
     id: number | null;
     name: string | null;
     slug: string | null;
-    /** Other names a menu may use for it. */
-    aliases: string[];
     /** The kind of drink (a key of RecipeOptions.categories). */
     category: string | null;
     description: string | null;
@@ -103,8 +98,6 @@ export interface Recipe {
     is_active: boolean;
     /** Why product suggestions can't show an active drink as a use ("Decaf Blend is inactive"); null when they can. */
     not_suggested: string | null;
-    /** Most outlets already serve it. Only the demo menus use this now. */
-    everyday: boolean;
     /** Halal only when every ingredient is. */
     is_halal: boolean;
     cost_per_serve: number;
@@ -115,8 +108,6 @@ export interface Recipe {
 export interface RecipeRow extends Recipe {
     id: number;
     name: string;
-    /** Outlets whose current menu has it. */
-    on_menus: number;
 }
 
 /** Choices the drink pages offer. */

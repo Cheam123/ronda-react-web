@@ -46,8 +46,6 @@ export default function RecipeForm({ recipe, products, options }: RecipeFormProp
     const isNew = !recipe.id;
     const form = useForm({
         name: recipe.name ?? '',
-        // Typed as one line, sent as a list.
-        aliases: (recipe.aliases ?? []).join(', '),
         category: recipe.category ?? '',
         description: recipe.description ?? '',
         serve: recipe.serve ?? 'iced',
@@ -131,10 +129,6 @@ export default function RecipeForm({ recipe, products, options }: RecipeFormProp
         transform((values) => ({
             ...values,
             add_another: addAnother,
-            aliases: values.aliases
-                .split(',')
-                .map((alias) => alias.trim())
-                .filter(Boolean),
             ingredients: values.ingredients.filter((row) => row.product_id !== '' || row.quantity !== ''),
         }));
         post(isNew ? route('recipe.store') : route('recipe.update', recipe.id!));
@@ -156,7 +150,7 @@ export default function RecipeForm({ recipe, products, options }: RecipeFormProp
                         { label: isNew ? 'Add drink' : 'Edit' },
                     ]}
                     title={title}
-                    lede="A drink is a recipe made from catalogue products, tagged with who it suits. Menu scans recognise it, and product suggestions show it as a way to use its products while it and all of them are active."
+                    lede="A drink is a recipe made from catalogue products, tagged with who it suits. Product suggestions show it as a way to use its products while it and all of them are active."
                 />
 
                 <div className="rd-grid">
@@ -187,33 +181,9 @@ export default function RecipeForm({ recipe, products, options }: RecipeFormProp
                                     </span>
                                 )}
                             </div>
-                            <div className="rd-field">
-                                <label className="rd-field__label" htmlFor="aliases">
-                                    Other names
-                                </label>
-                                <input
-                                    id="aliases"
-                                    className={clsx('rd-input', errors.aliases && 'is-invalid')}
-                                    maxLength={400}
-                                    placeholder="e.g. Vanilla Latte, Latte Vanilla"
-                                    value={data.aliases}
-                                    aria-describedby="aliases-help"
-                                    onChange={(event) => setData('aliases', event.target.value)}
-                                />
-                                {errors.aliases ? (
-                                    <span className="rd-field__error" id="aliases-help">
-                                        {errors.aliases}
-                                    </span>
-                                ) : (
-                                    <span className="rd-field__hint" id="aliases-help">
-                                        Optional. What a menu may call it, separated by commas. A scanned menu is
-                                        matched on these and the name.
-                                    </span>
-                                )}
-                            </div>
                             <Choices
                                 legend="Kind of drink"
-                                hint="A menu with none of a kind has a gap there."
+                                hint="Best sellers and area rules are named by kind."
                                 options={options.categories}
                                 value={data.category}
                                 error={errors.category}

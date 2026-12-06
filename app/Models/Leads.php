@@ -166,7 +166,7 @@ class Leads extends Model
     }
 
     /**
-     * The area types around the outlet that the menu ranking weighs: those
+     * The area types around the outlet that product suggestions weigh: those
      * Present or with Some presence, with their shares and evidence.
      *
      * @return array{shares: array<string, float>, evidence: array<string, array{count: int, nearest: ?int}>, radius: ?int}

@@ -4,12 +4,10 @@ namespace App\Http\Controllers\API\V1;
 
 use App\Helpers\Helper;
 use App\Http\Controllers\Controller;
-use App\Models\MenuIgnoredLine;
 use App\Models\Product;
 use App\Models\Recipe;
 use App\Models\RecipeIngredient;
 use App\Models\RecommendationFeedback;
-use App\Services\Menu\MenuScanService;
 use App\Support\Options;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -43,8 +41,6 @@ class RecipeController extends Controller
 
         // "blocked": active drinks no product suggestion can show as a use (an inactive product).
         $status  = in_array($request->get('active'), ['0', 'all', 'blocked'], true) ? $request->get('active') : '1';
-        $menus   = app(MenuScanService::class);
-        $onMenus = $menus->onMenuCounts();
 
         $recipes = Recipe::with('ingredients.product')
             ->when($status !== 'all', fn ($query) => $query->where('is_active', $status !== '0'))
@@ -52,7 +48,7 @@ class RecipeController extends Controller
             ->when($request->filled('group'), fn ($query) => $query->whereJsonContains('customer_groups', (string) $request->group))
             ->orderBy('name')
             ->get()
-            ->map(fn (Recipe $recipe) => $this->present($recipe) + ['on_menus' => $onMenus[$recipe->id] ?? 0])
+            ->map(fn (Recipe $recipe) => $this->present($recipe))
             ->when($status === 'blocked', fn ($rows) => $rows->whereNotNull('not_suggested'))
             ->values();
 
@@ -64,13 +60,7 @@ class RecipeController extends Controller
                 'blocked' => Recipe::active()->with('ingredients.product')->get()
                     ->filter(fn (Recipe $recipe) => $recipe->notSuggestedReason() !== null)
                     ->count(),
-                'menus'   => $menus->menuCount(),
             ],
-            // Menu rows no drink matched, and the drinks one could be another name for.
-            'unrecognised' => $menus->unrecognisedRows(),
-            // Lines an admin marked "Not a drink", so they can be put back.
-            'notDrinks'    => MenuIgnoredLine::orderBy('text')->get(['id', 'text']),
-            'drinkOptions' => $menus->drinkOptions(),
             'filters' => ['active' => $status] + $request->only(['search', 'group']),
             'options' => $this->options(),
         ]);
@@ -157,58 +147,6 @@ class RecipeController extends Controller
         alert()->success(trans('translation.success'), trans('translation.successfully_update'))->showConfirmButton()->focusConfirm(true);
 
         return redirect()->route('recipe.view', $recipe->id);
-    }
-
-    /** Adds a menu line as another name for a drink, so later scans recognise it. */
-    public function alias(Request $request, $id)
-    {
-        if (!Auth::guard('web')->user()->can('manage_product')) {
-            return $this->accessError();
-        }
-
-        $data   = $request->validate(['alias' => 'required|string|max:60']);
-        $recipe = Recipe::findOrFail($id);
-        $alias  = trim($data['alias']);
-
-        $names = array_map('mb_strtolower', $recipe->names());
-        if (!in_array(mb_strtolower($alias), $names, true)) {
-            $recipe->update(['aliases' => array_values(array_merge($recipe->aliases ?? [], [$alias]))]);
-        }
-
-        alert()->success(trans('translation.success'), "\"{$alias}\" is now another name for {$recipe->name}. New scans will recognise it.")->showConfirmButton()->focusConfirm(true);
-
-        return redirect()->back();
-    }
-
-    /** "Not a drink": leaves a menu line (Kaya Toast) out of the unrecognised list. */
-    public function notDrink(Request $request)
-    {
-        if (!Auth::guard('web')->user()->can('manage_product')) {
-            return $this->accessError();
-        }
-
-        $text = trim($request->validate(['text' => 'required|string|max:120'])['text']);
-
-        MenuIgnoredLine::firstOrCreate(
-            ['name' => MenuIgnoredLine::keyFor($text)],
-            ['text' => $text, 'user_id' => Auth::guard('web')->id()]
-        );
-
-        alert()->success(trans('translation.success'), "\"{$text}\" is marked as not a drink. If that was a mistake, put it back under \"Marked not a drink\".")->showConfirmButton()->focusConfirm(true);
-
-        return redirect()->back();
-    }
-
-    /** Undoes "Not a drink": the line shows in the unrecognised list again. */
-    public function putBack($id)
-    {
-        if (!Auth::guard('web')->user()->can('manage_product')) {
-            return $this->accessError();
-        }
-
-        MenuIgnoredLine::whereKey($id)->delete();
-
-        return redirect()->back();
     }
 
     /** Makes an inactive drink available again. */
@@ -312,8 +250,6 @@ class RecipeController extends Controller
             'name'                       => ['required', 'string', 'max:120', Rule::unique('recipes', 'name')->ignore($id)],
             'description'                => 'nullable|string|max:1000',
             'category'                   => ['nullable', Rule::in(array_keys(Recipe::CATEGORIES))],
-            'aliases'                    => 'nullable|array|max:12',
-            'aliases.*'                  => 'string|max:60',
             'serve'                      => ['required', Rule::in(array_keys(Recipe::SERVES))],
             'outlet_types'               => 'nullable|array',
             'outlet_types.*'             => ['integer', Rule::in(array_keys(Helper::getBusinessCategoryListing()))],
@@ -346,15 +282,6 @@ class RecipeController extends Controller
         $data['outlet_types']    = !empty($data['outlet_types']) ? array_map('intval', $data['outlet_types']) : null;
         $data['customer_groups'] = !empty($data['customer_groups']) ? array_values($data['customer_groups']) : null;
 
-        // Other names: trimmed, no blanks, no repeats, and not the drink's own name again.
-        $aliases = collect($data['aliases'] ?? [])
-            ->map(fn ($alias) => trim((string) $alias))
-            ->filter(fn (string $alias) => $alias !== '' && mb_strtolower($alias) !== mb_strtolower($data['name']))
-            ->unique(fn (string $alias) => mb_strtolower($alias))
-            ->values()
-            ->all();
-        $data['aliases'] = $aliases ?: null;
-
         return $data;
     }
 
@@ -378,7 +305,6 @@ class RecipeController extends Controller
             'id'              => $recipe->id,
             'name'            => $recipe->name,
             'slug'            => $recipe->slug,
-            'aliases'         => $recipe->aliases ?? [],
             'category'        => $recipe->category,
             'description'     => $recipe->description,
             'serve'           => $recipe->serve,
@@ -388,7 +314,6 @@ class RecipeController extends Controller
             'is_active'       => (bool) $recipe->is_active,
             // Why an active drink can't be shown as a use of its products; null when it can.
             'not_suggested'   => $recipe->exists ? $recipe->notSuggestedReason() : null,
-            'everyday'        => (bool) $recipe->everyday,
             'is_halal'        => $recipe->exists ? $recipe->isHalal() : true,
             'cost_per_serve'  => $recipe->exists ? $recipe->costPerServe() : 0.0,
             'ingredients'     => $ingredients->map(fn (RecipeIngredient $ingredient) => [

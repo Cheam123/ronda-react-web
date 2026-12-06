@@ -11,22 +11,19 @@ namespace App\Services\Recommendation;
  * A product can be suggested when it is active, the outlet hasn't ordered it
  * lately, the rep hasn't turned it down there lately, it is halal when the
  * outlet only stocks halal, and something is known about who or what it is
- * for (outlet types, uses, the menus it suits or the drinks it goes into).
+ * for (outlet types, uses or the drinks it goes into).
  *
  * Its fit is the weighted average of the parts that are known; a part that
- * isn't known (no menu yet, no main customers, nothing about the area) is
- * left out rather than counted as a miss.
+ * isn't known (no main customers, nothing about the area) is left out rather
+ * than counted as a miss.
  *
  *   type       the outlet's type is one the product suits
- *   menu       1 when an item on the menu uses it; 0.75 when the menu has
- *              what it suits as a whole (espresso coffee for beans no drink
- *              names) or it goes with a product they already order; 0.5 when
- *              it would add a drink next to a kind they already sell; 0
- *              otherwise. Known with a menu, or when it goes with something
- *              they order.
+ *   goes_with  1 when it goes with a product the outlet already orders;
+ *              left out otherwise, so it only ever lifts a product
  *   customers  the rep's main customers and the product's overlap
- *   price      the outlet's price level against the product's; one step apart
- *              is half. A product with no price level suits any.
+ *   price      the outlet's price level (from its typical drink price, else
+ *              its segment) against the product's; one step apart is half.
+ *              Left out for a product with no price level.
  *   needs      what the owner told the rep: the average of the checks below
  *   area       how well the product suits the area types around the outlet
  *              (Amazon Location's nearby places): for each type, the share of
@@ -43,17 +40,16 @@ namespace App\Services\Recommendation;
  *                          (left out when the owner wants to expand the menu or
  *                          improve their drinks, which judge that themselves)
  *   Expand the menu        the share of the kinds of drink it goes into that
- *                          the menu lacks (milk goes into everything, so little;
- *                          matcha powder into one kind, so all or nothing), or
- *                          for a product no drink names, whether the menu
- *                          lacks what it is used for
+ *                          aren't among their best sellers (milk goes into
+ *                          everything, so little; matcha powder into one kind,
+ *                          so all or nothing)
  *   Attract new customers  its share of the area's customer groups that aren't
  *                          among the outlet's main customers
  *   Increase average spend one price level above theirs (1), the same or two
  *                          above (0.5), below (0); at premium, premium is 1
  *   Reduce ingredient cost how cheap it is against the other products in its
  *                          category sold in the same unit
- *   Improve existing drinks it goes into what they already sell
+ *   Improve existing drinks it goes into the kinds of drink they sell most
  *
  * Plain PHP with no database, so the rules can be tested on their own.
  */
@@ -61,23 +57,15 @@ final class ProductFit
 {
     private const TIER_RANK = ['budget' => 0, 'mid_range' => 1, 'premium' => 2];
 
-    /** The order a suggestion's reasons are listed in: what on their menu it goes into first, then what the owner said, the outlet type last. */
-    public const REASON_ORDER = ['menu', 'needs', 'customers', 'area', 'price', 'type'];
-
-    /** How a menu tag reads in a sentence: "the iced drinks on their menu". */
-    private const MENU_TAG_PHRASES = [
-        'drinks'      => 'drinks',
-        'hot_drinks'  => 'hot drinks',
-        'iced_drinks' => 'iced drinks',
-        'espresso'    => 'espresso coffee',
-    ];
+    /** The order a suggestion's reasons are listed in: what the owner said first, the outlet type last. */
+    public const REASON_ORDER = ['needs', 'goes_with', 'customers', 'area', 'price', 'type'];
 
     /** Monthly quantities are worked out for an outlet of this many seats. */
     private const BASE_SEATS = 50;
 
     /**
      * @param array{min_score?: float, strong_score?: float, min_coverage?: float, weights?: array<string, float>, price_levels?: array{budget_below?: float, premium_above?: float}, area_rules?: array<string, array{categories?: string[], tiers?: string[]}>} $settings
-     * @param array{types?: array<int, string>, groups?: array<string, string>, tiers?: array<string, string>, categories?: array<string, string>, menu_tags?: array<string, string>} $labels
+     * @param array{types?: array<int, string>, groups?: array<string, string>, tiers?: array<string, string>, categories?: array<string, string>} $labels
      */
     public function __construct(private array $settings = [], private array $labels = [])
     {
@@ -85,26 +73,21 @@ final class ProductFit
 
     /**
      * @param array{type: ?int, customers: string[], halal_only: bool, seats: ?int, segment: ?string, best_sellers?: string[], goals?: string[], typical_price?: ?float, area?: array} $outlet
-     * @param array{known: bool, drinks: int[], lines: string[], price_level: ?string} $menu
-     *        drinks: drink ids on the menu; lines: every row on it, as read
      * @param array<int, array> $products every product, as ProductSuggestions::productFacts() gives it
-     * @param array<int, array{name: string, category: ?string, serve: ?string}> $drinks every active drink by id
      * @param int[] $hidden products the rep turned down here lately
      * @param int[] $bought products the outlet has ordered lately
      * @return array<int, array> every product that fits, best first
      */
-    public function rank(array $outlet, array $menu, array $products, array $drinks, array $hidden = [], array $bought = []): array
+    public function rank(array $outlet, array $products, array $hidden = [], array $bought = []): array
     {
         $hidden = array_flip($hidden);
         $bought = array_flip($bought);
-        $level  = $menu['price_level']
-            ?? self::priceLevel($outlet['typical_price'] ?? null, $this->settings['price_levels'] ?? [])
+        $level  = self::priceLevel($outlet['typical_price'] ?? null, $this->settings['price_levels'] ?? [])
             ?? $outlet['segment']
             ?? null;
 
-        $menuInfo = $this->readMenu($menu, $drinks);
-        $names    = array_column($products, 'name', 'id');
-        $cheap    = self::cheapness($products);
+        $names = array_column($products, 'name', 'id');
+        $cheap = self::cheapness($products);
 
         $suggestions = [];
         foreach ($products as $product) {
@@ -122,12 +105,10 @@ final class ProductFit
                 }
             }
 
-            $menuPart = $this->menuPart($product, $menuInfo, $bought, $names);
-            if ($menuPart !== null) {
-                $parts['menu'] = $menuPart['score'];
-                if ($menuPart['reason'] !== null) {
-                    $why['menu'][] = $menuPart['reason'];
-                }
+            $partner = array_values(array_filter($product['complements'], fn ($id) => isset($bought[$id])))[0] ?? null;
+            if ($partner !== null) {
+                $parts['goes_with'] = 1.0;
+                $why['goes_with'][] = 'Goes with ' . ($names[$partner] ?? 'a product') . ', which they already order';
             }
 
             if ($outlet['customers'] !== [] && $product['customer_groups'] !== []) {
@@ -146,7 +127,7 @@ final class ProductFit
                 }
             }
 
-            $needs = $this->needsPart($product, $outlet, $menuInfo, $level, $cheap[$product['id']] ?? null);
+            $needs = $this->needsPart($product, $outlet, $level, $cheap[$product['id']] ?? null);
             if ($needs !== null) {
                 $parts['needs'] = $needs['score'];
                 $why['needs']   = $needs['reasons'];
@@ -181,9 +162,9 @@ final class ProductFit
                 'level'         => $score >= (float) ($this->settings['strong_score'] ?? 0.8) ? 'strong' : 'possible',
                 'parts'         => array_map(fn (float $part) => round($part, 3), $parts),
                 'reasons'       => $reasons,
-                'uses'          => $this->uses($product, $menuInfo, $outlet['halal_only'], $menuPart['on_menu'] ?? []),
+                'uses'          => $this->uses($product, $outlet),
                 'goes_with'     => array_values(array_filter(array_map(fn ($id) => $names[$id] ?? null, array_slice($product['complements'], 0, 3)))),
-                'talking_point' => $this->talkingPoint($product, $why, $menuPart, $outlet),
+                'talking_point' => $this->talkingPoint($product, $why, $outlet),
                 'unit'          => $product['unit'],
                 'unit_price'    => round((float) $product['unit_price'], 2),
                 'quantity'      => $quantity,
@@ -205,7 +186,7 @@ final class ProductFit
         return $kind === '' ? 'products' : (str_ends_with($kind, 's') ? $kind : $kind . ' products');
     }
 
-    /** The price level a drink price points to, as for a menu's middle price; null for no price. */
+    /** The price level a typical drink price points to; null for no price. */
     public static function priceLevel(?float $price, array $levels = []): ?string
     {
         if ($price === null) {
@@ -239,181 +220,47 @@ final class ProductFit
         }
 
         // Nothing to judge it on: an admin hasn't said who or what it is for.
-        return $product['outlet_types'] !== [] || $product['applications'] !== [] || $product['menu_tags'] !== [] || $product['drinks'] !== [];
+        return $product['outlet_types'] !== [] || $product['applications'] !== [] || $product['drinks'] !== [];
     }
 
     /**
-     * What the menu shows, once: its drinks, their kinds and how they are
-     * served, and every row's words.
+     * How the outlet could use it: the drinks it makes (kinds that sell best
+     * there first, only halal ones for a halal-only outlet) and what else it
+     * is used for that those drinks don't already name.
+     *
+     * @return array{drinks: string[], other: string[]}
      */
-    private function readMenu(array $menu, array $drinks): array
+    private function uses(array $product, array $outlet): array
     {
-        $onMenu = [];
-        $kinds  = [];
-        $serves = [];
-        foreach ($menu['drinks'] as $id) {
-            if (!isset($drinks[$id])) {
-                continue;
-            }
-            $onMenu[$id] = $drinks[$id]['name'];
-            if ($drinks[$id]['category'] !== null) {
-                $kinds[$drinks[$id]['category']] = ($kinds[$drinks[$id]['category']] ?? 0) + 1;
-            }
-            $serves[$drinks[$id]['serve'] ?? 'either'] = true;
-        }
+        $sellers = array_flip($outlet['best_sellers'] ?? []);
+        $drinks  = array_values(array_filter($product['drinks'], fn (array $drink) => !$outlet['halal_only'] || $drink['is_halal']));
+        usort($drinks, fn ($a, $b) => [isset($sellers[$b['category'] ?? '']), $a['name']] <=> [isset($sellers[$a['category'] ?? '']), $b['name']]);
+        $shown = array_slice(array_column($drinks, 'name'), 0, 3);
 
-        $lines = [];
-        foreach ($menu['lines'] as $line) {
-            $words = self::words($line);
-            if ($words !== []) {
-                $lines[] = ['text' => self::rowName($line), 'words' => $words];
-            }
-        }
-
-        $known = $menu['known'] && ($onMenu !== [] || $lines !== []);
+        $named = mb_strtolower(implode(' | ', $shown));
+        $other = array_values(array_filter($product['applications'], fn (string $use) => !str_contains($named, mb_strtolower($use))));
 
         return [
-            'known'  => $known,
-            'drinks' => $onMenu,
-            'kinds'  => $kinds,
-            'lines'  => $lines,
-            'tags'   => [
-                'drinks'      => $onMenu !== [],
-                'hot_drinks'  => isset($serves['hot']) || isset($serves['either']),
-                'iced_drinks' => isset($serves['iced']) || isset($serves['either']),
-                'espresso'    => isset($kinds['coffee']) || isset($kinds['flavoured_coffee']),
-            ],
+            'drinks' => $shown,
+            'other'  => array_slice($other, 0, 4),
         ];
     }
 
     /**
-     * The menu part, with its reason and the menu items it supports. Null
-     * when no menu is known and it goes with nothing they order.
-     *
-     * @return array{score: float, reason: ?string, on_menu: string[], kind: string, extends: ?array{drink: string, kind: string}}|null
-     */
-    private function menuPart(array $product, array $menu, array $bought, array $names): ?array
-    {
-        $onMenu = [];
-        if ($menu['known']) {
-            foreach ($product['drinks'] as $drink) {
-                if (isset($menu['drinks'][$drink['id']])) {
-                    $onMenu[] = $drink['name'];
-                }
-            }
-            foreach ($menu['lines'] as $line) {
-                if ($this->usesWord($product['applications'], $line['words']) && !in_array($line['text'], $onMenu, true)) {
-                    $onMenu[] = $line['text'];
-                }
-            }
-        }
-
-        if ($onMenu !== []) {
-            return [
-                'score'   => 1.0,
-                'reason'  => sprintf('Their menu has %s, which %s it', self::listNames(array_slice($onMenu, 0, 2)), count($onMenu) === 1 ? 'uses' : 'use'),
-                'on_menu' => $onMenu,
-                'kind'    => 'uses',
-                'extends' => null,
-            ];
-        }
-
-        if ($menu['known']) {
-            foreach ($product['menu_tags'] as $tag) {
-                if ($menu['tags'][$tag] ?? false) {
-                    return [
-                        'score'   => 0.75,
-                        'reason'  => 'Suits the ' . (self::MENU_TAG_PHRASES[$tag] ?? $tag) . ' on their menu',
-                        'on_menu' => [],
-                        'kind'    => 'tags',
-                        'extends' => null,
-                    ];
-                }
-            }
-        }
-
-        $partner = array_values(array_filter($product['complements'], fn ($id) => isset($bought[$id])))[0] ?? null;
-        if ($partner !== null) {
-            return [
-                'score'   => 0.75,
-                'reason'  => 'Goes with ' . ($names[$partner] ?? 'a product') . ', which they already order',
-                'on_menu' => [],
-                'kind'    => 'goes_with',
-                'extends' => null,
-            ];
-        }
-
-        if (!$menu['known']) {
-            return null;
-        }
-
-        foreach ($product['drinks'] as $drink) {
-            if ($drink['category'] !== null && isset($menu['kinds'][$drink['category']])) {
-                $kind = $this->kindName($drink['category']);
-
-                return [
-                    'score'   => 0.5,
-                    'reason'  => "Could add {$drink['name']} next to their {$kind} drinks",
-                    'on_menu' => [],
-                    'kind'    => 'extends',
-                    'extends' => ['drink' => $drink['name'], 'kind' => $kind],
-                ];
-            }
-        }
-
-        return ['score' => 0.0, 'reason' => null, 'on_menu' => [], 'kind' => 'none', 'extends' => null];
-    }
-
-    /**
-     * How the outlet could use it: what on their menu it goes into, drinks it
-     * makes that they don't sell yet, and what else it is used for.
-     *
-     * @return array{on_menu: string[], new_drinks: string[], other: string[]}
-     */
-    private function uses(array $product, array $menu, bool $halalOnly, array $onMenu): array
-    {
-        $kinds  = $menu['kinds'];
-        $drinks = array_values(array_filter(
-            $product['drinks'],
-            fn (array $drink) => !isset($menu['drinks'][$drink['id']]) && (!$halalOnly || $drink['is_halal']),
-        ));
-        // Drinks of a kind they already sell first: the easiest to add.
-        usort($drinks, fn ($a, $b) => [isset($kinds[$b['category'] ?? '']), $a['name']] <=> [isset($kinds[$a['category'] ?? '']), $b['name']]);
-
-        // What else it is used for: the uses no item on their menu already names.
-        $other = array_values(array_filter(
-            $product['applications'],
-            fn (string $use) => array_filter($onMenu, fn (string $item) => $this->usesWord([$use], self::words($item))) === [],
-        ));
-
-        return [
-            'on_menu'    => array_slice($onMenu, 0, 4),
-            'new_drinks' => array_slice(array_column($drinks, 'name'), 0, 3),
-            'other'      => array_slice($other, 0, 4),
-        ];
-    }
-
-    /**
-     * One line a rep could say, from the strongest reason: built from facts
+     * One line a rep could say, from the strongest evidence: built from facts
      * only, never a claim about quality or cost.
      */
-    private function talkingPoint(array $product, array $why, ?array $menuPart, array $outlet): string
+    private function talkingPoint(array $product, array $why, array $outlet): string
     {
-        $name = $product['name'];
+        $name    = $product['name'];
+        $kinds   = array_values(array_unique(array_filter(array_column($product['drinks'], 'category'))));
+        $sellers = array_values(array_intersect($kinds, $outlet['best_sellers'] ?? []));
 
-        if (($menuPart['kind'] ?? null) === 'uses') {
-            return sprintf('Since you already serve %s, %s could go straight into it.', $menuPart['on_menu'][0], $name);
-        }
-        if (($menuPart['kind'] ?? null) === 'extends') {
-            return sprintf('With %s you could add %s next to your %s drinks.', $name, $menuPart['extends']['drink'], $menuPart['extends']['kind']);
-        }
-        if (($menuPart['kind'] ?? null) === 'goes_with') {
+        if (isset($why['goes_with'])) {
             return sprintf('%s goes well with what you already order from us.', $name);
         }
-        if (($menuPart['kind'] ?? null) === 'tags') {
-            $tag = array_values(array_filter($product['menu_tags'], fn ($tag) => isset(self::MENU_TAG_PHRASES[$tag])))[0] ?? null;
-
-            return sprintf('With %s on your menu, %s is an easy add to your next order.', self::MENU_TAG_PHRASES[$tag] ?? 'drinks', $name);
+        if ($sellers !== []) {
+            return sprintf('Your %s drinks sell best, and %s goes straight into them.', $this->kindName($sellers[0]), $name);
         }
         if (isset($why['customers'])) {
             $groups = array_values(array_intersect($outlet['customers'], $product['customer_groups']));
@@ -434,7 +281,7 @@ final class ProductFit
      *
      * @return array{score: float, reasons: string[]}|null
      */
-    private function needsPart(array $product, array $outlet, array $menu, ?string $level, ?float $cheap): ?array
+    private function needsPart(array $product, array $outlet, ?string $level, ?float $cheap): ?array
     {
         $sellers = array_values($outlet['best_sellers'] ?? []);
         $goals   = array_values($outlet['goals'] ?? []);
@@ -448,11 +295,11 @@ final class ProductFit
 
         foreach ($goals as $goal) {
             $checks[] = match ($goal) {
-                'expand_menu'     => $this->widensMenu($product, $kinds, $sellers, $menu),
+                'expand_menu'     => $this->widensMenu($kinds, $sellers),
                 'new_customers'   => $this->drawsNewCustomers($product, $outlet),
                 'average_spend'   => $this->raisesSpend($product, $level),
                 'ingredient_cost' => $cheap === null ? null : ['score' => $cheap, 'reason' => $cheap >= 0.75 ? 'One of the cheaper ' . self::kindOf($product['category'] ?? null) . ' we sell' : null],
-                'improve_drinks'  => $this->improvesDrinks($product, $kinds, $sellers, $menu),
+                'improve_drinks'  => $this->improvesDrinks($kinds, $sellers),
                 default           => null,
             };
         }
@@ -468,35 +315,17 @@ final class ProductFit
         ];
     }
 
-    /** Expand the menu: something the menu lacks (a kind of drink, or what it is used for). */
-    private function widensMenu(array $product, array $kinds, array $sellers, array $menu): ?array
+    /** Expand the menu: the share of the kinds of drink it goes into that aren't among their best sellers. */
+    private function widensMenu(array $kinds, array $sellers): ?array
     {
-        if ($kinds !== []) {
-            if ($menu['known']) {
-                $new   = array_values(array_filter($kinds, fn ($kind) => !isset($menu['kinds'][$kind])));
-                $share = count($new) / count($kinds);
-
-                return ['score' => $share, 'reason' => $share >= 0.5 ? 'Adds ' . $this->kindName($new[0]) . ' drinks, which their menu lacks' : null];
-            }
-            if ($sellers === []) {
-                return null;
-            }
-            $new   = array_values(array_diff($kinds, $sellers));
-            $share = count($new) / count($kinds);
-
-            return ['score' => $share, 'reason' => $share >= 0.5 ? 'Adds ' . $this->kindName($new[0]) . ' drinks to widen the menu' : null];
-        }
-
-        if ($product['applications'] === [] || !$menu['known']) {
+        if ($kinds === [] || $sellers === []) {
             return null;
         }
-        foreach ($menu['lines'] as $line) {
-            if ($this->usesWord($product['applications'], $line['words'])) {
-                return ['score' => 0.0, 'reason' => null];
-            }
-        }
 
-        return ['score' => 1.0, 'reason' => 'Adds ' . $product['applications'][0] . ' to their menu'];
+        $new   = array_values(array_diff($kinds, $sellers));
+        $share = count($new) / count($kinds);
+
+        return ['score' => $share, 'reason' => $share >= 0.5 ? 'Adds ' . $this->kindName($new[0]) . ' drinks to widen the menu' : null];
     }
 
     /** Attract new customers: the product's share of the area's groups that aren't the outlet's main customers. */
@@ -538,33 +367,16 @@ final class ProductFit
         ];
     }
 
-    /** Improve existing drinks: it goes into what they already sell or sell most. */
-    private function improvesDrinks(array $product, array $kinds, array $sellers, array $menu): ?array
+    /** Improve existing drinks: it goes into the kinds of drink they sell most. */
+    private function improvesDrinks(array $kinds, array $sellers): ?array
     {
-        if ($kinds !== [] && $sellers !== []) {
-            $hit = array_values(array_intersect($kinds, $sellers));
-
-            return ['score' => $hit !== [] ? 1.0 : 0.0, 'reason' => $hit !== [] ? 'Can improve the ' . $this->kindName($hit[0]) . ' drinks they sell most' : null];
-        }
-        if (!$menu['known']) {
+        if ($kinds === [] || $sellers === []) {
             return null;
         }
-        // The menu part already says what on their menu it goes into, so these give no reason of their own.
-        if ($kinds !== []) {
-            $hit = array_filter($kinds, fn ($kind) => isset($menu['kinds'][$kind]));
 
-            return ['score' => $hit !== [] ? 1.0 : 0.0, 'reason' => null];
-        }
-        if ($product['applications'] === []) {
-            return null;
-        }
-        foreach ($menu['lines'] as $line) {
-            if ($this->usesWord($product['applications'], $line['words'])) {
-                return ['score' => 1.0, 'reason' => null];
-            }
-        }
+        $hit = array_values(array_intersect($kinds, $sellers));
 
-        return ['score' => 0.0, 'reason' => null];
+        return ['score' => $hit !== [] ? 1.0 : 0.0, 'reason' => $hit !== [] ? 'Can improve the ' . $this->kindName($hit[0]) . ' drinks they sell most' : null];
     }
 
     /**
@@ -703,58 +515,6 @@ final class ProductFit
         }
 
         return $cheap;
-    }
-
-    /**
-     * Whether a menu row names one of the product's uses: every word of the
-     * use is in the row ("iced latte" in "Iced Caramel Latte"), a plural
-     * counting as the word.
-     *
-     * @param string[] $uses
-     * @param string[] $rowWords
-     */
-    private function usesWord(array $uses, array $rowWords): bool
-    {
-        foreach ($uses as $use) {
-            $words = array_diff(self::words($use), ['and']);
-            if ($words !== [] && array_diff($words, $rowWords) === []) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * A row's words in lower case, plurals made singular ("lattes" ->
-     * "latte"), with prices and "&" left out.
-     *
-     * @return string[]
-     */
-    public static function words(string $text): array
-    {
-        $words = preg_split('/[^\p{L}0-9]+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-        $words = array_filter($words, fn (string $word) => !preg_match('/^\d+([.,]\d+)?$/', $word) && $word !== 'rm');
-
-        return array_values(array_unique(array_map(fn (string $word) => self::singular($word), $words)));
-    }
-
-    /** Only ever compared with words made singular the same way, so a rough rule is enough: "mochas" -> "mocha", "glass" stays. */
-    private static function singular(string $word): string
-    {
-        if (mb_strlen($word) > 3 && str_ends_with($word, 's') && !str_ends_with($word, 'ss')) {
-            return mb_substr($word, 0, -1);
-        }
-
-        return $word;
-    }
-
-    /** A menu row without its price: "Iced Caramel Latte 12.50" -> "Iced Caramel Latte". */
-    private static function rowName(string $line): string
-    {
-        $name = trim((string) preg_replace('/\s*(rm)?\s*\d+([.,]\d{1,2})?\s*$/iu', '', $line));
-
-        return $name !== '' ? $name : trim($line);
     }
 
     /** "400 m" under a kilometre (to the nearest 10 m), "1.2 km" from there. */

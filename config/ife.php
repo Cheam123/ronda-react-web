@@ -76,8 +76,15 @@ return [
             // weights: the outlet type alone suggests nothing.
             'min_coverage' => 0.45,
             // How much each part of the fit counts. Every product is a drink
-            // ingredient, so one set of weights covers the catalogue.
-            'weights' => ['type' => 20, 'menu' => 30, 'customers' => 15, 'price' => 15, 'needs' => 10, 'area' => 10],
+            // ingredient, so one set of weights covers the catalogue. The
+            // outlet type and main customers together (40) stay under
+            // min_coverage, so something more must be known.
+            'weights' => ['type' => 20, 'goes_with' => 15, 'customers' => 20, 'price' => 15, 'needs' => 20, 'area' => 10],
+            // The rep's typical drink price, in RM: below the first is budget,
+            // above the second is premium, between is mid-range. Without one,
+            // the outlet's segment is its price level. The author's estimates
+            // for the Klang Valley.
+            'price_levels' => ['budget_below' => 8, 'premium_above' => 14],
             // An order for the product this many days after it was pitched counts as bought because of it.
             'window_days' => (int) env('SUGGESTION_WINDOW_DAYS', 30),
             // "What needs improvement" looks at a product once it has been
@@ -88,37 +95,6 @@ return [
             'hide_days'   => (int) env('SUGGESTION_HIDE_DAYS', 90),
             // A product ordered within this many days counts as "already buys" and isn't suggested.
             'bought_days' => (int) env('SUGGESTION_BOUGHT_DAYS', 180),
-        ],
-
-        // Menu scans: how a read menu is read and matched to the drinks list.
-        'menu' => [
-            // The middle drink price on a menu, or the rep's typical drink
-            // price, in RM. Below the first is budget, above the second is
-            // premium, between is mid-range.
-            // These are the author's estimates for the Klang Valley.
-            'price_levels' => ['budget_below' => 8, 'premium_above' => 14],
-            // Who reads menu photos: "textract" (Amazon Textract on the server,
-            // paid) or "phone" (Google ML Kit on the phone, free and offline).
-            // With textract and its key set, every menu photo is read here,
-            // from the phone or uploaded on the web; the phone's own reading is
-            // used only if Textract fails. Without the key the phone reads.
-            'reader' => env('MENU_READER', 'textract'),
-            'textract' => [
-                // An IAM user's access key allowed only textract:AnalyzeDocument.
-                // Textract takes no API key of its own. Its own names, so the
-                // server's AWS_ACCESS_KEY_ID (S3) stays separate.
-                'key'    => env('TEXTRACT_KEY', env('AWS_ACCESS_KEY_ID')),
-                'secret' => env('TEXTRACT_SECRET', env('AWS_SECRET_ACCESS_KEY')),
-                'region' => env('TEXTRACT_REGION', 'ap-southeast-1'),
-                // Photos read per calendar month at most, to protect the credits
-                // (about USD 4 per 1,000 photos with the layout feature).
-                'monthly_photos' => (int) env('TEXTRACT_MONTHLY_PHOTOS', 300),
-            ],
-            // Words on a menu that don't identify a drink.
-            'ignored_words' => [
-                'hot', 'iced', 'ice', 'cold', 'regular', 'large', 'small', 'medium',
-                'panas', 'ais', 'sejuk', 'kosong', 'cup', 'and', 'with', 'the', 'of',
-            ],
         ],
 
         'area' => [

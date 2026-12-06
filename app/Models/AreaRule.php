@@ -6,8 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * For one area type (university, office, ...), the kinds of drink and the
- * price levels that suit it. The menu ranking reads them for the Area part
- * of an idea's score. Empty lists mean any.
+ * price levels that suit it. Product suggestions read them for the Area part
+ * of a product's fit. Empty lists mean any.
  */
 class AreaRule extends Model
 {
