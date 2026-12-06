@@ -48,37 +48,15 @@ class Product extends Model
     public const STALE_DAYS = 90;
 
     /**
-     * Menus a product suits as a whole, rather than through named items: cups
-     * suit any menu with drinks, straws one with iced drinks.
+     * Menus a product suits as a whole, rather than through named drinks: a
+     * coffee bean no drink names suits any menu with espresso coffee.
      */
     public const MENU_TAGS = [
         'drinks'      => 'Any drinks',
         'hot_drinks'  => 'Hot drinks',
         'iced_drinks' => 'Iced drinks',
         'espresso'    => 'Espresso coffee',
-        'food'        => 'Food',
     ];
-
-    /** The groups product suggestions weigh differently (see ife.recommendation.products). */
-    public const GROUPS = [
-        'drink'      => 'Drink ingredients',
-        'food'       => 'Food ingredients',
-        'consumable' => 'Consumables',
-    ];
-
-    /**
-     * Which group a product's fit is weighed as: its category's, else an
-     * ingredient of a drink, a consumable (it names the menus it suits), or food.
-     */
-    public static function groupFor(?string $category, bool $makesDrinks, bool $hasMenuTags): string
-    {
-        $group = config('ife.recommendation.products.category_groups', [])[(string) $category] ?? null;
-        if (isset(self::GROUPS[$group])) {
-            return $group;
-        }
-
-        return $makesDrinks ? 'drink' : ($hasMenuTags ? 'consumable' : 'food');
-    }
 
     public function scopeActive($query)
     {

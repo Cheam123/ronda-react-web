@@ -4,8 +4,9 @@ namespace App\Services\Recommendation;
 
 /**
  * Which catalogue products fit an outlet, best first, each with why, how the
- * outlet could use it and a starting monthly quantity. Rules only: no model
- * is trained and no AI is asked.
+ * outlet could use it and a starting monthly quantity. Every product in the
+ * catalogue goes into drinks. Rules only: no model is trained and no AI is
+ * asked.
  *
  * A product can be suggested when it is active, the outlet hasn't ordered it
  * lately, the rep hasn't turned it down there lately, it is halal when the
@@ -14,15 +15,15 @@ namespace App\Services\Recommendation;
  *
  * Its fit is the weighted average of the parts that are known; a part that
  * isn't known (no menu yet, no main customers, nothing about the area) is
- * left out rather than counted as a miss. Each product group (drink
- * ingredients, food ingredients, consumables) weighs the parts its own way.
+ * left out rather than counted as a miss.
  *
  *   type       the outlet's type is one the product suits
  *   menu       1 when an item on the menu uses it; 0.75 when the menu has
- *              what it suits as a whole (iced drinks for straws) or it goes
- *              with a product they already order; 0.5 when it would add a
- *              drink next to a kind they already sell; 0 otherwise. Known with
- *              a menu, or when it goes with something they order.
+ *              what it suits as a whole (espresso coffee for beans no drink
+ *              names) or it goes with a product they already order; 0.5 when
+ *              it would add a drink next to a kind they already sell; 0
+ *              otherwise. Known with a menu, or when it goes with something
+ *              they order.
  *   customers  the rep's main customers and the product's overlap
  *   price      the outlet's price level against the product's; one step apart
  *              is half. A product with no price level suits any.
@@ -33,8 +34,8 @@ namespace App\Services\Recommendation;
  *              Known only for a product tagged with customer groups: one for
  *              anyone says nothing about who is around.
  *
- * A product needs known parts worth at least min_coverage of its group's
- * weights: the outlet type alone is not enough to suggest anything.
+ * A product needs known parts worth at least min_coverage of the weights: the
+ * outlet type alone is not enough to suggest anything.
  *
  * The needs checks, one per answer the rep gave:
  *
@@ -44,7 +45,8 @@ namespace App\Services\Recommendation;
  *   Expand the menu        the share of the kinds of drink it goes into that
  *                          the menu lacks (milk goes into everything, so little;
  *                          matcha powder into one kind, so all or nothing), or
- *                          for food, whether it adds something new
+ *                          for a product no drink names, whether the menu
+ *                          lacks what it is used for
  *   Attract new customers  its share of the area's customer groups that aren't
  *                          among the outlet's main customers
  *   Increase average spend one price level above theirs (1), the same or two
@@ -68,30 +70,13 @@ final class ProductFit
         'hot_drinks'  => 'hot drinks',
         'iced_drinks' => 'iced drinks',
         'espresso'    => 'espresso coffee',
-        'food'        => 'food',
     ];
 
     /** Monthly quantities are worked out for an outlet of this many seats. */
     private const BASE_SEATS = 50;
 
     /**
-     * Words that name a meat or seafood, in English and Malay, and the one
-     * kind each means. A product named after one (Beef Patties) is not used in
-     * a menu item named after another (Chicken Burger).
-     */
-    private const MEAT_WORDS = [
-        'chicken' => 'chicken', 'ayam' => 'chicken',
-        'beef'    => 'beef', 'daging' => 'beef', 'lembu' => 'beef',
-        'pork'    => 'pork', 'babi' => 'pork', 'bacon' => 'pork', 'ham' => 'pork',
-        'lamb'    => 'lamb', 'mutton' => 'lamb', 'kambing' => 'lamb',
-        'fish'    => 'fish', 'ikan' => 'fish',
-        'salmon'  => 'salmon', 'tuna' => 'tuna',
-        'prawn'   => 'prawn', 'shrimp' => 'prawn', 'udang' => 'prawn',
-        'duck'    => 'duck', 'itik' => 'duck', 'turkey' => 'turkey',
-    ];
-
-    /**
-     * @param array{min_score?: float, strong_score?: float, weights?: array<string, array<string, float>>, price_levels?: array{budget_below?: float, premium_above?: float}, area_rules?: array<string, array{categories?: string[], tiers?: string[]}>} $settings
+     * @param array{min_score?: float, strong_score?: float, min_coverage?: float, weights?: array<string, float>, price_levels?: array{budget_below?: float, premium_above?: float}, area_rules?: array<string, array{categories?: string[], tiers?: string[]}>} $settings
      * @param array{types?: array<int, string>, groups?: array<string, string>, tiers?: array<string, string>, categories?: array<string, string>, menu_tags?: array<string, string>} $labels
      */
     public function __construct(private array $settings = [], private array $labels = [])
@@ -179,8 +164,8 @@ final class ProductFit
                 continue;
             }
 
-            $score = $this->weighted($parts, $product['group']);
-            if ($score < (float) ($this->settings['min_score'] ?? 0.5) || $this->coverage($parts, $product['group']) < (float) ($this->settings['min_coverage'] ?? 0.4)) {
+            $score = $this->weighted($parts);
+            if ($score < (float) ($this->settings['min_score'] ?? 0.5) || $this->coverage($parts) < (float) ($this->settings['min_coverage'] ?? 0.4)) {
                 continue;
             }
 
@@ -191,7 +176,6 @@ final class ProductFit
                 'product_id'    => $product['id'],
                 'name'          => $product['name'],
                 'category'      => $product['category'],
-                'group'         => $product['group'],
                 'description'   => $product['description'] ?? null,
                 'score'         => round($score, 3),
                 'level'         => $score >= (float) ($this->settings['strong_score'] ?? 0.8) ? 'strong' : 'possible',
@@ -213,7 +197,7 @@ final class ProductFit
         return $suggestions;
     }
 
-    /** A category as a plural noun: "coffee beans", "syrups", but "frozen & protein products". */
+    /** A category as a plural noun: "coffee beans", "syrups & sauces", but "dairy & alt products". */
     private static function kindOf(?string $category): string
     {
         $kind = mb_strtolower(trim((string) $category));
@@ -260,7 +244,7 @@ final class ProductFit
 
     /**
      * What the menu shows, once: its drinks, their kinds and how they are
-     * served, every row's words, and whether it has food.
+     * served, and every row's words.
      */
     private function readMenu(array $menu, array $drinks): array
     {
@@ -279,14 +263,11 @@ final class ProductFit
         }
 
         $lines = [];
-        $food  = false;
         foreach ($menu['lines'] as $line) {
             $words = self::words($line);
-            if ($words === []) {
-                continue;
+            if ($words !== []) {
+                $lines[] = ['text' => self::rowName($line), 'words' => $words];
             }
-            $lines[] = ['text' => self::rowName($line), 'words' => $words];
-            $food    = $food || array_intersect($words, self::FOOD_WORDS) !== [];
         }
 
         $known = $menu['known'] && ($onMenu !== [] || $lines !== []);
@@ -301,7 +282,6 @@ final class ProductFit
                 'hot_drinks'  => isset($serves['hot']) || isset($serves['either']),
                 'iced_drinks' => isset($serves['iced']) || isset($serves['either']),
                 'espresso'    => isset($kinds['coffee']) || isset($kinds['flavoured_coffee']),
-                'food'        => $food,
             ],
         ];
     }
@@ -322,7 +302,7 @@ final class ProductFit
                 }
             }
             foreach ($menu['lines'] as $line) {
-                if ($this->usedIn($product, $line['words']) && !in_array($line['text'], $onMenu, true)) {
+                if ($this->usesWord($product['applications'], $line['words']) && !in_array($line['text'], $onMenu, true)) {
                     $onMenu[] = $line['text'];
                 }
             }
@@ -343,7 +323,7 @@ final class ProductFit
                 if ($menu['tags'][$tag] ?? false) {
                     return [
                         'score'   => 0.75,
-                        'reason'  => 'Needed for the ' . (self::MENU_TAG_PHRASES[$tag] ?? $tag) . ' on their menu',
+                        'reason'  => 'Suits the ' . (self::MENU_TAG_PHRASES[$tag] ?? $tag) . ' on their menu',
                         'on_menu' => [],
                         'kind'    => 'tags',
                         'extends' => null,
@@ -511,7 +491,7 @@ final class ProductFit
             return null;
         }
         foreach ($menu['lines'] as $line) {
-            if ($this->usedIn($product, $line['words'])) {
+            if ($this->usesWord($product['applications'], $line['words'])) {
                 return ['score' => 0.0, 'reason' => null];
             }
         }
@@ -579,7 +559,7 @@ final class ProductFit
             return null;
         }
         foreach ($menu['lines'] as $line) {
-            if ($this->usedIn($product, $line['words'])) {
+            if ($this->usesWord($product['applications'], $line['words'])) {
                 return ['score' => 1.0, 'reason' => null];
             }
         }
@@ -661,10 +641,10 @@ final class ProductFit
         return $text;
     }
 
-    /** The share of the group's weights that the known parts carry. */
-    private function coverage(array $parts, string $group): float
+    /** The share of the weights that the known parts carry. */
+    private function coverage(array $parts): float
     {
-        $weights = $this->settings['weights'][$group] ?? [];
+        $weights = $this->settings['weights'] ?? [];
         $all     = array_sum(array_map(fn ($weight) => max(0.0, (float) $weight), $weights));
         if ($all <= 0) {
             return 1.0;
@@ -679,9 +659,9 @@ final class ProductFit
     }
 
     /** @param array<string, float> $parts */
-    private function weighted(array $parts, string $group): float
+    private function weighted(array $parts): float
     {
-        $weights = $this->settings['weights'][$group] ?? [];
+        $weights = $this->settings['weights'] ?? [];
         $sum     = 0.0;
         $total   = 0.0;
 
@@ -726,35 +706,8 @@ final class ProductFit
     }
 
     /**
-     * Whether a menu row is something the product goes into: one of its uses
-     * names the row, and the row names no other meat than the product's own.
-     *
-     * @param string[] $rowWords
-     */
-    private function usedIn(array $product, array $rowWords): bool
-    {
-        if (!$this->usesWord($product['applications'], $rowWords)) {
-            return false;
-        }
-
-        $own = self::meats(self::words((string) $product['name']));
-        $row = self::meats($rowWords);
-
-        return $own === [] || $row === [] || array_intersect($own, $row) !== [];
-    }
-
-    /**
-     * @param string[] $words
-     * @return string[] the kinds of meat or seafood the words name
-     */
-    private static function meats(array $words): array
-    {
-        return array_values(array_unique(array_filter(array_map(fn (string $word) => self::MEAT_WORDS[$word] ?? null, $words))));
-    }
-
-    /**
      * Whether a menu row names one of the product's uses: every word of the
-     * use is in the row ("fish and chips" in "Fish & Chips Basket"), a plural
+     * use is in the row ("iced latte" in "Iced Caramel Latte"), a plural
      * counting as the word.
      *
      * @param string[] $uses
@@ -773,8 +726,8 @@ final class ProductFit
     }
 
     /**
-     * A row's words in lower case, plurals made singular ("croissants" ->
-     * "croissant"), with prices and "&" left out.
+     * A row's words in lower case, plurals made singular ("lattes" ->
+     * "latte"), with prices and "&" left out.
      *
      * @return string[]
      */
@@ -786,7 +739,7 @@ final class ProductFit
         return array_values(array_unique(array_map(fn (string $word) => self::singular($word), $words)));
     }
 
-    /** Only ever compared with words made singular the same way, so "fries" -> "frie" is fine. */
+    /** Only ever compared with words made singular the same way, so a rough rule is enough: "mochas" -> "mocha", "glass" stays. */
     private static function singular(string $word): string
     {
         if (mb_strlen($word) > 3 && str_ends_with($word, 's') && !str_ends_with($word, 'ss')) {
@@ -796,31 +749,13 @@ final class ProductFit
         return $word;
     }
 
-    /** A menu row without its price: "Almond Croissant 9.50" -> "Almond Croissant". */
+    /** A menu row without its price: "Iced Caramel Latte 12.50" -> "Iced Caramel Latte". */
     private static function rowName(string $line): string
     {
         $name = trim((string) preg_replace('/\s*(rm)?\s*\d+([.,]\d{1,2})?\s*$/iu', '', $line));
 
         return $name !== '' ? $name : trim($line);
     }
-
-    /**
-     * Words that mark a menu line as food (MenuScanService::FOOD_WORDS, made
-     * singular as words() makes them).
-     */
-    private const FOOD_WORDS = [
-        'nasi', 'roti', 'toast', 'bread', 'bun', 'pau', 'cake', 'brownie', 'croissant', 'sandwich',
-        'burger', 'frie', 'mee', 'noodle', 'rice', 'laksa', 'kuih', 'puff', 'waffle',
-        'pancake', 'muffin', 'cookie', 'tart', 'pie', 'scone', 'bagel', 'pasta',
-        'spaghetti', 'soup', 'salad', 'satay', 'curry', 'kari', 'goreng',
-        'carbonara', 'lasagna', 'risotto', 'pizza', 'quiche', 'benedict', 'egg', 'omelette',
-        'chicken', 'ayam', 'beef', 'daging', 'fish', 'ikan', 'lamb', 'mutton', 'kambing', 'prawn', 'udang',
-        'sausage', 'bacon', 'steak', 'wing', 'nugget', 'hotdog', 'wrap', 'kebab',
-        'burrito', 'taco', 'nacho', 'dumpling', 'dimsum', 'bao', 'ramen', 'udon', 'sushi',
-        'bihun', 'kuey', 'teow', 'murtabak', 'rendang', 'porridge', 'bubur', 'fritter',
-        'pastry', 'danish', 'brioche', 'focaccia', 'bruschetta', 'donut', 'doughnut',
-        'cheesecake', 'tiramisu', 'macaron', 'croffle', 'granola', 'dessert',
-    ];
 
     /** "400 m" under a kilometre (to the nearest 10 m), "1.2 km" from there. */
     private static function distance(int $metres): string

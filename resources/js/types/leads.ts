@@ -152,8 +152,6 @@ export interface ProductSuggestion {
     suggestion_id: number | null;
     name: string;
     category: string | null;
-    group: 'drink' | 'food' | 'consumable';
-    group_label: string | null;
     description: string | null;
     /** How well it fits, 0 to 1: the weighted average of the known `parts`. */
     score: number;

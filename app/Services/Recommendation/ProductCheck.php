@@ -66,7 +66,7 @@ final class ProductCheck
 
         $facts    = collect($this->suggestions->productFacts())->keyBy('id');
         $settings = array_intersect_key($overrides, array_flip(['weights', 'min_score']));
-        $noArea   = ['weights' => array_map(fn (array $weights) => ['area' => 0] + $weights, $settings['weights'] ?? (array) $version->setting('weights'))] + $settings;
+        $noArea   = ['weights' => ['area' => 0] + ($settings['weights'] ?? (array) $version->setting('weights'))] + $settings;
 
         $engine  = ['precision' => [], 'recall' => []];
         $popPick = ['precision' => [], 'recall' => []];
@@ -89,7 +89,7 @@ final class ProductCheck
             $inputs['bought'] = $kept;
             $inputs['hidden'] = [];
 
-            $top  = array_column(array_slice(ProductSuggestions::spread($this->suggestions->rank($inputs, $version, $settings), self::K), 0, self::K), 'product_id');
+            $top  = array_column(array_slice($this->suggestions->rank($inputs, $version, $settings), 0, self::K), 'product_id');
             $hits = count(array_intersect($top, $hidden));
 
             $engine['precision'][] = $hits / self::K;
@@ -125,7 +125,7 @@ final class ProductCheck
 
             if (($inputs['outlet']['area']['shares'] ?? []) !== []) {
                 $withArea++;
-                $plain = array_column(array_slice(ProductSuggestions::spread($this->suggestions->rank($inputs, $version, $noArea), self::K), 0, self::K), 'product_id');
+                $plain = array_column(array_slice($this->suggestions->rank($inputs, $version, $noArea), 0, self::K), 'product_id');
                 $areaChanged += $plain !== $top ? 1 : 0;
             }
 

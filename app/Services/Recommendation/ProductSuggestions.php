@@ -42,16 +42,14 @@ final class ProductSuggestions
     {
         $version = SuggestionVersion::current();
         $inputs  = $this->inputs($lead);
-        $ranked  = self::spread($this->rank($inputs, $version), max(1, (int) $version->setting('limit')));
+        $ranked  = $this->rank($inputs, $version);
         $limit   = max(1, (int) $version->setting('limit'));
         $ids     = $record ? $this->record($lead, array_slice($ranked, 0, $limit), $inputs, $version) : [];
         $answers = RecommendationFeedback::answersFor($lead);
-        $groups  = Product::GROUPS;
 
         $present = fn (array $item) => $item + [
             'suggestion_id' => $ids[$item['product_id']] ?? null,
             'level_label'   => $item['level'] === 'strong' ? 'Strong fit' : 'Possible fit',
-            'group_label'   => $groups[$item['group']] ?? null,
             'answer'        => $answers['product_feedback'][$item['product_id']] ?? null,
             'reason'        => $answers['product_reasons'][$item['product_id']] ?? null,
             'note'          => $answers['product_notes'][$item['product_id']] ?? null,
@@ -68,32 +66,6 @@ final class ProductSuggestions
             'statuses'     => RecommendationFeedback::STATUSES,
             'reasons'      => RecommendationFeedback::REASONS,
         ];
-    }
-
-    /**
-     * Keeps consumables from filling the first list: they suit nearly every
-     * outlet, so at most top_consumables of them come before "Show more"
-     * while other products can fill the first list (with too few others,
-     * consumables fill the rest). Nothing is dropped; the others keep their
-     * order after the first list.
-     */
-    public static function spread(array $ranked, int $limit): array
-    {
-        $cap   = (int) config('ife.recommendation.products.top_consumables', 1);
-        $top   = [];
-        $later = [];
-        $count = 0;
-
-        foreach ($ranked as $item) {
-            if (count($top) < $limit && ($item['group'] !== 'consumable' || $count < $cap)) {
-                $top[]  = $item;
-                $count += $item['group'] === 'consumable' ? 1 : 0;
-            } else {
-                $later[] = $item;
-            }
-        }
-
-        return array_merge($top, $later);
     }
 
     /**
@@ -294,7 +266,6 @@ final class ProductSuggestions
                 'applications'     => $own($product->applications),
                 'menu_tags'        => $own($product->menu_tags),
                 'complements'      => array_keys($complement[$product->id] ?? []),
-                'group'            => Product::groupFor($product->category, $drinks !== [], $own($product->menu_tags) !== []),
             ];
         })->values()->all();
     }

@@ -213,8 +213,8 @@ export interface SuggestionTotals {
 export interface SuggestionReport {
     totals: SuggestionTotals;
     reasons: { label: string; count: number; share: number }[];
-    by_product: (SuggestionTotals & { product_id: number; name: string; group: string | null })[];
-    by_group: (SuggestionTotals & { group: string; label: string })[];
+    by_product: (SuggestionTotals & { product_id: number; name: string; category: string | null })[];
+    by_category: (SuggestionTotals & { category: string; label: string })[];
     by_type: (SuggestionTotals & { type: number | null; label: string })[];
     by_version: (SuggestionTotals & {
         id: number;
@@ -231,8 +231,8 @@ export interface SuggestionReport {
 
 /** The settings product suggestions are worked out with. */
 export interface SuggestionSettings {
-    /** Group => part => weight. */
-    weights: Record<string, Record<string, number>>;
+    /** Part => weight. */
+    weights: Record<string, number>;
     min_score: number;
     limit: number;
     window_days: number;

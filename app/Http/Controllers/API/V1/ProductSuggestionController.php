@@ -35,10 +35,12 @@ class ProductSuggestionController extends Controller
             return $this->accessError();
         }
 
+        $categories = Product::query()->whereNotNull('category')->where('category', '!=', '')->distinct()->orderBy('category')->pluck('category')->all();
+
         $filters = [
-            'version' => $request->filled('version') ? (int) $request->get('version') : null,
-            'group'   => array_key_exists((string) $request->get('group'), Product::GROUPS) ? $request->get('group') : null,
-            'type'    => $request->filled('type') ? (int) $request->get('type') : null,
+            'version'  => $request->filled('version') ? (int) $request->get('version') : null,
+            'category' => in_array($request->get('category'), $categories, true) ? $request->get('category') : null,
+            'type'     => $request->filled('type') ? (int) $request->get('type') : null,
         ];
 
         $types = Helper::getBusinessCategoryListing();
@@ -51,7 +53,7 @@ class ProductSuggestionController extends Controller
             'options' => [
                 'versions' => SuggestionVersion::query()->orderByDesc('id')->get(['id', 'note'])
                     ->map(fn (SuggestionVersion $version) => ['value' => $version->id, 'label' => 'Version ' . $version->number() . ': ' . $version->note])->all(),
-                'groups'   => Options::fromMap(Product::GROUPS),
+                'categories' => array_map(fn (string $category) => ['value' => $category, 'label' => $category], $categories),
                 'types'    => array_map(fn (int $id) => ['value' => $id, 'label' => $types[$id]], RecipeController::OUTLET_TYPES),
             ],
         ]);
@@ -90,8 +92,7 @@ class ProductSuggestionController extends Controller
                 ->map(fn (SuggestionVersion $version) => $this->versionSummary($version))->all(),
             'check'    => CheckProductSuggestions::lastResult(),
             'options'  => [
-                'groups' => Options::fromMap(Product::GROUPS),
-                'parts'  => Options::fromMap(SuggestionVersion::PARTS),
+                'parts' => Options::fromMap(SuggestionVersion::PARTS),
             ],
         ]);
     }
@@ -146,10 +147,8 @@ class ProductSuggestionController extends Controller
             'window_days' => 'required|integer|min:7|max:90',
             'weights'     => 'required|array',
         ];
-        foreach (array_keys(Product::GROUPS) as $group) {
-            foreach (array_keys(SuggestionVersion::PARTS) as $part) {
-                $rules["weights.{$group}.{$part}"] = 'required|numeric|min:0|max:100';
-            }
+        foreach (array_keys(SuggestionVersion::PARTS) as $part) {
+            $rules["weights.{$part}"] = 'required|numeric|min:0|max:100';
         }
         if ($withNote) {
             $rules['note'] = 'required|string|min:3|max:500';
@@ -159,13 +158,10 @@ class ProductSuggestionController extends Controller
             'note.required' => 'Say why the settings are changing, so the next person knows.',
         ]);
 
-        // Only the known groups and parts, as numbers.
-        $data['weights'] = collect(Product::GROUPS)->map(fn ($label, $group) => collect(SuggestionVersion::PARTS)
-            ->map(fn ($partLabel, $part) => (float) $data['weights'][$group][$part])->all())->all();
-        foreach ($data['weights'] as $group => $weights) {
-            if (array_sum($weights) <= 0) {
-                throw \Illuminate\Validation\ValidationException::withMessages(["weights.{$group}.type" => 'Give at least one part a weight.']);
-            }
+        // Only the known parts, as numbers.
+        $data['weights'] = collect(SuggestionVersion::PARTS)->map(fn ($label, $part) => (float) $data['weights'][$part])->all();
+        if (array_sum($data['weights']) <= 0) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['weights.type' => 'Give at least one part a weight.']);
         }
 
         return $data;

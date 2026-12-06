@@ -42,7 +42,7 @@ class AiTextTest extends TestCase
                 'remarks' => null, 'next_followup_date' => '30 Sep 2026', 'next_followup_plan' => 'Bring the syrup samples.',
             ]],
             'orders'           => [
-                ['order_no' => 'ORD-000140', 'date' => '1 Oct 2026', 'status' => 'cancelled', 'total' => 90.0, 'lines' => ['1 tub Espresso Machine Cleaning Tabs'], 'remark' => null],
+                ['order_no' => 'ORD-000140', 'date' => '1 Oct 2026', 'status' => 'cancelled', 'total' => 96.0, 'lines' => ['3 bottle Hazelnut Syrup'], 'remark' => null],
                 ['order_no' => 'ORD-000131', 'date' => '14 Sep 2026', 'status' => 'confirmed', 'total' => 1257.0, 'lines' => ['8 kg House Espresso Blend'], 'remark' => null],
             ],
             'order_summary'    => ['confirmed_last_90_days' => 2, 'value_last_90_days' => 2448.0, 'last_order_date' => '14 Sep 2026'],

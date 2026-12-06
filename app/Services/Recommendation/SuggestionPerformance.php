@@ -39,7 +39,7 @@ use Illuminate\Support\Collection;
 final class SuggestionPerformance
 {
     /**
-     * @param array{version?: ?int, group?: ?string, type?: ?int} $filters
+     * @param array{version?: ?int, category?: ?string, type?: ?int} $filters
      */
     public function report(array $filters = []): array
     {
@@ -48,23 +48,22 @@ final class SuggestionPerformance
         $flags   = (array) $current->setting('flags');
 
         $products = Product::withTrashed()->get(['id', 'name', 'category', 'outlet_types', 'applications', 'menu_tags', 'is_active'])->keyBy('id');
-        $facts    = collect(app(ProductSuggestions::class)->productFacts())->keyBy('id');
-        $groups   = $facts->map(fn (array $product) => $product['group']);
-        $types    = Helper::getBusinessCategoryListing();
+        $categories = $products->map(fn (Product $product) => $product->category ?: null);
+        $types      = Helper::getBusinessCategoryListing();
 
-        // Only one product group, or one type of outlet, when asked.
+        // Only one product category, or one type of outlet, when asked.
         $narrow = fn (Collection $rows) => $rows
-            ->when($filters['group'] ?? null, fn ($set, $group) => $set->filter(fn (array $row) => ($groups[$row['product_id']] ?? null) === $group))
+            ->when($filters['category'] ?? null, fn ($set, $category) => $set->filter(fn (array $row) => ($categories[$row['product_id']] ?? null) === $category))
             ->when($filters['type'] ?? null, fn ($set, $type) => $set->filter(fn (array $row) => $row['type'] === (string) $type))
             ->values();
         $rows = $narrow($this->rows($filters, $window));
 
-        $byProduct = $rows->groupBy('product_id')->map(function (Collection $set, $productId) use ($products, $groups) {
-            return ['product_id' => (int) $productId, 'name' => $products[$productId]->name ?? '?', 'group' => $groups[$productId] ?? null] + $this->totals($set);
+        $byProduct = $rows->groupBy('product_id')->map(function (Collection $set, $productId) use ($products, $categories) {
+            return ['product_id' => (int) $productId, 'name' => $products[$productId]->name ?? '?', 'category' => $categories[$productId] ?? null] + $this->totals($set);
         })->sortByDesc('suggested')->values();
 
-        $byGroup = $rows->groupBy(fn (array $row) => $groups[$row['product_id']] ?? 'other')
-            ->map(fn (Collection $set, $group) => ['group' => $group, 'label' => Product::GROUPS[$group] ?? 'Other'] + $this->totals($set))
+        $byCategory = $rows->groupBy(fn (array $row) => $categories[$row['product_id']] ?? '')
+            ->map(fn (Collection $set, $category) => ['category' => $category, 'label' => $category !== '' ? $category : 'No category'] + $this->totals($set))
             ->sortByDesc('suggested')->values();
 
         $byType = $rows->groupBy('type')
@@ -89,7 +88,7 @@ final class SuggestionPerformance
             'totals'      => $this->totals($rows),
             'reasons'     => $this->reasons($rows),
             'by_product'  => $byProduct->all(),
-            'by_group'    => $byGroup->all(),
+            'by_category' => $byCategory->all(),
             'by_type'     => $byType->all(),
             'by_version'  => $byVersion->all(),
             'improve'     => $this->improve($byProduct, $rows, $flags, $types),

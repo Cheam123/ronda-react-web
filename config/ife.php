@@ -73,34 +73,11 @@ return [
             // A fit from this score up is "Strong", below it "Possible".
             'strong_score' => 0.8,
             // The known parts of a fit must carry at least this share of the
-            // group's weights: the outlet type alone suggests nothing.
+            // weights: the outlet type alone suggests nothing.
             'min_coverage' => 0.45,
-            // Consumables suit nearly every outlet, so the first list shows
-            // at most this many; the rest wait under "Show more".
-            'top_consumables' => 1,
-            // Each product category belongs to a group, and each group weighs
-            // the parts of the fit its own way. A category not listed goes by
-            // what the product is: an ingredient of a drink, a consumable (it
-            // names the menus it suits), or food.
-            'category_groups' => [
-                'Coffee Beans'       => 'drink',
-                'Dairy & Alt'        => 'drink',
-                'Syrups & Sauces'    => 'drink',
-                'Syrups'             => 'drink',
-                'Tea & Powders'      => 'drink',
-                'Beverages'          => 'drink',
-                'Bar & Mixers'       => 'drink',
-                'Bakery Ingredients' => 'food',
-                'Kitchen Staples'    => 'food',
-                'Frozen & Protein'   => 'food',
-                'Consumables'        => 'consumable',
-            ],
-            'weights' => [
-                'drink'      => ['type' => 20, 'menu' => 30, 'customers' => 15, 'price' => 15, 'needs' => 10, 'area' => 10],
-                'food'       => ['type' => 25, 'menu' => 30, 'customers' => 10, 'price' => 15, 'needs' => 10, 'area' => 10],
-                // Offices, transit and universities around an outlet point to takeaway.
-                'consumable' => ['type' => 30, 'menu' => 30, 'customers' => 10, 'price' => 10, 'needs' => 5, 'area' => 15],
-            ],
+            // How much each part of the fit counts. Every product is a drink
+            // ingredient, so one set of weights covers the catalogue.
+            'weights' => ['type' => 20, 'menu' => 30, 'customers' => 15, 'price' => 15, 'needs' => 10, 'area' => 10],
             // An order for the product this many days after it was pitched counts as bought because of it.
             'window_days' => (int) env('SUGGESTION_WINDOW_DAYS', 30),
             // "What needs improvement" looks at a product once it has been

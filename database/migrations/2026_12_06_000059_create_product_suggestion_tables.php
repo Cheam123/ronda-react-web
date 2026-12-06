@@ -23,7 +23,7 @@ return new class extends Migration
     {
         Schema::create('suggestion_versions', function (Blueprint $table) {
             $table->id();
-            $table->json('settings')->comment('Weights per product group, min score, limit, purchase window, flag limits');
+            $table->json('settings')->comment('Weights per part of the fit, min score, limit, purchase window, flag limits');
             $table->string('note', 500)->comment('Why the settings changed');
             $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();

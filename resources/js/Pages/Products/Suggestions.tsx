@@ -18,10 +18,10 @@ interface SuggestionsProps {
     /** The newest offline check; null before the first one. */
     check: ProductCheckResult | null;
     version: SuggestionVersionSummary;
-    filters: { version: string; group: string; type: string };
+    filters: { version: string; category: string; type: string };
     options: {
         versions: { value: number; label: string }[];
-        groups: { value: string; label: string }[];
+        categories: { value: string; label: string }[];
         types: { value: number; label: string }[];
     };
 }
@@ -70,7 +70,7 @@ export default function Suggestions({ report, check, version, filters, options }
     const { values, choose } = useFilters(route('product.suggestions'), filters);
     const [checking, setChecking] = useState(false);
     const totals = report.totals;
-    const filtered = Boolean(filters.version || filters.group || filters.type);
+    const filtered = Boolean(filters.version || filters.category || filters.type);
 
     const runCheck = () =>
         router.post(
@@ -115,11 +115,11 @@ export default function Suggestions({ report, check, version, filters, options }
                     />
                     <SearchSelect
                         compact
-                        ariaLabel="Product group"
+                        ariaLabel="Product category"
                         clearable={false}
-                        options={[{ value: '', label: 'Every product group' }, ...options.groups]}
-                        value={values.group}
-                        onChange={(value) => choose({ group: value })}
+                        options={[{ value: '', label: 'Every category' }, ...options.categories]}
+                        value={values.category}
+                        onChange={(value) => choose({ category: value })}
                     />
                     <SearchSelect
                         compact
@@ -311,9 +311,13 @@ export default function Suggestions({ report, check, version, filters, options }
 
                         <CheckPanel check={check} checking={checking} onCheck={runCheck} />
 
-                        <Panel id="groups-title" title="By product group">
+                        <Panel id="categories-title" title="By product category">
                             <SmallBreakdown
-                                rows={report.by_group.map((row) => ({ key: row.group, label: row.label, totals: row }))}
+                                rows={report.by_category.map((row) => ({
+                                    key: row.category,
+                                    label: row.label,
+                                    totals: row,
+                                }))}
                             />
                         </Panel>
 
@@ -349,7 +353,7 @@ export default function Suggestions({ report, check, version, filters, options }
     );
 }
 
-/** Suggested, pitched and conversion per group or outlet type. */
+/** Suggested, pitched and conversion per product category or outlet type. */
 function SmallBreakdown({ rows }: { rows: { key: string; label: string; totals: SuggestionTotals }[] }) {
     if (rows.length === 0) {
         return <p className="lead-activity__note mb-0">Nothing yet.</p>;

@@ -171,7 +171,7 @@ function SuggestionCard({
                         {item.name}
                     </h4>
                     <span className="drink-card__meta">
-                        {item.category ?? item.group_label} &middot; {currency} {formatMoney(item.unit_price)} per{' '}
+                        {item.category ?? 'Product'} &middot; {currency} {formatMoney(item.unit_price)} per{' '}
                         {item.unit ?? 'unit'}
                     </span>
                 </div>

@@ -167,7 +167,7 @@ export default function AreaRules({ rules, scoring, options }: AreaRulesProps) {
                                 <li>
                                     A product fits an area when its customers include the area&apos;s, and the kinds of
                                     drink it goes into and its price level are ones chosen here. That fit is 10% of a
-                                    product suggestion&apos;s score (15% for consumables).
+                                    product suggestion&apos;s score with the starting settings.
                                 </li>
                             </ol>
                         </section>

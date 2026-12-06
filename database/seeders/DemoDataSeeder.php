@@ -75,15 +75,12 @@ class DemoDataSeeder extends Seeder
             ['MILK-FULL-1L',  'Full Cream Milk',               'Dairy & Alt',    'litre',   7.50],
             ['MILK-OAT-1L',   'Oat Milk Barista Edition',      'Dairy & Alt',    'litre',  14.00],
             ['CREAM-WHIP-1L', 'Whipping Cream',                'Dairy & Alt',    'litre',  22.00],
-            ['SYR-VAN-750',   'Vanilla Syrup',                 'Syrups',         'bottle', 32.00],
-            ['SYR-CAR-750',   'Caramel Syrup',                 'Syrups',         'bottle', 32.00],
-            ['SYR-HAZ-750',   'Hazelnut Syrup',                'Syrups',         'bottle', 32.00],
+            ['SYR-VAN-750',   'Vanilla Syrup',                 'Syrups & Sauces', 'bottle', 32.00],
+            ['SYR-CAR-750',   'Caramel Syrup',                 'Syrups & Sauces', 'bottle', 32.00],
+            ['SYR-HAZ-750',   'Hazelnut Syrup',                'Syrups & Sauces', 'bottle', 32.00],
             ['PWD-MATCHA-500','Matcha Powder',                 'Tea & Powders',  'pack',   95.00],
             ['PWD-CHOC-1K',   'Chocolate Powder',              'Tea & Powders',  'kg',     45.00],
             ['TEA-CHAI-1L',   'Chai Concentrate',              'Tea & Powders',  'litre',  38.00],
-            ['CUP-12OZ-1000', '12oz Paper Cups (1,000)',       'Consumables',    'box',   180.00],
-            ['LID-12OZ-1000', '12oz Cup Lids (1,000)',         'Consumables',    'box',    90.00],
-            ['CLEAN-TAB',     'Espresso Machine Cleaning Tabs','Consumables',    'tub',    65.00],
         ];
 
         $products = [];
@@ -203,12 +200,12 @@ class DemoDataSeeder extends Seeder
     private function orders(array $outlets, array $products): void
     {
         $baskets = [
-            2  => ['BEAN-HOUSE-1K' => 8, 'MILK-FULL-1L' => 40, 'SYR-VAN-750' => 3, 'SYR-CAR-750' => 3, 'CUP-12OZ-1000' => 1, 'LID-12OZ-1000' => 1, 'CLEAN-TAB' => 1],
-            5  => ['BEAN-HOUSE-1K' => 6, 'BEAN-DECAF-1K' => 2, 'MILK-FULL-1L' => 30, 'CREAM-WHIP-1L' => 6, 'CLEAN-TAB' => 1],
-            7  => ['BEAN-HOUSE-1K' => 3, 'MILK-FULL-1L' => 20, 'PWD-CHOC-1K' => 3, 'CUP-12OZ-1000' => 1, 'LID-12OZ-1000' => 1],
-            3  => ['BEAN-HOUSE-1K' => 15, 'BEAN-DECAF-1K' => 4, 'MILK-FULL-1L' => 80, 'MILK-OAT-1L' => 12, 'CREAM-WHIP-1L' => 8, 'TEA-CHAI-1L' => 4, 'CLEAN-TAB' => 2],
-            4  => ['BEAN-HOUSE-1K' => 5, 'MILK-FULL-1L' => 25, 'TEA-CHAI-1L' => 2, 'CUP-12OZ-1000' => 1],
-            14 => ['BEAN-HOUSE-1K' => 6, 'MILK-FULL-1L' => 30, 'CUP-12OZ-1000' => 2, 'LID-12OZ-1000' => 2, 'SYR-VAN-750' => 2],
+            2  => ['BEAN-HOUSE-1K' => 8, 'MILK-FULL-1L' => 40, 'SYR-VAN-750' => 3, 'SYR-CAR-750' => 3],
+            5  => ['BEAN-HOUSE-1K' => 6, 'BEAN-DECAF-1K' => 2, 'MILK-FULL-1L' => 30, 'CREAM-WHIP-1L' => 6],
+            7  => ['BEAN-HOUSE-1K' => 3, 'MILK-FULL-1L' => 20, 'PWD-CHOC-1K' => 3, 'SYR-CAR-750' => 2],
+            3  => ['BEAN-HOUSE-1K' => 15, 'BEAN-DECAF-1K' => 4, 'MILK-FULL-1L' => 80, 'MILK-OAT-1L' => 12, 'CREAM-WHIP-1L' => 8, 'TEA-CHAI-1L' => 4],
+            4  => ['BEAN-HOUSE-1K' => 5, 'MILK-FULL-1L' => 25, 'TEA-CHAI-1L' => 2, 'PWD-CHOC-1K' => 2],
+            14 => ['BEAN-HOUSE-1K' => 6, 'MILK-FULL-1L' => 30, 'SYR-VAN-750' => 2, 'TEA-CHAI-1L' => 2],
             1  => ['BEAN-HOUSE-1K' => 3, 'BEAN-COLD-1K' => 4, 'SYR-CAR-750' => 2, 'CREAM-WHIP-1L' => 3],
         ];
         $premiumExtras = ['BEAN-ETH-1K' => 3, 'MILK-OAT-1L' => 10, 'SYR-HAZ-750' => 2, 'PWD-MATCHA-500' => 1];

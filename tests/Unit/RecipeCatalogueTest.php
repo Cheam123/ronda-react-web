@@ -34,13 +34,18 @@ class RecipeCatalogueTest extends TestCase
         return array_column(json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON_ERROR)['products'], null, 'name');
     }
 
-    public function test_the_catalogue_has_86_products_with_unique_names(): void
+    public function test_the_catalogue_has_45_drink_ingredients_with_unique_names(): void
     {
         $file     = __DIR__ . '/../../database/data/products.json';
         $products = json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON_ERROR)['products'];
 
-        $this->assertCount(86, $products);
-        $this->assertCount(86, array_unique(array_column($products, 'name')));
+        $this->assertCount(45, $products);
+        $this->assertCount(45, array_unique(array_column($products, 'name')));
+
+        // Drink ingredients only: no food, kitchen ingredients, packaging or cleaning products.
+        foreach ($products as $product) {
+            $this->assertContains($product['category'], ['Coffee Beans', 'Dairy & Alt', 'Syrups & Sauces', 'Tea & Powders', 'Bar & Mixers'], $product['name']);
+        }
     }
 
     public function test_there_are_44_drinks_with_unique_slugs_and_names(): void
