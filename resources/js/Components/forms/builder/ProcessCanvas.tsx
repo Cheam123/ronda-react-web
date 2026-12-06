@@ -79,6 +79,9 @@ const ProcessCanvas = forwardRef<ProcessCanvasHandle, { children: ReactNode }>(f
     };
 
     const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+        // React passes events up from portals too: a dropdown's open list lives in
+        // <body>, and panning from it would capture the pointer and eat the click.
+        if (!event.currentTarget.contains(event.target as Node)) return;
         if ((event.target as HTMLElement).closest(INTERACTIVE)) return;
         pan.current = { startX: event.clientX, startY: event.clientY, originX: view.x, originY: view.y };
         event.currentTarget.setPointerCapture(event.pointerId);
