@@ -225,7 +225,6 @@ function Details({ task }: { task: TaskListItem }) {
                     <Fact label="Customer ID">
                         {lead.customer_id && <span className="rd-mono">{lead.customer_id}</span>}
                     </Fact>
-                    <Fact label="IFE area">{lead.ife_area}</Fact>
                     <Fact label="Mobile">
                         {tel && (
                             <a href={tel} className="rd-num">

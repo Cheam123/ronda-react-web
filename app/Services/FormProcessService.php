@@ -641,10 +641,16 @@ class FormProcessService
             }
 
             if (in_array($type, ['approval', 'fill', 'cc'], true)) {
-                $steps[] = $this->makeStep($node, $armId, $iteration);
-                if ($type !== 'cc') {
+                $step = $this->makeStep($node, $armId, $iteration);
+                if ($type === 'cc') {
+                    // A copy behind a step still waiting is listed now but goes
+                    // out only once the flow gets there: a case rejected first
+                    // must never reach it.
+                    $step['held'] = !$reached;
+                } else {
                     $reached = false;
                 }
+                $steps[] = $step;
             }
             $frames[$ti]['index'] = $index + 1;
         }

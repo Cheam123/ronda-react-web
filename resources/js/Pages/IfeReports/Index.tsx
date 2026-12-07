@@ -13,13 +13,10 @@ import AppLayout from '@/Layouts/AppLayout';
 import { confirm } from '@/lib/dialogs';
 import { formatNumber } from '@/lib/format';
 import { compactParams } from '@/lib/input';
-import { areaHue, tagClass } from '@/lib/tags';
 import type { Paginated, QueryParams, SelectOption } from '@/types';
 
 interface IfeReportListItem {
     id: number;
-    ife_area: string | null;
-    ife_area_id: number | null;
     salesperson: string | null;
     salesperson_id: number | null;
     company_name: string | null;
@@ -40,18 +37,16 @@ interface IfeReportsIndexProps {
     /** Reports per tab, with the other filters applied. */
     counts: { all: number; open: number; made: number };
     salespeople: SelectOption[];
-    ifeAreas: SelectOption[];
     /** The query string, with the 30-day range the controller defaulted. */
     filters: QueryParams;
 }
 
 /** In-field visit reports filed from the app. */
-export default function IfeReportsIndex({ reports, counts, salespeople, ifeAreas, filters }: IfeReportsIndexProps) {
+export default function IfeReportsIndex({ reports, counts, salespeople, filters }: IfeReportsIndexProps) {
     const { can } = useAuth();
     const { values, set, apply, choose } = useFilters(route('ifereport.index'), {
         search: filters.search ?? '',
         task: filters.task ?? '',
-        ifearea: filters.ifearea ?? '',
         salesperson: filters.salesperson ?? '',
         start: filters.start ?? '',
         end: filters.end ?? '',
@@ -88,7 +83,7 @@ export default function IfeReportsIndex({ reports, counts, salespeople, ifeAreas
         { value: 'open', label: 'No task yet', count: counts.open },
         { value: 'made', label: 'Made into a task', count: counts.made },
     ];
-    const filtered = Boolean(filters.search || filters.ifearea || filters.salesperson);
+    const filtered = Boolean(filters.search || filters.salesperson);
 
     return (
         <AppLayout title="Visit reports">
@@ -157,14 +152,6 @@ export default function IfeReportsIndex({ reports, counts, salespeople, ifeAreas
                             </form>
                             <SearchSelect
                                 compact
-                                ariaLabel="IFE area"
-                                options={[{ value: '', label: 'All areas' }, ...ifeAreas]}
-                                clearable={false}
-                                value={values.ifearea}
-                                onChange={(value) => choose({ ifearea: value })}
-                            />
-                            <SearchSelect
-                                compact
                                 ariaLabel="Filed by"
                                 options={[{ value: '', label: 'Filed by anyone' }, ...salespeople]}
                                 clearable={false}
@@ -187,7 +174,6 @@ export default function IfeReportsIndex({ reports, counts, salespeople, ifeAreas
                             <thead>
                                 <tr>
                                     <th scope="col">Outlet</th>
-                                    <th scope="col">IFE area</th>
                                     <th scope="col">Filed by</th>
                                     <th scope="col" aria-sort="descending">
                                         <span className="rd-sorted">
@@ -214,13 +200,13 @@ export default function IfeReportsIndex({ reports, counts, salespeople, ifeAreas
                                 ))}
                                 {reports.data.length === 0 && (
                                     <tr>
-                                        <td colSpan={7} className="rd-list__empty">
+                                        <td colSpan={6} className="rd-list__empty">
                                             No reports in this period.{' '}
                                             {filtered && (
                                                 <button
                                                     type="button"
                                                     className="btn btn-link p-0 align-baseline"
-                                                    onClick={() => choose({ search: '', ifearea: '', salesperson: '' })}
+                                                    onClick={() => choose({ search: '', salesperson: '' })}
                                                 >
                                                     Clear the filters
                                                 </button>
@@ -279,13 +265,6 @@ function ReportRow({ report, filters, canMakeTask, onMakeTask }: ReportRowProps)
                         {company && <span className="rd-person__sub">{company}</span>}
                     </span>
                 </div>
-            </td>
-            <td className="ife-table__area">
-                {report.ife_area ? (
-                    <span className={tagClass(areaHue(report.ife_area_id))}>{report.ife_area}</span>
-                ) : (
-                    <span className="rd-muted">—</span>
-                )}
             </td>
             <td className="ife-table__by">
                 {report.salesperson ? (

@@ -17,7 +17,6 @@ use App\Models\TaskUsers;
 use App\Models\TaskHistory;
 use App\Models\TaskComment;
 use App\Models\GeneralSetting;
-use App\Models\IfeArea;
 use App\Models\IFEReport;
 use App\Models\IfeReportDocumentUpload;
 use App\Exports\IFEReportExport;
@@ -55,7 +54,6 @@ class IFEReportController extends Controller
         $salesperson = new User();
         $salesperson = $salesperson::select('id','name')->orderBy('name','asc')->whereNotIn('id',[1])->get();
 
-        $ifeareas   = IfeArea::get();
         $ifereports = $this->filteredReports($request);
 
         // Each tab's count, with every other filter applied.
@@ -74,8 +72,7 @@ class IFEReportController extends Controller
             'reports'     => $ifereports->through(fn (IFEReport $report) => IfeReportListResource::make($report)->resolve()),
             'counts'      => $counts,
             'salespeople' => Options::fromCollection($salesperson),
-            'ifeAreas'    => Options::fromCollection($ifeareas, 'id', 'area'),
-            'filters'     => $request->only(['start', 'end', 'ifearea', 'salesperson', 'search', 'task']),
+            'filters'     => $request->only(['start', 'end', 'salesperson', 'search', 'task']),
         ]);
     }
 
@@ -99,10 +96,6 @@ class IFEReportController extends Controller
         $to   = Carbon::parse($request->get('end'))->endOfDay();
 
         $ifereports = $ifereports->whereBetween('created_at', [$from, $to]);
-
-        if ($request->get('ifearea') !== null) {
-            $ifereports = $ifereports->where('ife_area', $request->get('ifearea'));
-        }
 
         if ($request->get('salesperson') !== null) {
             $ifereports = $ifereports->where('created_by', $request->get('salesperson'));
@@ -161,7 +154,6 @@ class IFEReportController extends Controller
             'Company Name',
             'Nature of Business',
             'Status',
-            'IFE Area',
             'Shop Name',
             'Problem Description',
             'Support Required',
@@ -188,7 +180,6 @@ class IFEReportController extends Controller
                 $report->company_name,
                 $report->nature_of_business,
                 $report->status,
-                $report->area ? $report->area->area : '',
                 $report->shop_name,
                 $report->problem_description,
                 $report->support_required,
@@ -275,7 +266,6 @@ class IFEReportController extends Controller
                 $lead->city_id           = null;
                 $lead->state_id          = null;
                 $lead->postcode          = null;
-                $lead->ife_area_id       = $ifeReport->ife_area;
                 $lead->remark            = $ifeReport->other_mobile_numbers;
                 $lead->save();
             }
@@ -324,12 +314,18 @@ class IFEReportController extends Controller
             $taskUser->role     = 3;
             $taskUser->save();
 
-            // owner
-            $taskUser = new TaskUsers();
-            $taskUser->task_id  = $task->id;
-            $taskUser->user_id  = $manager->id;
-            $taskUser->role     = 4;
-            $taskUser->save();
+            // owner: the manager making it, unless it's their own report (the
+            // person doing a task never signs it off), then the other managers.
+            $owners = (int) $manager->id === (int) $ifeReport->created_by
+                ? Tasks::signOffPeopleFor((int) $ifeReport->created_by)
+                : [$manager->id];
+            foreach ($owners as $ownerId) {
+                $taskUser = new TaskUsers();
+                $taskUser->task_id  = $task->id;
+                $taskUser->user_id  = $ownerId;
+                $taskUser->role     = 4;
+                $taskUser->save();
+            }
 
             // Task History
             $param_b = new Tasks();

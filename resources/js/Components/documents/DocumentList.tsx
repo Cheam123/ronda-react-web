@@ -45,7 +45,7 @@ export default function DocumentList({ documents, deletable = false, empty = 'No
                                 {label}
                             </a>
                             <span className="rd-docs__meta">
-                                {[formatFileSize(document.size * 1024), document.uploaded_at, document.uploaded_by]
+                                {[formatFileSize(document.size), document.uploaded_at, document.uploaded_by]
                                     .filter(Boolean)
                                     .join(' · ')}
                             </span>

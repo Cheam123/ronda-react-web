@@ -25,8 +25,6 @@ class LeadListResource extends JsonResource
             'mobile'             => $this->mobile,
             'email'              => $this->email,
             'location'           => implode(', ', array_filter([$city, $state])),
-            'ife_area'           => optional($this->ifearea)->area,
-            'ife_area_id'        => $this->ife_area_id,
             'created_by'         => optional($this->createdBy)->name,
             'assignee'           => $this->assign_to ? optional($this->assignee)->name : null,
             'assignee_id'        => $this->assign_to,

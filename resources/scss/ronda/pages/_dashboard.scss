@@ -968,7 +968,7 @@
     }
 }
 
-// Rows of name, bar and figures (categories, areas).
+// Rows of name, bar and figures (categories).
 .dash-bars {
     display: flex;
     flex-direction: column;
@@ -983,11 +983,6 @@
         align-items: center;
         gap: 16px;
         font-size: 13px;
-    }
-
-    &--areas li {
-        grid-template-columns: 116px minmax(0, 1fr) 44px 44px;
-        gap: 12px;
     }
 
     &__head {
@@ -1007,14 +1002,6 @@
 
             > :nth-child(4) {
                 display: none;
-            }
-        }
-
-        &--areas li {
-            grid-template-columns: 100px minmax(0, 1fr) 40px 40px;
-
-            > :nth-child(4) {
-                display: block;
             }
         }
     }
@@ -1130,25 +1117,3 @@
     }
 }
 
-// The admin's IFE area coverage: one line, the areas on request.
-.dash-coverage {
-    text-wrap: pretty;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-    margin: 0;
-    font-size: 14px;
-    line-height: 1.5;
-    color: $rd-ink-2;
-
-    &__list {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-
-        &[hidden] {
-            display: none;
-        }
-    }
-}

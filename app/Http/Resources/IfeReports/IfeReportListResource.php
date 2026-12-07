@@ -18,9 +18,6 @@ class IfeReportListResource extends JsonResource
 
         return [
             'id'             => $this->id,
-            'ife_area'       => optional($this->area)->area,
-            // Picks the area tag's colour (lib/tags).
-            'ife_area_id'    => $this->ife_area ? (int) $this->ife_area : null,
             'salesperson'    => optional($this->createdBy)->name,
             'salesperson_id' => $this->created_by ? (int) $this->created_by : null,
             'company_name'   => $this->company_name,

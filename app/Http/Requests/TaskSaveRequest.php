@@ -3,13 +3,24 @@
 namespace App\Http\Requests;
 
 use App\Http\Requests\Concerns\DueNotBeforeStart;
+use App\Http\Requests\Concerns\KeepsAssigneeOffSignOff;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class TaskSaveRequest extends FormRequest
 {
-    use DueNotBeforeStart;
+    use DueNotBeforeStart {
+        withValidator as checkDueNotBeforeStart;
+    }
+    use KeepsAssigneeOffSignOff;
+
+    public function withValidator(Validator $validator): void
+    {
+        $this->checkDueNotBeforeStart($validator);
+        $this->keepAssigneeOffSignOff($validator);
+    }
 
     /**
      * Determine if the user is authorized to make this request.

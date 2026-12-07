@@ -155,15 +155,6 @@ export interface IngredientOption {
     is_active: boolean;
 }
 
-/** An IFE area as App\Http\Resources\Catalogue\IfeAreaResource sends it. */
-export interface IfeArea {
-    id: number;
-    area: string;
-    description: string | null;
-    leads_count: number;
-    reports_count: number;
-}
-
 /** Precision and recall of one way of picking products (ProductCheck). */
 export interface CheckScores {
     precision: number | null;

@@ -41,7 +41,7 @@ final class TodaysRound
     public function for(User $user, ?Carbon $now = null): array
     {
         $today = ($now ? $now->copy() : Carbon::now())->startOfDay();
-        $leads = Leads::with('ifearea')->where('assign_to', $user->id)->get()->keyBy('id');
+        $leads = Leads::where('assign_to', $user->id)->get()->keyBy('id');
 
         $reports = IFEReport::query()
             ->whereIn('lead_id', $leads->keys())
@@ -86,7 +86,6 @@ final class TodaysRound
             'lead_id'         => $lead->id,
             'name'            => $lead->business_name ?: ($lead->name ?: 'Unnamed outlet'),
             'customer'        => (bool) $lead->customer_id,
-            'area'            => $lead->ifearea ? ['id' => $lead->ifearea->id, 'label' => $lead->ifearea->area] : null,
             'due_date'        => $due->toDateString(),
             'due_label'       => $due->format('j M'),
             'overdue'         => $due->lt($today),

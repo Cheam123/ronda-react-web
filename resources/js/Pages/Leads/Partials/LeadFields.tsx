@@ -31,7 +31,6 @@ export interface LeadFormData {
     state_id: string;
     city_id: string;
     postcode: string;
-    ifearea: string;
     size_band: string;
     seats: string;
     segment: string;
@@ -62,7 +61,6 @@ interface LeadFieldsProps {
 export default function LeadFields({ data, setData, errors = {}, options }: LeadFieldsProps) {
     const map = usePage<PageProps>().props.app.map;
     const cities = options.cities.filter((city) => String(city.state_id) === data.state_id);
-    const area = options.ifeAreas.find((option) => String(option.value) === data.ifearea);
 
     /** The address found at the map pin: fills what is empty, or everything when the rep asks. */
     const applyPlace = (place: MapPlace, replace: boolean) => {
@@ -188,7 +186,7 @@ export default function LeadFields({ data, setData, errors = {}, options }: Lead
                 </FormRow>
             </FormSection>
 
-            <FormSection title="Address" intro="Where the outlet is. The IFE area decides who covers it.">
+            <FormSection title="Address" intro="Where the outlet is.">
                 {/* Never moves by itself: editing at the office keeps the saved pin. */}
                 <Field label={map ? 'On the map' : 'Location'} error={errors.gps} hint={mapPickerHint(map)}>
                     <MapPickerField value={data.gps} onChange={(value) => setData('gps', value)} onPlace={applyPlace} />
@@ -237,18 +235,6 @@ export default function LeadFields({ data, setData, errors = {}, options }: Lead
                             invalid={Boolean(errors.postcode)}
                             value={data.postcode}
                             onChange={(event) => setData('postcode', event.target.value)}
-                        />
-                    </Field>
-                </FormRow>
-                <FormRow columns="minmax(0, 420px)">
-                    <Field label="IFE area" htmlFor="ifearea" error={errors.ifearea} hint={area?.description}>
-                        <SearchSelect
-                            id="ifearea"
-                            placeholder="Choose an area"
-                            options={options.ifeAreas}
-                            invalid={Boolean(errors.ifearea)}
-                            value={data.ifearea}
-                            onChange={(value) => setData('ifearea', value)}
                         />
                     </Field>
                 </FormRow>

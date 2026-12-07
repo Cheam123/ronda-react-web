@@ -18,7 +18,6 @@ class DatabaseSeeder extends Seeder
             StatesSeeder::class,
             CitiesSeeder::class,
             UserSeeder::class,
-            IfeAreaSeeder::class,
         ]);
     }
 }

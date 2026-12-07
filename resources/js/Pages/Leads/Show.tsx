@@ -13,7 +13,6 @@ import AppLayout from '@/Layouts/AppLayout';
 import { formatDate } from '@/lib/dates';
 import { formatMoney, listWords } from '@/lib/format';
 import { formatPhone, phoneHref } from '@/lib/phone';
-import { areaHue, tagClass } from '@/lib/tags';
 import type { PageProps, SelectOption } from '@/types';
 import type { DocumentFile } from '@/types/documents';
 import type {
@@ -111,7 +110,6 @@ export default function ShowLead({
             ? [{ value: 'last_order' as const, label: `Last order · ${dayMonth(lastOrder.order_date)}` }]
             : []),
     ];
-    const area = options.ifeAreas.find((option) => option.value === lead.ife_area_id);
     const phone = phoneHref(lead.mobile);
 
     const tabs: { key: Tab; label: string; count: number }[] = [
@@ -192,7 +190,7 @@ export default function ShowLead({
                     <Fact label="Created by">{lead.created_by}</Fact>
                 </dl>
             </Panel>
-            <Panel title="Where" side={area && <span className={tagClass(areaHue(area.value))}>{area.label}</span>}>
+            <Panel title="Where">
                 {lead.address || place || state ? (
                     <p className="lead-where">
                         {lead.address}
@@ -280,7 +278,6 @@ export default function ShowLead({
                                 </span>
                             )}
                             {lead.customer_id && <span className="rd-mono lead-head__id">{lead.customer_id}</span>}
-                            {area && <span className={tagClass(areaHue(area.value))}>{area.label}</span>}
                             {lead.assignee && (
                                 <span className="lead-head__assignee">
                                     Assigned to

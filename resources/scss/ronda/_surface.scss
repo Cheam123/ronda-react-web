@@ -763,11 +763,11 @@ body[data-layout="horizontal"][data-surface="grey"] {
 // matches the chip the figure counts (green for customers, amber for prospects).
 .rd-stats {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
 
-    @media (max-width: 991.98px) {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    @media (max-width: 575.98px) {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
@@ -935,8 +935,8 @@ body[data-layout="horizontal"][data-surface="grey"] {
     }
 }
 
-// A label that sorts, not a state: an IFE area, a team. No dot. The hue
-// comes from lib/tags (the same area or team always gets the same one).
+// A label that sorts, not a state: a team. No dot. The hue comes from
+// lib/tags (the same team always gets the same one).
 .rd-tag {
     display: inline-flex;
     align-items: center;

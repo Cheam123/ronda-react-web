@@ -120,6 +120,7 @@ class FormApprovalService
             foreach ($result['steps'] as $step) {
                 $sequence++;
                 $isBlocking = in_array($step['type'] ?? '', ['approval', 'fill'], true);
+                $isHeld     = !$isBlocking && !empty($step['held']);
 
                 $row = $submission->approvals()->create([
                     'sequence'          => $sequence,
@@ -131,11 +132,11 @@ class FormApprovalService
                     'approval_mode'     => $step['approval_mode'] ?? 'any',
                     'approver_ids'      => $isBlocking ? ($step['approver_ids'] ?? []) : ($step['user_ids'] ?? []),
                     'field_permissions' => $step['field_permissions'] ?? ['default' => 'read'],
-                    'status'            => $isBlocking ? 'pending' : 'notified',
+                    'status'            => $isBlocking ? 'pending' : ($isHeld ? 'waiting' : 'notified'),
                     'actions'           => [],
                 ]);
 
-                if ($row->node_type === 'cc') {
+                if ($row->node_type === 'cc' && !$isHeld) {
                     FormStageNotification::dispatch($submission->id, 'cc', $row->id);
                 }
             }
@@ -150,6 +151,8 @@ class FormApprovalService
             $submission->load('approvals');
         }
 
+        $this->releaseReachedCopies($submission);
+
         $current = $submission->currentStage();
         if ($current) {
             if ($wasCurrentId === null || (int) $current->id !== $wasCurrentId) {
@@ -162,6 +165,30 @@ class FormApprovalService
         if ($submission->status === 'pending') {
             $submission->update(['status' => 'approved']);
             FormStageNotification::dispatch($submission->id, 'outcome', null, 'approved');
+        }
+    }
+
+    /**
+     * Send the copies the flow has now reached: every held copy-to row that no
+     * pending approval or handler step comes before. Rows are numbered in flow
+     * order, so "before" is a lower sequence. Only a case still pending moves
+     * on; a rejected or closed one leaves its later copies unsent.
+     */
+    private function releaseReachedCopies(FormSubmission $submission): void
+    {
+        if ($submission->status !== 'pending') {
+            return;
+        }
+
+        $current = $submission->currentStage();
+
+        foreach ($submission->approvals as $row) {
+            if (!$row->isHeldCopy() || ($current && $row->sequence > $current->sequence)) {
+                continue;
+            }
+
+            $row->update(['status' => 'notified']);
+            FormStageNotification::dispatch($submission->id, 'cc', $row->id);
         }
     }
 
@@ -546,11 +573,14 @@ class FormApprovalService
     }
 
     /**
-     * Whether the user participates (approver or CC) in any stage of the submission.
+     * Whether the user participates (approver or CC) in any stage of the
+     * submission. A copy the flow has not reached yet does not count.
      */
     public function isParticipant(FormSubmission $submission, User $user): bool
     {
-        return $submission->approvals->contains(fn ($row) => $row->hasApprover((int) $user->id));
+        return $submission->approvals->contains(
+            fn ($row) => !$row->isHeldCopy() && $row->hasApprover((int) $user->id)
+        );
     }
 
     /**

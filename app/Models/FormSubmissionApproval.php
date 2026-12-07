@@ -62,6 +62,15 @@ class FormSubmissionApproval extends Model
         return in_array($this->node_type, ['approval', 'fill'], true);
     }
 
+    /**
+     * A copy-to step the flow has not reached yet (status 'waiting'). Its
+     * people have not been told and get no access until it is released.
+     */
+    public function isHeldCopy(): bool
+    {
+        return $this->node_type === 'cc' && $this->status === 'waiting';
+    }
+
     public function hasApprover(int $userId): bool
     {
         return in_array($userId, array_map('intval', $this->approver_ids ?? []), true);

@@ -9,8 +9,6 @@ export interface LeadListItem {
     mobile: string | null;
     email: string | null;
     location: string;
-    ife_area: string | null;
-    ife_area_id: number | null;
     created_by: string | null;
     assignee: string | null;
     assignee_id: number | null;
@@ -37,7 +35,6 @@ export interface Lead {
     state_id: number | null;
     city_id: number | null;
     postcode: string | null;
-    ife_area_id: number | null;
     size_band: string | null;
     seats: number | null;
     segment: string | null;
@@ -62,17 +59,12 @@ export interface Lead {
     taskable: boolean;
 }
 
-export interface IfeAreaOption extends SelectOption<number> {
-    description: string | null;
-}
-
 export interface CityOption extends SelectOption<number> {
     state_id: number;
 }
 
 /** Dropdown options the lead form needs (LeadController::formOptions). */
 export interface LeadFormOptions {
-    ifeAreas: IfeAreaOption[];
     states: SelectOption<number>[];
     cities: CityOption[];
     sources: SelectOption<number>[];

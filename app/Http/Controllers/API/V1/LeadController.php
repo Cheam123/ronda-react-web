@@ -22,7 +22,6 @@ use App\Models\Recipe;
 use App\Models\States;
 use App\Models\Cities;
 use App\Models\User;
-use App\Models\IfeArea;
 use App\Models\DocumentUpload;
 use App\Repositories\S3ClientRepo;
 use App\Jobs\ProfileOutletArea;
@@ -59,7 +58,7 @@ class LeadController extends Controller
         }
 
         $user        = Auth::guard('web')->user();
-        $lead_detail = Leads::with('assignee','createdBy','tasks','runningTasks','ifearea')->visibleTo($user);
+        $lead_detail = Leads::with('assignee','createdBy','tasks','runningTasks')->visibleTo($user);
 
         // One box for the name, shop, mobile or customer ID.
         if ($request->filled('search')) {
@@ -104,13 +103,6 @@ class LeadController extends Controller
             });
         }
 
-        // "none": outlets not yet in an IFE area (the admin dashboard's to-do links here).
-        if ($request->get('ifearea') === 'none') {
-            $lead_detail = $lead_detail->whereNull('ife_area_id');
-        } elseif ($request->get('ifearea') !== NULL) {
-            $keyword = $request->get('ifearea');
-            $lead_detail = $lead_detail->where('ife_area_id', $keyword);
-        }
 
         // Created between the two dates; either end may be left open.
         if ($request->filled('start')) {
@@ -136,14 +128,11 @@ class LeadController extends Controller
                                            ->paginate(10)
                                            ->withQueryString();
 
-        $ifeareas = IfeArea::get();
-
         return Inertia::render('Leads/Index', [
             'leads'    => $lead_detail->through(fn (Leads $lead) => LeadListResource::make($lead)->resolve()),
-            'ifeAreas' => $this->areaOptions($ifeareas),
             'stats'    => $this->leadStats($user),
             'counts'   => $counts,
-            'filters'  => $request->only(['search', 'start', 'end', 'has_customerid', 'ifearea', 'lead_name', 'business_name', 'mobile', 'customer_id']),
+            'filters'  => $request->only(['search', 'start', 'end', 'has_customerid', 'lead_name', 'business_name', 'mobile', 'customer_id']),
         ]);
     }
 
@@ -160,7 +149,6 @@ class LeadController extends Controller
             'total'     => $total,
             'customers' => $customers,
             'prospects' => $total - $customers,
-            'areas'     => Leads::visibleTo($user)->whereNotNull('ife_area_id')->distinct()->count('ife_area_id'),
         ];
     }
 
@@ -199,11 +187,9 @@ class LeadController extends Controller
             $cities = Cities::where('id',0)->get();
         }
 
-        $ifeareas    = IfeArea::orderBy('area','asc')->get();
-
         $customerDetail->loadMissing('tasks.lead', 'tasks.users.user', 'tasks.comments', 'documentUploads.uploadBy');
 
-        return Inertia::render('Leads/Show', $this->formOptions($ifeareas, $states, $cities) + [
+        return Inertia::render('Leads/Show', $this->formOptions($states, $cities) + [
             'lead'           => LeadResource::make($customerDetail)->resolve(),
             'documents'      => DocumentResource::collection($customerDetail->documentUploads)->resolve(),
             'tasks'          => TaskSummaryResource::collection($customerDetail->tasks)->resolve(),
@@ -237,9 +223,8 @@ class LeadController extends Controller
 
         $states      = States::all();
         $cities      = Cities::all();
-        $ifeareas    = IfeArea::get();
 
-        return Inertia::render('Leads/Create', $this->formOptions($ifeareas, $states, $cities) + [
+        return Inertia::render('Leads/Create', $this->formOptions($states, $cities) + [
             'today' => now()->toDateString(),
         ]);
     }
@@ -275,7 +260,6 @@ class LeadController extends Controller
             $lead_detail->state_id          = isset($validatedData['state_id']) ? $validatedData['state_id'] : NULL;
             $lead_detail->city_id           = isset($validatedData['city_id']) ? $validatedData['city_id'] : NULL;
             $lead_detail->postcode          = isset($validatedData['postcode']) ? $validatedData['postcode'] : NULL;
-            $lead_detail->ife_area_id       = isset($validatedData['ifearea']) ? $validatedData['ifearea'] : NULL;
             $lead_detail->remark            = isset($validatedData['remark']) ? $remark : NULL;
 
             if ($error = $this->applyOutletProfile($lead_detail, $validatedData, $request)) {
@@ -331,9 +315,7 @@ class LeadController extends Controller
             return Cities::get();
         });
 
-        $ifeareas    = IfeArea::get();
-
-        return Inertia::render('Leads/Edit', $this->formOptions($ifeareas, $states, $cities) + [
+        return Inertia::render('Leads/Edit', $this->formOptions($states, $cities) + [
             'lead'      => LeadResource::make($customerDetail)->resolve(),
             'documents' => DocumentResource::collection($customerDetail->documentUploads()->with('uploadBy')->get())->resolve(),
             'today'     => now()->toDateString(),
@@ -370,7 +352,6 @@ class LeadController extends Controller
             $lead_detail->state_id          = isset($validatedData['state_id']) ? $validatedData['state_id'] : NULL;
             $lead_detail->city_id           = isset($validatedData['city_id']) ? $validatedData['city_id'] : NULL;
             $lead_detail->postcode          = isset($validatedData['postcode']) ? $validatedData['postcode'] : NULL;
-            $lead_detail->ife_area_id       = isset($validatedData['ifearea']) ? $validatedData['ifearea'] : NULL;
             $lead_detail->remark            = isset($validatedData['remark']) ? $remark : NULL;
 
             if ($error = $this->applyOutletProfile($lead_detail, $validatedData, $request)) {
@@ -502,10 +483,9 @@ class LeadController extends Controller
     /**
      * Dropdown options for the lead form.
      */
-    private function formOptions($ifeareas, $states, $cities): array
+    private function formOptions($states, $cities): array
     {
         return [
-            'ifeAreas'           => $this->areaOptions($ifeareas),
             'states'             => Options::fromCollection($states),
             'cities'             => collect($cities)->map(fn ($city) => [
                 'value'    => $city->id,
@@ -522,17 +502,6 @@ class LeadController extends Controller
         ];
     }
 
-    /**
-     * IFE areas as options, with their descriptions for the area listing.
-     */
-    private function areaOptions($ifeareas): array
-    {
-        return collect($ifeareas)->map(fn (IfeArea $area) => [
-            'value'       => $area->id,
-            'label'       => $area->area,
-            'description' => $area->description,
-        ])->values()->all();
-    }
 
     /**
      * Size band, seats, segment, the outlet's needs and the captured location.

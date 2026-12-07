@@ -33,7 +33,6 @@ class IfeReportResource extends JsonResource
                 : $this->nature_of_business,
             'status'               => $this->status,
             'shop_name'            => $this->shop_name,
-            'ife_area'             => optional($this->area)->area,
             'location'             => $this->location,
             'problem_description'  => $this->problem_description,
             'support_required'     => $this->support_required,

@@ -49,7 +49,6 @@ class User extends Authenticatable
         'form_creation'     => [self::TYPE_ADMIN],
         'form_admin'        => [self::TYPE_ADMIN],
         'manage_product'    => [self::TYPE_ADMIN],
-        'manage_area'       => [self::TYPE_ADMIN],
         'record_order'      => [self::TYPE_ADMIN, self::TYPE_MANAGER, self::TYPE_USER],
         'manage_order'      => [self::TYPE_ADMIN, self::TYPE_MANAGER],
         'system_health'     => [self::TYPE_ADMIN],

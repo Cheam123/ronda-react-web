@@ -27,7 +27,6 @@ class TaskLeadResource extends JsonResource
             'state'             => Helper::getState($this->state_id),
             'city'              => Helper::getCity($this->city_id),
             'postcode'          => $this->postcode,
-            'ife_area'          => optional($this->ifearea)->area,
             'remark'            => $this->remark,
             'created_by'        => optional($this->createdBy)->name,
         ];

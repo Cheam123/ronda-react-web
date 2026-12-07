@@ -84,7 +84,9 @@ class FormRecordService
                   $inner->selectRaw('1')
                         ->from('form_submission_approvals')
                         ->whereColumn('form_submission_approvals.form_submission_id', 'form_submissions.id')
-                        ->whereJsonContains('approver_ids', (int) $user->id);
+                        ->whereJsonContains('approver_ids', (int) $user->id)
+                        // A copy the flow has not reached yet gives no access.
+                        ->where('status', '!=', 'waiting');
               });
         });
     }

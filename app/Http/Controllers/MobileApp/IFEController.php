@@ -5,7 +5,6 @@ namespace App\Http\Controllers\MobileApp;
 use App\Helpers\Helper;
 use App\Http\Controllers\Controller;
 
-use App\Models\IfeArea;
 use App\Models\IFEReport;
 use App\Models\IfeReportDocumentUpload;
 use App\Models\TaskComment;
@@ -51,8 +50,6 @@ class IFEController extends Controller
                     'company_name'          => $ifeReport->company_name,
                     'nature_of_business'    => $ifeReport->nature_of_business,
                     'status'                => $ifeReport->status,
-                    'ife_area_name'         => IfeArea::find($ifeReport->ife_area)->area ?? null,
-                    'ife_area'              => (int)$ifeReport->ife_area,
                     'shop_name'             => $ifeReport->shop_name,
                     'problem_description'   => $ifeReport->problem_description,
                     'require_support'       => $ifeReport->support_required,
@@ -89,7 +86,6 @@ class IFEController extends Controller
 
         try {
             $data          = [];
-            $data['areas'] = Helper::formatForDropdown(IfeArea::all(), 'id', 'area');
 
             if($requireLeadLists === true || $requireLeadLists === 'true' || $requireLeadLists === 1 || $requireLeadLists === '1') {
                 $leadsQuery = Leads::select('id', 'name')->orderBy('name', 'asc');
@@ -148,7 +144,6 @@ class IFEController extends Controller
             'existing_lead_id'      => 'nullable|string',
             'nature_of_business'    => 'nullable|string|max:255',
             'status'                => $request->has('task_id') ? 'nullable|string|max:255' : ($request->has('existing_lead_id') ? 'nullable|string|max:255' : 'required|string|max:255'),
-            'ife_area'              => $request->has('task_id') ? 'nullable|string|max:255' : ($request->has('existing_lead_id') ? 'nullable|string|max:255' : 'required|string|max:255'),
             'shop_name'             => 'nullable|string|max:255',
             'problem_description'   => 'required|string',
             'support_required'      => 'required|string',
@@ -186,7 +181,6 @@ class IFEController extends Controller
                 $IfeReport->company_name          = $existingLead ? ($existingLead->name ?? null) : $validated['company_name'];
                 $IfeReport->nature_of_business    = $existingLead ? ($existingLead->business_category ?? null) : $validated['nature_of_business'];
                 $IfeReport->status                = $existingLead ? ($existingLead->customer_id ? 'Existing Customer' : "New Customer") : $validated['status'];
-                $IfeReport->ife_area              = $existingLead ? ($existingLead->ife_area_id ?? null) : $validated['ife_area'];
                 $IfeReport->shop_name             = $existingLead ? ($existingLead->business_name ?? null) : $validated['shop_name'];
                 $IfeReport->problem_description   = $validated['problem_description'] ?? null;
                 $IfeReport->support_required      = $validated['support_required'] ?? null;

@@ -78,12 +78,6 @@ class TaskController extends Controller
             $all   = $all->where('lead_id', $request->get('lead_id'));
         }
 
-        // The outlet's area (More filters on the manager's Tasks).
-        if ($request->filled('area')) {
-            $area  = $request->get('area');
-            $tasks = $tasks->whereHas('lead', fn ($lead) => $lead->where('ife_area_id', $area));
-            $all   = $all->whereHas('lead', fn ($lead) => $lead->where('ife_area_id', $area));
-        }
 
         // Apply filters
         if (null != $request->get('leadName') || null != $request->get('businessName')) {
@@ -725,7 +719,8 @@ class TaskController extends Controller
         }
 
         // create_task means "create and assign to others". Without it the task
-        // is the user's own: they are its subscriber, checker and owner.
+        // is the user's own: they are its subscriber and checker, and the
+        // managers own it (the assignee never signs off their own task).
         $assigns = $user->can('create_task');
 
         // Only on a lead this user can already see (everyone, for Admin/Manager).
@@ -755,7 +750,7 @@ class TaskController extends Controller
             $validatedData  = $request->validated();
             $subscriber     = $assigns ? User::where('id', $validatedData['subscriber'])->firstOrFail() : $user;
             $subSubscribers = $assigns ? ($validatedData['sub_subscriber'] ?? []) : [];
-            $owners         = $assigns ? ($validatedData['owner'] ?? []) : [$user->id];
+            $owners         = $assigns ? ($validatedData['owner'] ?? []) : Tasks::signOffPeopleFor($user->id);
             $viewers        = $assigns ? ($validatedData['viewer'] ?? []) : [];
 
             $lead = Leads::where('id', $validatedData['lead_id'])->lockForUpdate()->firstOrFail();
@@ -1463,6 +1458,24 @@ class TaskController extends Controller
        
     }
 
+    /**
+     * Turns away a status change the user's place on the task doesn't allow
+     * (Tasks::actionFlagsFor): the app hides these buttons, and this stops
+     * the same request sent by hand, such as the assignee verifying their
+     * own task.
+     */
+    private function refuseUnlessAllowed(Request $request, string $flag)
+    {
+        $user = $request->user();
+        $task = Tasks::with('users')->find($request->input('task_id'));
+
+        if ($user && $task && ($task->actionFlagsFor($user)[$flag] ?? false)) {
+            return null;
+        }
+
+        return $this->response_failed('You can’t do that on this task. The person doing a task can’t sign it off, and the task may have moved on.')->setStatusCode(403);
+    }
+
     public function marked_as_inprogress(Request $request)
     {
         if (!$request->user()->can('manage_task')) {
@@ -1727,6 +1740,10 @@ class TaskController extends Controller
             return $this->response_failed('Unauthenticated.', 401);
         }
 
+        if ($refused = $this->refuseUnlessAllowed($request, 'can_fallback_task')) {
+            return $refused;
+        }
+
         $retryCount = 0;
         $maxRetries = 3;
 
@@ -1808,6 +1825,10 @@ class TaskController extends Controller
             return $this->response_failed('Unauthenticated.', 401);
         }
 
+        if ($refused = $this->refuseUnlessAllowed($request, 'can_verify_task')) {
+            return $refused;
+        }
+
         $retryCount = 0;
         $maxRetries = 3;
 
@@ -1886,6 +1907,10 @@ class TaskController extends Controller
 
         if (!$user) {
             return $this->response_failed('Unauthenticated.', 401);
+        }
+
+        if ($refused = $this->refuseUnlessAllowed($request, 'can_complete_task')) {
+            return $refused;
         }
 
         $retryCount = 0;
@@ -1969,6 +1994,10 @@ class TaskController extends Controller
             return $this->response_failed('Unauthenticated.', 401);
         }
 
+        if ($refused = $this->refuseUnlessAllowed($request, 'can_kiv_task')) {
+            return $refused;
+        }
+
         $retryCount = 0;
         $maxRetries = 3;
 
@@ -2047,6 +2076,10 @@ class TaskController extends Controller
 
         if (!$user) {
             return $this->response_failed('Unauthenticated.', 401);
+        }
+
+        if ($refused = $this->refuseUnlessAllowed($request, 'can_reject_task')) {
+            return $refused;
         }
 
         $retryCount = 0;

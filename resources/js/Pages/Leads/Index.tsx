@@ -2,8 +2,6 @@ import { Link, router } from '@inertiajs/react';
 import clsx from 'clsx';
 import { useEffect, useState, type FormEvent } from 'react';
 import Dropdown from 'react-bootstrap/Dropdown';
-import IfeAreaListButton from '@/Components/areas/IfeAreaListButton';
-import SearchSelect from '@/Components/form/SearchSelect';
 import BulkBar from '@/Components/surface/BulkBar';
 import DateRangeMenu from '@/Components/surface/DateRangeMenu';
 import Initials from '@/Components/surface/Initials';
@@ -16,30 +14,27 @@ import AppLayout from '@/Layouts/AppLayout';
 import { confirm } from '@/lib/dialogs';
 import { formatNumber, pluralize } from '@/lib/format';
 import { formatPhone } from '@/lib/phone';
-import { areaHue, tagClass } from '@/lib/tags';
 import type { Paginated, QueryParams } from '@/types';
-import type { IfeAreaOption, LeadListItem } from '@/types/leads';
+import type { LeadListItem } from '@/types/leads';
 
 /** The has_customerid filter: '' every outlet, Y customers, N prospects. */
 type Kind = '' | 'Y' | 'N';
 
 interface LeadsIndexProps {
     leads: Paginated<LeadListItem>;
-    ifeAreas: IfeAreaOption[];
     /** Every outlet the user can see, whatever the filters. */
-    stats: { total: number; customers: number; prospects: number; areas: number };
+    stats: { total: number; customers: number; prospects: number };
     /** What the other filters leave, per tab. */
     counts: { all: number; customers: number; prospects: number };
     filters: QueryParams;
 }
 
-export default function LeadsIndex({ leads, ifeAreas, stats, counts, filters }: LeadsIndexProps) {
+export default function LeadsIndex({ leads, stats, counts, filters }: LeadsIndexProps) {
     const { can } = useAuth();
     const [selected, setSelected] = useState<number[]>([]);
     const { values, set, apply, reset } = useFilters(route('lead.index'), {
         search: filters.search ?? '',
         has_customerid: filters.has_customerid ?? '',
-        ifearea: filters.ifearea ?? '',
         start: filters.start ?? '',
         end: filters.end ?? '',
     });
@@ -61,9 +56,7 @@ export default function LeadsIndex({ leads, ifeAreas, stats, counts, filters }: 
     const selectable = can('edit_lead') ? leads.data.filter((lead) => lead.deletable) : [];
     const ticking = selectable.length > 0;
     const allTicked = ticking && selectable.every((lead) => selected.includes(lead.id));
-    const filtered = Boolean(
-        filters.search || filters.ifearea || filters.start || filters.end || filters.has_customerid,
-    );
+    const filtered = Boolean(filters.search || filters.start || filters.end || filters.has_customerid);
 
     const toggle = (id: number) =>
         setSelected((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]));
@@ -102,7 +95,7 @@ export default function LeadsIndex({ leads, ifeAreas, stats, counts, filters }: 
         { value: 'Y', label: 'Customers', count: counts.customers },
         { value: 'N', label: 'Prospects', count: counts.prospects },
     ];
-    const columns = ticking ? 9 : 8;
+    const columns = ticking ? 8 : 7;
 
     return (
         <AppLayout title="Outlets">
@@ -115,7 +108,6 @@ export default function LeadsIndex({ leads, ifeAreas, stats, counts, filters }: 
                             All outlets
                         </h2>
                         <div className="rd-list__actions">
-                            <IfeAreaListButton areas={ifeAreas} label="IFE areas" surface />
                             {can('create_lead') && (
                                 <Link href={route('lead.create')} className="rd-btn rd-btn--primary rd-btn--lg">
                                     <i className="mdi mdi-plus" aria-hidden="true" />
@@ -137,10 +129,6 @@ export default function LeadsIndex({ leads, ifeAreas, stats, counts, filters }: 
                         <div className="rd-stat rd-stat--serious">
                             <span className="rd-stat__label">Prospects</span>
                             <span className="rd-stat__value">{formatNumber(stats.prospects)}</span>
-                        </div>
-                        <div className="rd-stat rd-stat--violet">
-                            <span className="rd-stat__label">IFE areas covered</span>
-                            <span className="rd-stat__value">{formatNumber(stats.areas)}</span>
                         </div>
                     </div>
 
@@ -178,14 +166,6 @@ export default function LeadsIndex({ leads, ifeAreas, stats, counts, filters }: 
                                     />
                                 </label>
                             </form>
-                            <SearchSelect
-                                compact
-                                ariaLabel="IFE area"
-                                options={[{ value: '', label: 'All areas' }, ...ifeAreas]}
-                                clearable={false}
-                                value={values.ifearea}
-                                onChange={(value) => choose('ifearea', value)}
-                            />
                             <DateRangeMenu
                                 label="Created"
                                 start={values.start}
@@ -219,7 +199,6 @@ export default function LeadsIndex({ leads, ifeAreas, stats, counts, filters }: 
                                         Customer ID
                                     </th>
                                     <th scope="col">Status</th>
-                                    <th scope="col">IFE area</th>
                                     <th scope="col">Assigned to</th>
                                     <th scope="col" className="lead-table__wide-only">
                                         Mobile
@@ -357,13 +336,6 @@ function LeadRow({ lead, selectable, ticked, onToggle, onDelete }: LeadRowProps)
                         <span className="rd-dot" />
                         Prospect
                     </span>
-                )}
-            </td>
-            <td data-label="IFE area" className={lead.ife_area ? undefined : 'is-empty'}>
-                {lead.ife_area ? (
-                    <span className={tagClass(areaHue(lead.ife_area_id))}>{lead.ife_area}</span>
-                ) : (
-                    <Dash />
                 )}
             </td>
             <td data-label="Assigned to" className={lead.assignee ? undefined : 'is-empty'}>

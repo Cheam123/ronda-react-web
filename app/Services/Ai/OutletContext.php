@@ -40,7 +40,7 @@ class OutletContext
     public function facts(Leads $lead, ?Carbon $now = null): array
     {
         $now = $now ? $now->copy() : Carbon::now();
-        $lead->loadMissing('ifearea', 'assignee:id,name');
+        $lead->loadMissing('assignee:id,name');
 
         $visits = IFEReport::where('lead_id', $lead->id)
             ->with('createdBy:id,name')
@@ -98,7 +98,6 @@ class OutletContext
             'segment'        => Leads::segmentLabel($lead->segment),
             'size_band'      => Leads::sizeBandLabel($lead->size_band),
             'seats'          => $lead->seats,
-            'area'           => optional($lead->ifearea)->area,
             'received_on'    => $lead->receiving_date ? Carbon::parse($lead->receiving_date)->format('j M Y') : null,
             'assigned_to'    => optional($lead->assignee)->name,
             'remark'         => $lead->remark,

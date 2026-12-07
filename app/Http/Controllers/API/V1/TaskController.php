@@ -22,7 +22,6 @@ use App\Models\TaskHistory;
 use App\Models\TaskComment;
 use App\Models\DocumentUpload;
 use App\Models\Notification;
-use App\Models\IfeArea;
 use App\Models\IFEReport;
 use App\Models\IfeReportDocumentUpload;
 
@@ -85,7 +84,6 @@ class TaskController extends Controller
             fn ($query) => $query->whereIn('status', TaskRisk::OPEN_STATUSES),
             fn ($query) => $query->where('status', $status)
         );
-        $ifeareas = IfeArea::orderBy('area','asc')->get();
 
         $queryString = $request->getQueryString();
 
@@ -202,17 +200,6 @@ class TaskController extends Controller
             });
         }
 
-        if (null != $request->get('filter_ifearea')) {
-            $keyword = $request->get('filter_ifearea');
-
-            $tasks = $tasks->whereHas('lead', function ($query) use ($keyword) {
-                $query->where('ife_area_id', $keyword);
-            });
-
-            $all = $all->whereHas('lead', function ($query) use ($keyword) {
-                $query->where('ife_area_id', $keyword);
-            });
-        }
 
         if (null !== $request->get('filter_source')) {
             $keyword = $request->get('filter_source');
@@ -493,7 +480,7 @@ class TaskController extends Controller
         // needs a plain list, with what every row and its dialogs show.
         $tasks->withQueryString();
         $tasks->setCollection($tasks->getCollection()->values()->loadMissing([
-            'lead.ifearea', 'comments.submitBy', 'comments.documentUploads', 'comments.ifeReport.documentUploads',
+            'lead', 'comments.submitBy', 'comments.documentUploads', 'comments.ifeReport.documentUploads',
         ]));
 
         return Inertia::render('Tasks/Index', [
@@ -506,7 +493,6 @@ class TaskController extends Controller
             ],
             'users'              => Options::fromCollection($users),
             'leadNames'          => array_values($leadNameOptions),
-            'ifeAreas'           => $this->areaOptions($ifeareas),
             'sources'            => Options::fromMap(Helper::getLeadSourceListing()),
             // The old filter listed four categories by hand, two of them stale.
             'businessCategories' => Options::fromMap(Helper::getBusinessCategoryListing()),
@@ -575,8 +561,9 @@ class TaskController extends Controller
         }
 
         // create_task means "create and assign to others". Without it the task
-        // is the user's own: they are its subscriber, checker and owner, and
-        // it may only go on a lead they can already see.
+        // is the user's own: they are its subscriber and checker, the managers
+        // own it (the assignee never signs off their own task), and it may
+        // only go on a lead they can already see.
         $assigns = $user->can('create_task');
         Leads::visibleTo($user)->findOrFail($request->input('lead_id'));
 
@@ -590,7 +577,7 @@ class TaskController extends Controller
                 $validatedData  = $request->validated();
                 $subscriber     = $assigns ? User::where('id',$validatedData['subscriber'])->first() : $user;
                 $subSubscribers = $assigns ? ($validatedData['sub_subscriber'] ?? []) : [];
-                $owners         = $assigns ? ($validatedData['owner'] ?? []) : [$user->id];
+                $owners         = $assigns ? ($validatedData['owner'] ?? []) : Tasks::signOffPeopleFor($user->id);
                 $viewers        = $assigns ? ($validatedData['viewer'] ?? []) : [];
 
                 $lead            = Leads::where('id',$validatedData['lead_id'])->lockForUpdate()->first();
@@ -1315,6 +1302,10 @@ class TaskController extends Controller
             return Inertia::render('Errors/CustomError', compact('response'));
         }
 
+        if ($refused = $this->refuseUnlessAllowed($request, 'can_fallback_task')) {
+            return $refused;
+        }
+
         $retryCount = 0;
         $maxRetries = 3;
 
@@ -1449,6 +1440,10 @@ class TaskController extends Controller
             return Inertia::render('Errors/CustomError', compact('response'));
         }
 
+        if ($refused = $this->refuseUnlessAllowed($request, 'can_verify_task')) {
+            return $refused;
+        }
+
         $retryCount = 0;
         $maxRetries = 3;
 
@@ -1529,6 +1524,10 @@ class TaskController extends Controller
             return Inertia::render('Errors/CustomError', compact('response'));
         }
 
+        if ($refused = $this->refuseUnlessAllowed($request, 'can_complete_task')) {
+            return $refused;
+        }
+
         $retryCount = 0;
         $maxRetries = 3;
 
@@ -1607,6 +1606,10 @@ class TaskController extends Controller
             $response['message'][0] = trans('translation.access_error_msg');
             $response['message'][1] = trans('translation.check_with_ur_superior');
             return Inertia::render('Errors/CustomError', compact('response'));
+        }
+
+        if ($refused = $this->refuseUnlessAllowed($request, 'can_kiv_task')) {
+            return $refused;
         }
 
         $retryCount = 0;
@@ -1767,6 +1770,10 @@ class TaskController extends Controller
             $response['message'][0] = trans('translation.access_error_msg');
             $response['message'][1] = trans('translation.check_with_ur_superior');
             return Inertia::render('Errors/CustomError', compact('response'));
+        }
+
+        if ($refused = $this->refuseUnlessAllowed($request, 'can_reject_task')) {
+            return $refused;
         }
 
         $retryCount = 0;
@@ -2164,6 +2171,22 @@ class TaskController extends Controller
      * The status actions the edit page offers: the checker's and owner's
      * steps only, so no Accept, and Done only for an owner.
      */
+    /**
+     * Turns away a status change the user's place on the task doesn't allow
+     * (Tasks::actionFlagsFor): the menu hides these, and this stops the same
+     * request sent by hand, such as the assignee verifying their own task.
+     */
+    private function refuseUnlessAllowed(Request $request, string $flag)
+    {
+        $task = Tasks::with('users')->find($request->input('task_id'));
+
+        if ($task && ($task->actionFlagsFor(Auth::guard('web')->user())[$flag] ?? false)) {
+            return null;
+        }
+
+        return redirect()->back()->with('error', 'You can’t do that on this task. The person doing a task can’t sign it off, and the task may have moved on.');
+    }
+
     private function editActionFlags(Tasks $task, User $user): array
     {
         $isOwner = $task->users->where('role', 4)->where('user_id', $user->id)->isNotEmpty();
@@ -2174,17 +2197,6 @@ class TaskController extends Controller
         ]);
     }
 
-    /**
-     * IFE areas as options, with their descriptions for the area listing.
-     */
-    private function areaOptions($ifeareas): array
-    {
-        return collect($ifeareas)->map(fn (IfeArea $area) => [
-            'value'       => $area->id,
-            'label'       => $area->area,
-            'description' => $area->description,
-        ])->values()->all();
-    }
 
     public function upload(Request $request, $task_id)
     {

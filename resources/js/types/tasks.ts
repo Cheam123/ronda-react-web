@@ -72,7 +72,6 @@ export interface TaskListItem {
         mobile: string | null;
         customer_id: string | null;
         business_name: string | null;
-        ife_area: string | null;
         source: string | null;
     };
     subscriber: {
@@ -107,7 +106,6 @@ export interface TaskLead {
     state: string | null;
     city: string | null;
     postcode: string | null;
-    ife_area: string | null;
     remark: string | null;
     created_by: string | null;
 }

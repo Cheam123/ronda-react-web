@@ -2,7 +2,6 @@ import { Link } from '@inertiajs/react';
 import clsx from 'clsx';
 import { useState } from 'react';
 import Initials from '@/Components/surface/Initials';
-import { areaHue, tagClass } from '@/lib/tags';
 import type { RoundStop, TodaysRound as Round } from '../types';
 
 /** Outlets shown before "Show all". */
@@ -78,9 +77,6 @@ export default function TodaysRound({ round, canOrder, className }: TodaysRoundP
                                     <Link href={route('lead.view', stop.lead_id)} className="dash-round__name">
                                         {stop.name}
                                     </Link>
-                                    {stop.area && (
-                                        <span className={tagClass(areaHue(stop.area.id))}>{stop.area.label}</span>
-                                    )}
                                 </div>
                                 <span
                                     className={clsx(

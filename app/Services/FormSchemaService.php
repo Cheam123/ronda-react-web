@@ -801,7 +801,8 @@ class FormSchemaService
         }
 
         $participantRows = $submission->approvals
-            ->filter(fn ($row) => in_array((int) $viewer->id, array_map('intval', $row->approver_ids ?? []), true));
+            ->filter(fn ($row) => !$row->isHeldCopy()
+                && in_array((int) $viewer->id, array_map('intval', $row->approver_ids ?? []), true));
 
         if ($participantRows->isEmpty()) {
             return $viewer->can('form_admin') ? $full('read') : $full('hidden');

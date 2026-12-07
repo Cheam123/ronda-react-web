@@ -70,9 +70,6 @@ Route::prefix('product')->group(__DIR__ . '/api/product.php');
 # Drinks (recipes made from catalogue products)
 Route::prefix('recipe')->group(__DIR__ . '/api/recipe.php');
 
-# IFE Area Group
-Route::prefix('area')->group(__DIR__ . '/api/area.php');
-
 # System health (admins): CloudWatch alarms and metrics, failed jobs, recent
 # log errors. Refresh is limited per admin in the controller.
 Route::middleware('auth')->prefix('system-health')->group(function () {

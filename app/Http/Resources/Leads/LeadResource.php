@@ -29,7 +29,6 @@ class LeadResource extends JsonResource
             'state_id'          => $this->state_id,
             'city_id'           => $this->city_id,
             'postcode'          => $this->postcode,
-            'ife_area_id'       => $this->ife_area_id,
             'size_band'         => $this->size_band,
             'seats'             => $this->seats,
             'segment'           => $this->segment,

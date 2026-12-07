@@ -8,7 +8,7 @@ import AppLayout from '@/Layouts/AppLayout';
 import { money, pluralize } from '@/lib/format';
 import type { PageProps } from '@/types';
 import AdminTodo from './Partials/AdminTodo';
-import { ActivityFeed, AreaCoverage } from './Partials/AdminPanels';
+import { ActivityFeed } from './Partials/AdminPanels';
 import DashboardTabs from './Partials/DashboardTabs';
 import KpiTile from './Partials/KpiTile';
 import SalesPanel from './Partials/SalesPanel';
@@ -196,9 +196,8 @@ export default function AdminDashboard({ summary, teamRisks }: AdminDashboardPro
                         />
                     </section>
 
-                    <SalesPanel sales={sales} currency={currency} />
+                    <SalesPanel sales={sales} currency={currency} className="rd-span-7" />
                     <ActivityFeed activity={summary.activity} currency={currency} />
-                    <AreaCoverage areas={summary.areas} />
                 </div>
             </SurfacePage>
         </AppLayout>

@@ -64,6 +64,13 @@ export default function TaskFields({
     const readOnly = mode === 'view';
     const editing = mode !== 'create';
     const update = <K extends keyof TaskFormData>(key: K, value: TaskFormData[K]) => setData?.(key, value);
+    // The person doing the task only does it: they never help on it or sign it off.
+    const others = people.filter((person) => String(person.value) !== data.subscriber);
+    const assign = (value: string) => {
+        update('subscriber', value);
+        update('owner', data.owner.filter((id) => id !== value));
+        update('sub_subscriber', data.sub_subscriber.filter((id) => id !== value));
+    };
 
     return (
         <>
@@ -84,18 +91,19 @@ export default function TaskFields({
                                     placeholder="Choose a person"
                                     invalid={!!errors.subscriber}
                                     value={data.subscriber}
-                                    onChange={(value) => update('subscriber', value)}
+                                    onChange={assign}
                                 />
                             ) : (
                                 <TextInput id="subscriber" large value={names?.subscriber ?? ''} readOnly />
                             )}
                         </Field>
-                        <Field label="Helping" htmlFor="sub_subscriber">
+                        <Field label="Helping" htmlFor="sub_subscriber" error={errors.sub_subscriber}>
                             <MultiSearchSelect
                                 id="sub_subscriber"
-                                options={people}
+                                options={others}
                                 placeholder={readOnly ? '—' : 'Anyone helping'}
                                 disabled={readOnly}
+                                invalid={!!errors.sub_subscriber}
                                 value={data.sub_subscriber}
                                 onChange={(values) => update('sub_subscriber', values)}
                             />
@@ -110,12 +118,12 @@ export default function TaskFields({
                             hint={
                                 readOnly
                                     ? undefined
-                                    : 'They complete it at the end, and can reject it or keep it in view.'
+                                    : 'They sign it off at the end, and can reject it or keep it in view. Never the person doing it.'
                             }
                         >
                             <MultiSearchSelect
                                 id="owner"
-                                options={people}
+                                options={others}
                                 placeholder={readOnly ? '—' : 'Who it answers to'}
                                 disabled={readOnly}
                                 invalid={!!errors.owner}

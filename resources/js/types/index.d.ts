@@ -16,7 +16,6 @@ export type Ability =
     | 'form_creation'
     | 'form_admin'
     | 'manage_product'
-    | 'manage_area'
     | 'record_order'
     | 'manage_order'
     | 'system_health';

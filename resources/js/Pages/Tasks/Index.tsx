@@ -1,6 +1,5 @@
 import { Link } from '@inertiajs/react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import IfeAreaListButton from '@/Components/areas/IfeAreaListButton';
 import SearchSelect from '@/Components/form/SearchSelect';
 import DateRangeMenu from '@/Components/surface/DateRangeMenu';
 import PageHeader from '@/Components/surface/PageHeader';
@@ -112,7 +111,6 @@ export default function TasksIndex({ tasks, statusCounts, riskCounts, filters, .
                     title="Tasks"
                     actions={
                         <>
-                            <IfeAreaListButton areas={options.ifeAreas} label="IFE area codes" surface />
                             {can('add_task') && (
                                 <Link href={route('tasks.create')} className="rd-btn rd-btn--primary rd-btn--lg">
                                     <i className="mdi mdi-plus" aria-hidden="true" />

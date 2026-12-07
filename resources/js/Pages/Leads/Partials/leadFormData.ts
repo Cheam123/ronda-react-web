@@ -19,7 +19,6 @@ export function leadFormData(lead: Lead | null, today: string): LeadFormData {
         state_id: text(lead?.state_id),
         city_id: text(lead?.city_id),
         postcode: text(lead?.postcode),
-        ifearea: text(lead?.ife_area_id),
         size_band: text(lead?.size_band),
         seats: text(lead?.seats),
         segment: text(lead?.segment),

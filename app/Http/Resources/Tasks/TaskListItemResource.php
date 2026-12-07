@@ -51,7 +51,6 @@ class TaskListItemResource extends JsonResource
                 'mobile'        => optional($this->lead)->mobile,
                 'customer_id'   => optional($this->lead)->customer_id,
                 'business_name' => optional($this->lead)->business_name,
-                'ife_area'      => optional(optional($this->lead)->ifearea)->area,
                 'source'        => Helper::getLeadSource(optional($this->lead)->source),
             ],
             'subscriber'   => $subscriber ? [

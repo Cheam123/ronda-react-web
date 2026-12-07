@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\IFEReport;
-use App\Models\IfeArea;
 use App\Models\Leads;
 use App\Models\Order;
 use App\Models\OrderLine;
@@ -37,8 +36,6 @@ class DemoDataSeeder extends Seeder
     public function run()
     {
         mt_srand(20260928);
-
-        $this->call(IfeAreaSeeder::class);
 
         DB::transaction(function () {
             $products = $this->products();
@@ -132,8 +129,6 @@ class DemoDataSeeder extends Seeder
      */
     private function outlets(array $reps, User $manager): array
     {
-        $areas = IfeArea::orderBy('id')->pluck('id')->all();
-
         $rows = [
             // name, shop, category, segment, size, seats, customer?
             ['Kopi Kita Sdn Bhd',        'Kopi Kita Bangsar',       2, 'mid_range', 'small',  24, true],
@@ -175,7 +170,6 @@ class DemoDataSeeder extends Seeder
                 'business_category' => $category,
                 'source'            => 99,
                 'mobile'            => sprintf('6011%07d', 2000000 + $i),
-                'ife_area_id'       => $areas ? $areas[$i % count($areas)] : null,
                 'size_band'         => $size,
                 'seats'             => $seats ?: null,
                 'segment'           => $segment,
@@ -290,7 +284,6 @@ class DemoDataSeeder extends Seeder
                 'shop_name'           => $lead->business_name,
                 'nature_of_business'  => $lead->business_category,
                 'status'              => $lead->customer_id ? 'Existing Customer' : 'New Customer',
-                'ife_area'            => $lead->ife_area_id,
                 'problem_description' => $notes[$i % count($notes)],
                 'support_required'    => $i % 4 === 0 ? 'Yes' : 'N/A',
                 'pic_name'            => 'Outlet manager',

@@ -113,9 +113,6 @@ class LeadController extends Controller
                 ->orWhere('customer_id', 'like', "%{$keyword}%"));
         }
 
-        // The outlet's area (the manager's area filter).
-        $query->when($request->input('area'), fn ($q, $area) => $q->where('ife_area_id', $area));
-
         // Counts for the chips (All, Customers, Prospects), before the kind
         // filter narrows the list.
         $counts = [

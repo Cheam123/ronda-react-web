@@ -52,6 +52,14 @@ class FirebaseService
         return [];
     }
 
+    // FCM v1 takes only strings in data and rejects the whole message
+    // otherwise (a deleted task sends type and id as null): drop the nulls
+    // and turn everything else into a string.
+    $data = array_map(
+      fn ($value) => is_scalar($value) ? (string) $value : json_encode($value),
+      array_filter($data, fn ($value) => $value !== null)
+    );
+
     $accessToken = $this->getAccessToken();
 
     $url = sprintf(
@@ -91,14 +99,66 @@ class FirebaseService
       ->post($url, $payload);
 
     if ($response->failed()) {
-      \Log::error('FCM v1 sendToDevice failed', [
-        'status' => $response->status(),
-        'body' => $response->body(),
-      ]);
+      if ($this->tokenIsDead($response->json() ?? [])) {
+        // The phone's token no longer works (app removed or reinstalled,
+        // data cleared, or the token came from another Firebase project).
+        // That's normal, so clear it instead of raising an error: the phone
+        // sends a new token the next time the app opens.
+        $cleared = User::where('fcm_token', $token)->update(['fcm_token' => null]);
+        \Log::warning('FCM token no longer valid, cleared', [
+          'status' => $response->status(),
+          'users_cleared' => $cleared,
+          'error_code' => $this->errorCode($response->json() ?? []),
+        ]);
+      } else {
+        \Log::error('FCM v1 sendToDevice failed', [
+          'status' => $response->status(),
+          'user_id' => $user?->id,
+          'body' => $response->body(),
+        ]);
+      }
     }
 
     // Successful response looks like: { "name": "projects/xxx/messages/0:123456..." } :contentReference[oaicite:3]{index=3}
     return $response->json() ?? [];
+  }
+
+  /** FCM v1's errorCode (UNREGISTERED, SENDER_ID_MISMATCH, ...), if it sent one. */
+  protected function errorCode(array $json): ?string
+  {
+    foreach ($json['error']['details'] ?? [] as $detail) {
+      if (isset($detail['errorCode'])) {
+        return $detail['errorCode'];
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * True when FCM says the token itself is no good: UNREGISTERED (404),
+   * SENDER_ID_MISMATCH (403), or INVALID_ARGUMENT that names message.token.
+   * Other INVALID_ARGUMENTs point at a bug in our payload, so they stay errors.
+   */
+  protected function tokenIsDead(array $json): bool
+  {
+    $code = $this->errorCode($json);
+
+    if (in_array($code, ['UNREGISTERED', 'SENDER_ID_MISMATCH'], true)) {
+      return true;
+    }
+
+    if ($code === 'INVALID_ARGUMENT') {
+      foreach ($json['error']['details'] ?? [] as $detail) {
+        foreach ($detail['fieldViolations'] ?? [] as $violation) {
+          if (($violation['field'] ?? null) === 'message.token') {
+            return true;
+          }
+        }
+      }
+    }
+
+    return false;
   }
 
 }

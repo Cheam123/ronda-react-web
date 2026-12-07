@@ -70,7 +70,6 @@ export default function TaskLeadDetails({ lead }: { lead: TaskLead }) {
                 <Fact label="Email">{lead.email && <a href={`mailto:${lead.email}`}>{lead.email}</a>}</Fact>
                 <Fact label="Category">{lead.business_category}</Fact>
                 <Fact label="Source">{lead.source}</Fact>
-                <Fact label="IFE area">{lead.ife_area}</Fact>
                 <Fact label="Address">
                     {(lead.address || place || lead.state) && (
                         <span className="lead-where">

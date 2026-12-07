@@ -19,7 +19,6 @@ class IFEReport extends Model
         'company_name',
         'nature_of_business',
         'status',
-        'ife_area',
         'shop_name',
         'problem_description',
         'support_required',
@@ -52,11 +51,6 @@ class IFEReport extends Model
     public function documentUploads()
     {
         return $this->hasMany(IfeReportDocumentUpload::class, 'ife_report_id');
-    }
-
-    public function area()
-    {
-        return $this->belongsTo(IfeArea::class, 'ife_area');
     }
 
     public function task()

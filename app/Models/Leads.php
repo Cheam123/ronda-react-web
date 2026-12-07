@@ -81,7 +81,6 @@ class Leads extends Model
         'city_id',
         'state_id',
         'postcode',
-        'ife_area_id',
         'latitude',
         'longitude',
         'location_accuracy',
@@ -226,11 +225,6 @@ class Leads extends Model
         return $this->belongsTo(States::class, 'state_id', 'id');
     }
     
-    public function ifearea()
-    {
-        return $this->belongsTo(IfeArea::class, 'ife_area_id', 'id');
-    }
-
     /**
      * Admins and Managers see every lead; a normal User sees the leads they
      * created or that are assigned to them.

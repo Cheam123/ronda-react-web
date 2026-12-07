@@ -200,6 +200,9 @@ class Tasks extends Model
     public function actionFlagsFor(User $user)
     {
         $hasRole = fn (array $roles) => $this->users->whereIn('role', $roles)->where('user_id', $user->id)->isNotEmpty();
+        // The person doing the task never signs it off, even where they are
+        // also its checker (they made it) or an owner from before that rule.
+        $signsOff = fn (array $roles) => !$hasRole([2]) && $hasRole($roles);
 
         return [
             'can_accept_task'   => $this->status == 1 && $hasRole([2, 6]),
@@ -207,12 +210,31 @@ class Tasks extends Model
             // available while a task was On Hold (status 8) is now offered at In Progress (status 2).
             'can_hold_task'     => false,
             'can_done_task'     => $this->status == 2 && $hasRole([2, 6, 4]),
-            'can_verify_task'   => $this->status == 3 && $hasRole([3, 4]),
-            'can_fallback_task' => ($this->status == 3 && $hasRole([3, 4])) || ($this->status == 2 && $hasRole([4])),
-            'can_complete_task' => $this->status == 4 && $hasRole([4]),
-            'can_reject_task'   => $this->status == 2 && $hasRole([4]),
-            'can_kiv_task'      => $this->status == 2 && $hasRole([4]),
+            'can_verify_task'   => $this->status == 3 && $signsOff([3, 4]),
+            'can_fallback_task' => ($this->status == 3 && $signsOff([3, 4])) || ($this->status == 2 && $signsOff([4])),
+            'can_complete_task' => $this->status == 4 && $signsOff([4]),
+            'can_reject_task'   => $this->status == 2 && $signsOff([4]),
+            'can_kiv_task'      => $this->status == 2 && $signsOff([4]),
         ];
+    }
+
+    /**
+     * Who owns a task its assignee made for themselves, since the assignee
+     * never signs off their own task: every active manager, or every active
+     * admin where there is no manager. Never the assignee.
+     *
+     * @return int[]
+     */
+    public static function signOffPeopleFor(int $assigneeId): array
+    {
+        foreach ([User::TYPE_MANAGER, User::TYPE_ADMIN] as $type) {
+            $ids = User::where('type', $type)->where('status', 1)->where('id', '!=', $assigneeId)->pluck('id')->all();
+            if ($ids) {
+                return $ids;
+            }
+        }
+
+        return [];
     }
 
     /**

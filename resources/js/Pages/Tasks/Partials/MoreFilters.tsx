@@ -124,15 +124,6 @@ export default function MoreFilters({ show, onHide, values, options, onApply }: 
                                     onChange={(event) => set('filter_cid', event.target.value)}
                                 />
                             </Field>
-                            <Field label="IFE area" htmlFor="filter_ifearea">
-                                <SearchSelect
-                                    id="filter_ifearea"
-                                    options={options.ifeAreas}
-                                    placeholder="Any area"
-                                    value={draft.filter_ifearea}
-                                    onChange={(value) => set('filter_ifearea', value)}
-                                />
-                            </Field>
                             <Field label="Source" htmlFor="filter_source">
                                 <SearchSelect
                                     id="filter_source"

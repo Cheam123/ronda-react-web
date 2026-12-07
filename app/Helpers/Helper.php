@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Models\States;
 use App\Models\Cities;
 use App\Models\Leads;
-use App\Models\IfeArea;
 use Carbon\Carbon;
 
 use Illuminate\Support\Facades\Auth;
@@ -635,16 +634,12 @@ class Helper
                         </div>
                     </div>';
 
-        $html .= '  <!-- Location & Area Section -->
+        $html .= '  <!-- Location Section -->
                     <div style="border: 1px solid #E5E5EA; margin-bottom: 10px; border-radius: 12px; overflow: hidden;">
                         <div style="background-color: #F2F2F7; padding: 14px; border-bottom: 1px solid #E5E5EA;">
-                            <strong style="color: #1C1C1E; font-size: 12px;">📍 Location & Area</strong>
+                            <strong style="color: #1C1C1E; font-size: 12px;">📍 Location</strong>
                         </div>
                         <div style="padding: 10px;">
-                            <div style="padding-bottom: 12px;">
-                                <div style="font-weight: 600; font-size: 11px; line-height: 1.5;"><u><span style="color:#c0392b;">IFE Area:</span></u></div>
-                                <div style="font-weight: 500; line-height: 1.5; padding-left: 8pt;">' . htmlspecialchars(IfeArea::find($ifeReport->ife_area)->area ?? null) . '</div>
-                            </div>
                             <div style="padding-bottom: 12px;">
                                 <div style="font-weight: 600; font-size: 11px; line-height: 1.5;"><u><span style="color:#c0392b;">Location:</span></u></div>
                                 <div style="font-weight: 500; line-height: 1.5; padding-left: 8pt;">' . htmlspecialchars($ifeReport->location) . '</div>

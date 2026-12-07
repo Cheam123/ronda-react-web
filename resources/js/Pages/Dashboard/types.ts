@@ -113,8 +113,6 @@ export interface AdminSummary {
         total: number;
         customers: number;
         new_month: number;
-        without_area: number;
-        without_area_names: string[];
     };
     /** Active users. */
     users: {
@@ -132,7 +130,6 @@ export interface AdminSummary {
         oldest_label: string | null;
     };
     stale_products: string[];
-    areas: AreaCoverage[];
     activity: ActivityEvent[];
     /** Scheduled jobs that should have run by now and haven't. */
     missed_jobs: MissedJob[];
@@ -165,13 +162,6 @@ export interface TopProduct {
     value: number;
 }
 
-export interface AreaCoverage {
-    id: number;
-    name: string;
-    outlets: number;
-    reports_month: number;
-}
-
 export interface ActivityEvent {
     at: string;
     when: string;
@@ -192,7 +182,6 @@ export interface RoundStop {
     lead_id: number;
     name: string;
     customer: boolean;
-    area: { id: number; label: string } | null;
     /** The follow-up date the last visit report set (YYYY-MM-DD). */
     due_date: string;
     /** "2 Dec" */

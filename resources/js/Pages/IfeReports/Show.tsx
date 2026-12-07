@@ -26,7 +26,6 @@ interface IfeReport {
     nature_of_business: string | null;
     status: string | null;
     shop_name: string | null;
-    ife_area: string | null;
     location: string | null;
     problem_description: string | null;
     support_required: string | null;
@@ -123,7 +122,6 @@ export default function ShowIfeReport({ report, filters }: ShowIfeReportProps) {
                     meta={
                         <>
                             {report.status && <span className="rd-chip">{report.status}</span>}
-                            {report.ife_area && <span className="rd-tag">{report.ife_area}</span>}
                             <span>
                                 {report.salesperson ? `By ${report.salesperson}, ` : ''}
                                 {report.created_at}

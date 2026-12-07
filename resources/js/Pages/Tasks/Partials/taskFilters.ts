@@ -1,6 +1,5 @@
 import { describeRange } from '@/Components/surface/DateRangeMenu';
 import type { SelectOption } from '@/types';
-import type { IfeAreaOption } from '@/types/leads';
 import type { TaskFilters } from '@/types/tasks';
 
 /** The people filters in "More filters": [key, label]. Assigned to sits on the toolbar. */
@@ -28,7 +27,6 @@ export const DATE_RANGES = [
 const MORE_KEYS = [
     ...PEOPLE_FILTERS.map(([key]) => key),
     'filter_cid',
-    'filter_ifearea',
     'filter_source',
     'filter_business_category',
     'filter_withsales',
@@ -95,7 +93,6 @@ export const NO_FILTERS: Partial<TaskFilterValues> = {
 export interface TaskFilterOptions {
     users: SelectOption<number>[];
     leadNames: string[];
-    ifeAreas: IfeAreaOption[];
     sources: SelectOption[];
     businessCategories: SelectOption[];
 }
@@ -130,13 +127,6 @@ export function filterChips(values: TaskFilterValues, options: TaskFilterOptions
 
     if (values.filter_cid) {
         chips.push({ key: 'filter_cid', label: `Customer ID: ${values.filter_cid}`, clear: { filter_cid: '' } });
-    }
-    if (values.filter_ifearea) {
-        chips.push({
-            key: 'filter_ifearea',
-            label: `IFE area: ${labelOf(options.ifeAreas, values.filter_ifearea)}`,
-            clear: { filter_ifearea: '' },
-        });
     }
     if (values.filter_source) {
         chips.push({

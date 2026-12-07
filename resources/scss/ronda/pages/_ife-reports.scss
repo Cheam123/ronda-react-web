@@ -56,7 +56,7 @@
             display: grid;
             grid-template-areas:
                 "outlet outlet actions"
-                "area by by"
+                "by by by"
                 "filed filed filed"
                 "location location location"
                 "task task task";
@@ -87,10 +87,6 @@
         .rd-col-actions {
             grid-area: actions;
             margin-right: -8px;
-        }
-
-        .ife-table__area {
-            grid-area: area;
         }
 
         .ife-table__by {

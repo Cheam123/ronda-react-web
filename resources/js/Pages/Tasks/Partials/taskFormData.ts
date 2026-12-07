@@ -42,10 +42,15 @@ export function blankTaskFormData(today: string): TaskFormData {
 
 /** An existing task's current values. */
 export function taskFormData(task: TaskDetail): TaskFormData {
+    // A task saved before the assignee was kept off Owners and Helping drops
+    // them here, so saving it doesn't trip that rule over a hidden choice.
+    const subscriber = text(task.people.subscriber);
+    const notAssignee = (values: number[]) => ids(values).filter((id) => id !== subscriber);
+
     return {
-        subscriber: text(task.people.subscriber),
-        sub_subscriber: ids(task.people.sub_subscribers),
-        owner: ids(task.people.owners),
+        subscriber,
+        sub_subscriber: notAssignee(task.people.sub_subscribers),
+        owner: notAssignee(task.people.owners),
         viewer: ids(task.people.viewers),
         alertind: text(task.alert),
         title: task.title,

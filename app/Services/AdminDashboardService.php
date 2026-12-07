@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\DailyDigest;
 use App\Models\FormSubmission;
-use App\Models\IfeArea;
 use App\Models\IFEReport;
 use App\Models\Leads;
 use App\Models\Order;
@@ -46,7 +45,6 @@ class AdminDashboardService
             'users'          => $this->users(),
             'approvals'      => $this->approvals($now),
             'stale_products' => Product::stale($now)->orderBy('name')->pluck('name')->all(),
-            'areas'          => $this->areas($now),
             'activity'       => $this->activity(self::ACTIVITY_LIMIT),
             'missed_jobs'    => $this->missedJobs($now),
         ];
@@ -130,16 +128,11 @@ class AdminDashboardService
     private function outlets(Carbon $now): array
     {
         $isCustomer = fn ($query) => $query->whereNotNull('customer_id')->where('customer_id', '!=', '');
-        $noArea     = Leads::whereNull('ife_area_id');
 
         return [
             'total'        => Leads::count(),
             'customers'    => Leads::where($isCustomer)->count(),
             'new_month'    => Leads::where('created_at', '>=', $now->copy()->startOfMonth())->count(),
-            'without_area' => (clone $noArea)->count(),
-            'without_area_names' => (clone $noArea)->orderBy('business_name')->take(2)->get(['name', 'business_name'])
-                ->map(fn (Leads $lead) => $lead->business_name ?: $lead->name)
-                ->all(),
         ];
     }
 
@@ -176,31 +169,6 @@ class AdminDashboardService
         ];
     }
 
-    /** Outlets per IFE area, and the IFE reports filed there this month. */
-    private function areas(Carbon $now): array
-    {
-        $outlets = Leads::whereNotNull('ife_area_id')
-            ->selectRaw('ife_area_id, COUNT(*) AS total')
-            ->groupBy('ife_area_id')
-            ->pluck('total', 'ife_area_id');
-
-        $reports = IFEReport::whereNotNull('ife_area')
-            ->where('created_at', '>=', $now->copy()->startOfMonth())
-            ->selectRaw('ife_area, COUNT(*) AS total')
-            ->groupBy('ife_area')
-            ->pluck('total', 'ife_area');
-
-        return IfeArea::orderBy('area')->get(['id', 'area'])
-            ->map(fn (IfeArea $area) => [
-                'id'            => $area->id,
-                'name'          => $area->area,
-                'outlets'       => (int) ($outlets[$area->id] ?? 0),
-                'reports_month' => (int) ($reports[$area->id] ?? 0),
-            ])
-            ->sortBy([['outlets', 'desc'], ['name', 'asc']])
-            ->values()
-            ->all();
-    }
 
     /** The latest orders, visits, form submissions and finished tasks, newest first. */
     private function activity(int $limit): array

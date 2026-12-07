@@ -35,7 +35,7 @@ function riskTitle({ overdue, at_risk: atRisk }: RiskCounts): string {
 
 function todoItems(summary: AdminSummary, risks: RiskCounts, can: (...abilities: Ability[]) => boolean): TodoItem[] {
     const items: TodoItem[] = [];
-    const { approvals, outlets, stale_products: stale } = summary;
+    const { approvals, stale_products: stale } = summary;
 
     // A missed job means something has stopped, so these come first.
     for (const job of summary.missed_jobs) {
@@ -76,16 +76,6 @@ function todoItems(summary: AdminSummary, risks: RiskCounts, can: (...abilities:
         });
     }
 
-    if (outlets.without_area > 0) {
-        items.push({
-            key: 'areas',
-            icon: 'mdi-map-marker-outline',
-            tone: 'brand',
-            title: `${pluralize(outlets.without_area, 'outlet has', 'outlets have')} no IFE area`,
-            detail: `${listNames(outlets.without_area_names, outlets.without_area)}. Their reports can't be grouped by area.`,
-            action: { label: 'Assign', href: route('lead.index', { ifearea: 'none' }) },
-        });
-    }
 
     if (stale.length > 0 && can('manage_product')) {
         items.push({

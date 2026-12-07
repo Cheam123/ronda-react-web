@@ -83,20 +83,6 @@ class WebFindAndFiltersTest extends TestCase
                 ->where('riskCounts.due_today', 1));
     }
 
-    public function test_the_outlet_list_can_show_outlets_without_an_ife_area(): void
-    {
-        $without = $this->makeOutlet($this->rep, $this->marker . ' No Area');
-        $with    = $this->makeOutlet($this->rep, $this->marker . ' Has Area');
-        $with->ife_area_id = \App\Models\IfeArea::query()->value('id');
-        $with->save();
-
-        $this->actingAs($this->admin)
-            ->get(route('lead.index', ['ifearea' => 'none', 'search' => $this->marker]))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('leads.data', fn ($rows) => collect($rows)->pluck('id')->all() === ($with->ife_area_id ? [$without->id] : collect([$without->id, $with->id])->sortDesc()->values()->all())));
-    }
-
     private function makeUser(int $type, string $name): User
     {
         return User::withoutEvents(fn () => User::factory()->create([
