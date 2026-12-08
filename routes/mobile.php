@@ -13,10 +13,10 @@ Route::group(['middleware' => ['api'], 'prefix' => 'mobile'], function () {
     Route::post('/login', 'Auth\LoginController@mobileLogin')->name('login');
     Route::post('/logout', 'Auth\LoginController@mobileLogout')->name('logout');
 
-    /* Forgot password — same broker, token table and email as the web.
-       Public on purpose: nobody asking for a reset can present a token. */
+    /* Forgot password — same broker, token table and email as the web. The
+       link opens the web reset page. Public on purpose: nobody asking for a
+       reset can present a token. */
     Route::post('/password/forgot', 'Auth\ForgotPasswordController@mobileSendResetLink')->name('password.forgot');
-    Route::post('/password/reset', 'Auth\ResetPasswordController@mobileReset')->name('password.reset');
 
     Route::middleware('auth:sanctum')->group(function () {
     //Home
@@ -67,7 +67,6 @@ Route::group(['middleware' => ['api'], 'prefix' => 'mobile'], function () {
     // Tasks
       Route::get('/tasks', 'MobileApp\TaskController@index')->name('tasks');
       Route::post('/tasks/create', 'MobileApp\TaskController@addTask')->name('tasks.create');
-      Route::post('/tasks/edit', 'MobileApp\TaskController@updateTask')->name('tasks.edit');
       Route::get('/tasks/get', 'MobileApp\TaskController@getTaskByID')->name('tasks.getByID');
       Route::get('/tasks/media', 'MobileApp\TaskController@getTaskMedia')->name('tasks.media');
       Route::get('/tasks/filterOptions', 'MobileApp\TaskController@getFilterOptions')->name('tasks.filter.options');
@@ -88,7 +87,6 @@ Route::group(['middleware' => ['api'], 'prefix' => 'mobile'], function () {
 
      // IFE
      Route::get('/ife/list', 'MobileApp\IFEController@getIFEList')->name('ife.list');
-     Route::get('/ife/fields', 'MobileApp\IFEController@getIFEFields')->name('ife.fields');
      Route::get('/ife/get', 'MobileApp\IFEController@getIFEReport')->name('ife.get');
      Route::get('/ife/recent', 'MobileApp\IFEController@getRecentReports')->name('ife.recent');
 
@@ -104,8 +102,6 @@ Route::group(['middleware' => ['api'], 'prefix' => 'mobile'], function () {
      Route::get('/team', 'MobileApp\TeamController@index')->name('team');
      Route::get('/team/person', 'MobileApp\TeamController@person')->name('team.person');
      Route::post('/ife/create', 'MobileApp\IFEController@addIFEAdhocReport')->name('ife.create');
-     Route::post('/ife/update', 'MobileApp\IFEController@updateIFEReport')->name('ife.update');
-     Route::post('/ife/delete', 'MobileApp\IFEController@deleteIFEReport')->name('ife.delete');
 
       // FCM Token Management
       Route::post('updateFCMToken', [FCMController::class, 'updateDeviceToken']);

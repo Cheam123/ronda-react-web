@@ -136,7 +136,6 @@ class UsersController extends Controller
             $user = User::create([
                 'name'                => $validatedData['name'],
                 'email'               => $validatedData['email'],
-                'team'                => $validatedData['team'],
                 'gender'              => $validatedData['gender'],
                 'type'                => $validatedData['type'],
                 'mobile'              => Helper::reformat_mobile($validatedData['mobile']),
@@ -157,7 +156,7 @@ class UsersController extends Controller
             return redirect()->back()->with('error', $e->getMessage())->withInput();
         }
 
-        alert()->success(trans('translation.success'), trans('translation.successfully_create'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+        alert()->success(trans('translation.success'), trans('translation.successfully_create'))->showConfirmButton()->focusConfirm(true);
         return redirect()->route('users.index')->with('success', trans('translation.create_success'));
     }
 
@@ -197,7 +196,6 @@ class UsersController extends Controller
         $user->update([
             'name'                => $validatedData['name'],
             'email'               => $validatedData['email'],
-            'team'                => $validatedData['team'],
             'gender'              => $validatedData['gender'],
             'type'                => $validatedData['type'],
             'mobile'              => Helper::reformat_mobile($validatedData['mobile']),
@@ -205,7 +203,7 @@ class UsersController extends Controller
             'enable_notification' => $request['enable_notification'] ?? 0,
         ]);
 
-        alert()->success(trans('translation.success'), trans('translation.successfully_update'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+        alert()->success(trans('translation.success'), trans('translation.successfully_update'))->showConfirmButton()->focusConfirm(true);
         return redirect()->route('users.index')->with('success', trans('translation.update_success'));
     }
 
@@ -224,7 +222,7 @@ class UsersController extends Controller
         ]);
         $user->delete();
 
-        alert()->success(trans('translation.success'), trans('translation.successfully_delete'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+        alert()->success(trans('translation.success'), trans('translation.successfully_delete'))->showConfirmButton()->focusConfirm(true);
         return redirect()->route('users.index')->with('success', trans('translation.delete_success'));
     }
 
@@ -294,7 +292,6 @@ class UsersController extends Controller
     private function formOptions(): array
     {
         return [
-            'teams'     => Options::fromMap(Helper::getTeamListing()),
             'userTypes' => Options::fromMap(User::getUserTypeListing()),
         ];
     }

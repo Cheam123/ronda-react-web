@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 
 /**
- * The Minible theme keys its layout off <body> attributes and classes
- * (data-layout="horizontal", authentication-bg, ...). Layouts set theirs
- * here and remove them again when another layout takes over.
+ * Page-wide styles key off <body> attributes (data-layout="horizontal" for
+ * the signed-in shell, data-surface="grey" for a surface page). Layouts set
+ * theirs here and remove them again when another layout takes over.
  */
 export function useBodyAttributes(attributes: Record<string, string>, className?: string) {
     const key = JSON.stringify(attributes);

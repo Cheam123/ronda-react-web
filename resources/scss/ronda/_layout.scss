@@ -10,6 +10,12 @@ body[data-layout="horizontal"] {
     }
 }
 
+// The page area clips anything wider than itself, so the page never
+// scrolls sideways.
+.rd-shell__main {
+    overflow: hidden;
+}
+
 .container,
 .container-fluid {
     width: 98%;

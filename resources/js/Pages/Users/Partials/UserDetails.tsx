@@ -30,7 +30,6 @@ export default function UserDetails({ user, settings = true }: { user: User; set
                     ))}
             </Fact>
             <Fact label="User type">{user.type_label}</Fact>
-            <Fact label="Team">{user.team_label}</Fact>
             <Fact label="Gender">{user.gender_label}</Fact>
             {settings && <Fact label="Task alerts">{user.enable_notification === 1 ? 'On' : 'Off'}</Fact>}
         </dl>

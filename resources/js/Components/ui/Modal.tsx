@@ -18,7 +18,7 @@ export default function Modal({ show, onHide, title, size, footer, scrollable = 
             <BootstrapModal.Header closeButton>
                 <BootstrapModal.Title as="h6">{title}</BootstrapModal.Title>
             </BootstrapModal.Header>
-            <BootstrapModal.Body className="custom-font-small">{children}</BootstrapModal.Body>
+            <BootstrapModal.Body className="rd-modal__body">{children}</BootstrapModal.Body>
             {footer && <BootstrapModal.Footer>{footer}</BootstrapModal.Footer>}
         </BootstrapModal>
     );

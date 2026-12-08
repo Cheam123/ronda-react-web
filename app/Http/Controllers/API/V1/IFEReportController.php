@@ -359,7 +359,7 @@ class IFEReportController extends Controller
             
             DB::commit();
 
-            alert()->success(trans('translation.success'), trans('translation.successfully_update'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+            alert()->success(trans('translation.success'), trans('translation.successfully_update'))->showConfirmButton()->focusConfirm(true);
             return redirect()->route('ifereport.index',$request->all());
             
         } catch (Throwable $e) {

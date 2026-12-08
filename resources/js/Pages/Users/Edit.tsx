@@ -7,11 +7,10 @@ import type { User } from './types';
 
 interface EditUserProps {
     user: User;
-    teams: SelectOption[];
     userTypes: SelectOption[];
 }
 
-export default function EditUser({ user, teams, userTypes }: EditUserProps) {
+export default function EditUser({ user, userTypes }: EditUserProps) {
     return (
         <AppLayout title={`Edit ${user.name}`}>
             <SurfacePage>
@@ -25,7 +24,7 @@ export default function EditUser({ user, teams, userTypes }: EditUserProps) {
                     ]}
                     title={`Edit ${user.name}`}
                 />
-                <UserForm user={user} teams={teams} userTypes={userTypes} />
+                <UserForm user={user} userTypes={userTypes} />
             </SurfacePage>
         </AppLayout>
     );

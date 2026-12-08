@@ -176,12 +176,6 @@ class Helper
             2 => 'Instagram',
             3 => 'Whatsapp',
             4 => 'Xiaohongshu',
-            5 => 'ICBS',
-            6 => 'Outsource Marketing',
-            7 => 'Rise Acedemy',
-            8 => 'Trio Cafe',
-            9 => 'Inhouse Marketing',
-            10 => 'FHM',
             99 => 'Other',
         ];
     }
@@ -205,30 +199,6 @@ class Helper
                 'label'   => 'Xiaohongshu'
             ],
             [
-                'value'   => 5,
-                'label'   => 'ICBS'
-            ],
-            [
-                'value'   => 6,
-                'label'   => 'Outsource Marketing'
-            ],
-            [
-                'value'   => 7,
-                'label'   => 'Rise Acedemy'
-            ],
-            [
-                'value'   => 8,
-                'label'   => 'Trio Cafe'
-            ],
-            [
-                'value'   => 9,
-                'label'   => 'Inhouse Marketing'
-            ],
-            [
-                'value'   => 10,
-                'label'   => 'FHM'
-            ],
-            [
                 'value'   => 99,
                 'label'   => 'Other'
             ]
@@ -242,40 +212,7 @@ class Helper
             case 2: return 'Instagram'; break;
             case 3: return 'Whatsapp'; break;
             case 4: return 'Xiaohongshu'; break;
-            case 5: return 'ICBS'; break;
-            case 6: return 'Outsource Marketing'; break;
-            case 7: return 'Rise Acedemy'; break;
-            case 8: return 'Trio Cafe'; break;
-            case 9: return 'Inhouse Marketing'; break;
-            case 10: return 'FHM'; break;
             case 99: return 'Other'; break;
-        }
-    }
-
-    public static function getTeamListing()
-    {
-        return [
-            1 => 'Admin',
-            2 => 'Operation',
-            3 => 'Technician',
-            4 => 'Marketing',
-            5 => 'Sales',
-            6 => 'Pre-Sales',
-            99 => 'Manager',
-        ];
-    }
-
-    public static function getTeam($type)
-    {
-        switch ($type) {
-            case 1: return 'Admin'; break;
-            case 2: return 'Operation'; break;
-            case 3: return 'Technician'; break;
-            case 4: return 'Marketing'; break;
-            case 5: return 'Sales'; break;
-            case 6: return 'Pre-Sales'; break;
-            case 99: return 'Manager'; break;
-            default: return ''; break;
         }
     }
 

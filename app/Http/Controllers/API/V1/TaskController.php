@@ -695,7 +695,7 @@ class TaskController extends Controller
 
                 DB::commit();
 
-                alert()->success(trans('translation.success'), trans('translation.successfully_create'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+                alert()->success(trans('translation.success'), trans('translation.successfully_create'))->showConfirmButton()->focusConfirm(true);
                 return redirect()->route('lead.index');
                 
             } catch (Throwable $e) {
@@ -1020,7 +1020,7 @@ class TaskController extends Controller
 
                 DB::commit();
 
-                alert()->success(trans('translation.success'), trans('translation.successfully_update'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+                alert()->success(trans('translation.success'), trans('translation.successfully_update'))->showConfirmButton()->focusConfirm(true);
                 return redirect()->route('tasks.index2',$request->all());
                 
             } catch (Throwable $e) {
@@ -1106,7 +1106,7 @@ class TaskController extends Controller
                 $history->save();
             }
             
-            alert()->success(trans('translation.success'), trans('translation.successfully_delete'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+            alert()->success(trans('translation.success'), trans('translation.successfully_delete'))->showConfirmButton()->focusConfirm(true);
             return redirect()->route('tasks.index2',['status' => 'open']);
             
         } catch (Throwable $e) {
@@ -1176,7 +1176,7 @@ class TaskController extends Controller
 
                 DB::commit();
 
-                alert()->success(trans('translation.success'), trans('translation.successfully_update'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+                alert()->success(trans('translation.success'), trans('translation.successfully_update'))->showConfirmButton()->focusConfirm(true);
                 return redirect()->route('tasks.index2',$request->all());
                 
             } catch (Throwable $e) {
@@ -1265,7 +1265,7 @@ class TaskController extends Controller
 
                 DB::commit();
 
-                alert()->success(trans('translation.success'), trans('translation.successfully_update'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+                alert()->success(trans('translation.success'), trans('translation.successfully_update'))->showConfirmButton()->focusConfirm(true);
                 return redirect()->route('tasks.index2',$request->all());
                 
             } catch (Throwable $e) {
@@ -1350,7 +1350,7 @@ class TaskController extends Controller
 
                 DB::commit();
 
-                alert()->success(trans('translation.success'), trans('translation.successfully_update'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+                alert()->success(trans('translation.success'), trans('translation.successfully_update'))->showConfirmButton()->focusConfirm(true);
                 return redirect()->route('tasks.index2',$request->all());
                 
             } catch (Throwable $e) {
@@ -1414,7 +1414,7 @@ class TaskController extends Controller
             $history->save();
             DB::commit();
 
-            alert()->success(trans('translation.success'), trans('translation.successfully_update'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+            alert()->success(trans('translation.success'), trans('translation.successfully_update'))->showConfirmButton()->focusConfirm(true);
             return redirect()->route('tasks.index2',$request->all());
             
         } catch (Throwable $e) {
@@ -1487,7 +1487,7 @@ class TaskController extends Controller
 
                 DB::commit();
 
-                alert()->success(trans('translation.success'), trans('translation.successfully_update'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+                alert()->success(trans('translation.success'), trans('translation.successfully_update'))->showConfirmButton()->focusConfirm(true);
                 return redirect()->route('tasks.index2',$request->all());
                 
             } catch (Throwable $e) {
@@ -1571,7 +1571,7 @@ class TaskController extends Controller
 
                 DB::commit();
 
-                alert()->success(trans('translation.success'), trans('translation.successfully_update'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+                alert()->success(trans('translation.success'), trans('translation.successfully_update'))->showConfirmButton()->focusConfirm(true);
                 return redirect()->route('tasks.index2',$request->all());
                 
             } catch (Throwable $e) {
@@ -1655,7 +1655,7 @@ class TaskController extends Controller
 
                 DB::commit();
 
-                alert()->success(trans('translation.success'), trans('translation.successfully_update'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+                alert()->success(trans('translation.success'), trans('translation.successfully_update'))->showConfirmButton()->focusConfirm(true);
                 return redirect()->route('tasks.index2',$request->all());
                 
             } catch (Throwable $e) {
@@ -1735,7 +1735,7 @@ class TaskController extends Controller
 
                 DB::commit();
 
-                alert()->success(trans('translation.success'), trans('translation.successfully_update'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+                alert()->success(trans('translation.success'), trans('translation.successfully_update'))->showConfirmButton()->focusConfirm(true);
                 return redirect()->route('tasks.index2',$request->all());
                 
             } catch (Throwable $e) {
@@ -1819,7 +1819,7 @@ class TaskController extends Controller
 
                 DB::commit();
 
-                alert()->success(trans('translation.success'), trans('translation.successfully_update'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+                alert()->success(trans('translation.success'), trans('translation.successfully_update'))->showConfirmButton()->focusConfirm(true);
                 return redirect()->route('tasks.index2',$request->all());
                 
             } catch (Throwable $e) {

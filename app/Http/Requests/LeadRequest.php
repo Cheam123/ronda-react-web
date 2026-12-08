@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Helpers\Helper;
 use App\Models\Leads;
 use App\Models\Recipe;
 use Illuminate\Foundation\Http\FormRequest;
@@ -37,7 +38,7 @@ class LeadRequest extends FormRequest
             'mobile'        => 'required|string|max:15',
             'address'       => 'nullable|string|max:500',
             'businesscat'   => 'nullable',
-            'leadsource'    => 'nullable',
+            'leadsource'    => ['nullable', Rule::in(array_keys(Helper::getLeadSourceListing()))],
             'state_id'      => 'nullable',
             'city_id'       => 'nullable',
             'postcode'      => 'nullable',

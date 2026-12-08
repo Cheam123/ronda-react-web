@@ -1,6 +1,5 @@
 import '../scss/bootstrap.scss';
 import '../scss/icons.scss';
-import '../scss/app.scss';
 import '../scss/ronda.scss';
 import { applyCsrfToken } from './bootstrap';
 

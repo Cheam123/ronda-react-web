@@ -21,7 +21,7 @@ interface AppLayoutProps {
 export default function AppLayout({ title, breadcrumb, children }: AppLayoutProps) {
     const [menuOpen, setMenuOpen] = useState(false);
 
-    useBodyAttributes({ 'data-layout': 'horizontal', 'data-topbar': 'light' });
+    useBodyAttributes({ 'data-layout': 'horizontal' });
 
     // Close the phone menu once the user has picked a page.
     useEffect(() => router.on('navigate', () => setMenuOpen(false)), []);

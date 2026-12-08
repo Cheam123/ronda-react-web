@@ -282,7 +282,7 @@ class FormController extends Controller
 
         Form::create($data);
 
-        alert()->success(trans('translation.success'), trans('translation.successfully_update'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+        alert()->success(trans('translation.success'), trans('translation.successfully_update'))->showConfirmButton()->focusConfirm(true);
         return redirect()->route('form.index')->with('success', 'Form created successfully.');
     }
 
@@ -345,7 +345,7 @@ class FormController extends Controller
 
         $form->update($data);
 
-        alert()->success(trans('translation.success'), trans('translation.successfully_update'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+        alert()->success(trans('translation.success'), trans('translation.successfully_update'))->showConfirmButton()->focusConfirm(true);
         return redirect()->route('form.index')->with('success', 'Form updated successfully.');
     }
 
@@ -563,7 +563,7 @@ class FormController extends Controller
             return redirect()->route('form.fill', $form->id);
         }
 
-        alert()->success('Success', 'Form submitted successfully!')->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+        alert()->success('Success', 'Form submitted successfully!')->showConfirmButton()->focusConfirm(true);
 
         return redirect()->route('form.records.show', $entry->id);
     }
@@ -898,7 +898,7 @@ class FormController extends Controller
             return redirect()->route('form.submission.edit', $submission->id);
         }
 
-        alert()->success('Updated', 'Your submission has been updated successfully.')->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+        alert()->success('Updated', 'Your submission has been updated successfully.')->showConfirmButton()->focusConfirm(true);
         return redirect()->route('form.records.show', $submission->id);
     }
 
@@ -913,7 +913,7 @@ class FormController extends Controller
         // count is cached per user.
         $this->approvalService->bustTaskCaches($submission->load('approvals'));
 
-        alert()->success('Cancelled', 'Your submission has been cancelled.')->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+        alert()->success('Cancelled', 'Your submission has been cancelled.')->showConfirmButton()->focusConfirm(true);
         return redirect()->route('form.records.index');
     }
 
@@ -1226,7 +1226,7 @@ class FormController extends Controller
         $answers = $uploads->storeFor($submission, $keep, auth()->id());
         $uploads->applyToSnapshot($submission, $answers);
 
-        alert()->success('Section submitted', $result['message'])->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+        alert()->success('Section submitted', $result['message'])->showConfirmButton()->focusConfirm(true);
 
         return redirect()->route('form.records.show', $id);
     }
@@ -1249,7 +1249,7 @@ class FormController extends Controller
         }
 
         if ($result['ok']) {
-            alert()->success('Approved', $result['message'])->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+            alert()->success('Approved', $result['message'])->showConfirmButton()->focusConfirm(true);
         } else {
             alert()->error('Not allowed', $result['message'])->showConfirmButton();
         }
@@ -1269,7 +1269,7 @@ class FormController extends Controller
         $result = $this->approvalService->reject($submission, auth()->user(), $request->remark);
 
         if ($result['ok']) {
-            alert()->success('Rejected', $result['message'])->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+            alert()->success('Rejected', $result['message'])->showConfirmButton()->focusConfirm(true);
         } else {
             alert()->error('Not allowed', $result['message'])->showConfirmButton();
         }

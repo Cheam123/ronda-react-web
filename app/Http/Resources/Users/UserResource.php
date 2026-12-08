@@ -24,8 +24,6 @@ class UserResource extends JsonResource
             'mobile'              => $this->mobile,
             'gender'              => $this->gender,
             'gender_label'        => Helper::getGender($this->gender),
-            'team'                => $this->team,
-            'team_label'          => Helper::getTeam($this->team),
             'type'                => $this->type,
             'type_label'          => User::getUserType($this->type),
             'status'              => (int) $this->status,

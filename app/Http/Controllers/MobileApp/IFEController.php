@@ -7,13 +7,9 @@ use App\Http\Controllers\Controller;
 
 use App\Models\IFEReport;
 use App\Models\IfeReportDocumentUpload;
-use App\Models\TaskComment;
 use App\Models\User;
 use App\Models\Leads;
 use App\Models\Tasks;
-use App\Models\TaskUsers;
-use App\Models\TaskHistory;
-use App\Models\GeneralSetting;
 
 use Illuminate\Http\File;
 use Illuminate\Http\Request;
@@ -22,7 +18,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 use Carbon\Carbon;
-use Config;
 
 class IFEController extends Controller
 {
@@ -75,62 +70,6 @@ class IFEController extends Controller
             return $this->response_failed($e->getMessage(), 500);
         } catch (\Throwable $e) {
             \Log::error('IFE List Retrieval Failed (Throwable)', ['error' => $e->getMessage()]);
-            return $this->response_failed($e->getMessage(), 500);
-        }
-    }
-
-    public function getIFEFields(Request $request)
-    {
-        $requireLeadLists = $request->input('requireLeads', true);
-        $keyword = $request->input('keyword', '');
-
-        try {
-            $data          = [];
-
-            if($requireLeadLists === true || $requireLeadLists === 'true' || $requireLeadLists === 1 || $requireLeadLists === '1') {
-                $leadsQuery = Leads::select('id', 'name')->orderBy('name', 'asc');
-                
-                // Apply search filter if keyword is provided
-                if (!empty($keyword)) {
-                    $leadsQuery->where('name', 'like', '%' . $keyword . '%');
-                }
-                              
-                $leadsDropdown = $leadsQuery->get();
-                $data['leads'] = Helper::formatForDropdown($leadsDropdown, 'id', 'name');
-            }
-
-            return $this->response_ok($data, 'IFE fields retrieved successfully');
-        } catch (\Exception $e) {
-            \Log::error('IFE Fields Retrieval Failed', ['error' => $e->getMessage()]);
-            return $this->response_failed($e->getMessage(), 500);
-        } catch (\Throwable $e) {
-            \Log::error('IFE Fields Retrieval Failed (Throwable)', ['error' => $e->getMessage()]);
-            return $this->response_failed($e->getMessage(), 500);
-        }
-    }
-
-    public function searchIFELeadsList(Request $request)
-    {
-        $query = $request->input('query', '');
-
-        try {
-            if (empty($query)) {
-                return $this->response_ok([], 'No search query provided');
-            }
-
-            $leads = Leads::select('id as value', 'name as label')
-                ->where('name', 'like', '%' . $query . '%')
-                ->orWhere('business_name', 'like', '%' . $query . '%')
-                ->orderBy('name', 'asc')
-                ->limit(10)
-                ->get();
-
-            return $this->response_ok($leads, 'Leads search results retrieved successfully');
-        } catch (\Exception $e) {
-            \Log::error('IFE Leads Search Failed', ['error' => $e->getMessage(), 'query' => $request->input('query')]);
-            return $this->response_failed($e->getMessage(), 500);
-        } catch (\Throwable $e) {
-            \Log::error('IFE Leads Search Failed (Throwable)', ['error' => $e->getMessage()]);
             return $this->response_failed($e->getMessage(), 500);
         }
     }
@@ -251,104 +190,6 @@ class IFEController extends Controller
         }
     }
 
-    public function updateIFEReport(Request $request)
-    {
-        $user = $request->user();
-        $validated = $request->validate([
-            'id'                    => 'required|integer',
-            'problem_description'   => 'required|string',
-            'support_required'      => 'required|string',
-            'support_description'   => 'nullable|string',
-            'personal_remarks'      => 'nullable|string',
-            'pic_name'              => 'required|string|max:255',
-            'mobile_number'         => 'nullable|string|max:20',
-            'other_mobile_numbers'  => 'nullable|string|max:255',
-            'email'                 => 'nullable|email|max:255',
-            'next_followup_date'    => 'required|date',
-            'next_followup_plan'    => 'required|string',
-        ]);
-
-        try {
-            DB::transaction(function () use ($validated, $request, $user) {
-                $ifeReport = IFEReport::findOrFail($validated['id']);
-
-                $ifeReport->problem_description   = $validated['problem_description'] ?? null;
-                $ifeReport->support_required      = $validated['support_required'] ?? null;
-                $ifeReport->support_description   = $validated['support_description'] ?? null;
-                $ifeReport->personal_remarks      = $validated['personal_remarks'] ?? null;
-                $ifeReport->pic_name              = $validated['pic_name'] ?? null;
-                $ifeReport->mobile_number         = $validated['mobile_number'] ?? null;
-                $ifeReport->other_mobile_numbers  = $validated['other_mobile_numbers'] ?? null;
-                $ifeReport->email                 = $validated['email'] ?? null;
-                $ifeReport->next_followup_date    = $validated['next_followup_date'] ?? null;
-                $ifeReport->next_followup_plan    = $validated['next_followup_plan'] ?? null;
-                $ifeReport->save();
-                
-                if ($request->has('deleted_attachment_ids')) {
-                    $idsToDelete = $request->input('deleted_attachment_ids');
-
-                    if (is_array($idsToDelete) && !empty($idsToDelete)) {
-                        $documents = IfeReportDocumentUpload::whereIn('id', $idsToDelete)
-                            ->where('ife_report_id', $ifeReport->id)
-                            ->get();
-
-                        foreach ($documents as $doc) {
-                            if (file_exists($doc->getFileFullPathAttribute())) {
-                                unlink($doc->getFileFullPathAttribute());
-                            }
-                            $doc->delete();
-                        }
-                    }
-                }
-
-                // Handle file uploads if any
-                if ($request->hasFile('files')) {
-                    $files = $request->file('files');
-
-                    if (!is_array($files)) {
-                        $files = [$files];
-                    }
-                    
-                    foreach ($files as $i => $file) {
-                        if(!$file->isValid()) {
-                            continue; // Skip invalid files
-                        }
-
-                        $originalName   = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
-                        $sanitizedName  = str_replace(' ', '_', $originalName);
-                        $extension      = $file->getClientOriginalExtension();
-                        
-                        $filename       = "{$sanitizedName}_{$ifeReport->id}-" . ($i + 1) . "-" . time() . ".{$extension}";
-                        $path           = "ife/{$ifeReport->id}";
-
-                        Storage::putFileAs($path, new File($file), $filename);
-
-                        // Create the database record for the upload
-                        $documentUpload = new IfeReportDocumentUpload();
-                        $documentUpload->ife_report_id   = $ifeReport->id;
-                        $documentUpload->upload_by       = $user->id;
-                        $documentUpload->filename        = $filename;
-                        $documentUpload->size            = $file->getSize();
-                        $documentUpload->mime_type       = $file->getMimeType();
-                        $documentUpload->save();
-                    }
-                }
-
-                return $ifeReport;
-            });
-
-            return $this->response_ok([], 'IFE report updated successfully');
-
-        } catch (\Exception $e) {
-            \Log::error('IFE Report Update Failed', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-                'ife_report_id' => $request->input('id')
-            ]);
-            return $this->response_failed($e->getMessage(), 500);
-        }
-    }
-
     /**
      * One visit report in full, for the app's visit screen. Whoever filed it,
      * anyone who can see its outlet, and managers (manage_ife_report) may read it.
@@ -428,90 +269,5 @@ class IFEController extends Controller
             'location'            => $report->location,
             'attachments'         => Helper::media_documents_array($report->documentUploads),
         ];
-    }
-
-    public function deleteIFEReport(Request $request)
-    {
-        try {
-            if(!request('id')) {
-                return $this->response_failed('IFE report ID is required', 400);
-            }
-
-            $validated = $request->validate([
-                'id' => 'required|integer|exists:ife_report,id',
-            ]);
-
-            $ifeReport = IFEReport::find($validated['id']);
-            if (!$ifeReport) {
-                return $this->response_failed('IFE report not found', 404);
-            }
-
-            DB::transaction(function () use ($ifeReport) {
-                $ifeReportDocuments = IfeReportDocumentUpload::where('ife_report_id', $ifeReport->id)->get();
-                foreach ($ifeReportDocuments as $document) {
-                    Storage::delete("ife/{$document->ife_report_id}/{$document->filename}");
-                    $document->delete();
-                }
-
-                $ifeReport->delete();
-            });
-
-            return $this->response_ok([], 'IFE report deleted successfully');
-
-        } catch (\Exception $e) {
-            return $this->response_failed($e->getMessage(), 500);
-        }
-    }
-
-    function getStatusStyle($status)
-    {
-        $status = strtolower(trim($status));
-
-        // Handle specific IFE Report customer statuses with iOS-style colors
-        switch ($status) {
-            case 'new customer':
-                return 'background-color: #34C759; color: white; border: 1px solid #34C759;';
-            case 'existing customer':
-                return 'background-color: #007AFF; color: white; border: 1px solid #007AFF;';
-            case 'previous yes, now no':
-                return 'background-color: #FF3B30; color: white; border: 1px solid #FF3B30;';
-            case 'new inquiry':
-                return 'background-color: #FF9500; color: white; border: 1px solid #FF9500;';
-        }
-
-        // Fallback for other potential statuses
-        if (strpos($status, 'active') !== false || strpos($status, 'open') !== false || strpos($status, 'ongoing') !== false) {
-            return 'background-color: #34C759; color: white; border: 1px solid #34C759;';
-        } elseif (strpos($status, 'pending') !== false || strpos($status, 'waiting') !== false || strpos($status, 'review') !== false) {
-            return 'background-color: #FF9500; color: white; border: 1px solid #FF9500;';
-        } elseif (strpos($status, 'completed') !== false || strpos($status, 'closed') !== false || strpos($status, 'resolved') !== false) {
-            return 'background-color: #007AFF; color: white; border: 1px solid #007AFF;';
-        } elseif (strpos($status, 'urgent') !== false || strpos($status, 'critical') !== false || strpos($status, 'high') !== false) {
-            return 'background-color: #FF3B30; color: white; border: 1px solid #FF3B30;';
-        }
-
-        return 'background-color: #8E8E93; color: white; border: 1px solid #8E8E93;';
-    }
-
-    function getStatusInlineStyle($status)
-    {
-        $status = strtolower(trim($status));
-        
-        // Base badge styles with iOS design
-        $baseStyle = 'display: inline-block; padding: 8px 16px; border-radius: 20px; font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;';
-        
-        // Handle specific IFE Report customer statuses with iOS-style colors
-        switch ($status) {
-            case 'new customer':
-                return $baseStyle . ' background: #34C759; color: white;';
-            case 'existing customer':
-                return $baseStyle . ' background: #007AFF; color: white;';
-            case 'previous yes, now no':
-                return $baseStyle . ' background: #FF3B30; color: white;';
-            case 'new inquiry':
-                return $baseStyle . ' background: #FF9500; color: white;';
-        }
-
-        return $baseStyle . ' background: #8E8E93; color: white;';
     }
 }

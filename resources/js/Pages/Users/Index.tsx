@@ -10,7 +10,6 @@ import AppLayout from '@/Layouts/AppLayout';
 import { confirm } from '@/lib/dialogs';
 import { pluralize } from '@/lib/format';
 import { formatPhone } from '@/lib/phone';
-import { tagClass, teamHue } from '@/lib/tags';
 import type { QueryParams, SelectOption } from '@/types';
 import { confirmPasswordReset } from './Partials/passwordReset';
 import type { User } from './types';
@@ -135,7 +134,6 @@ export default function UsersIndex({ users, counts, filters, userTypes }: UsersI
                                     <th scope="col">Email address</th>
                                     <th scope="col">Mobile</th>
                                     <th scope="col">User type</th>
-                                    <th scope="col">Team</th>
                                     <th scope="col" className="rd-col-actions">
                                         <span className="visually-hidden">Actions</span>
                                     </th>
@@ -152,7 +150,7 @@ export default function UsersIndex({ users, counts, filters, userTypes }: UsersI
                                 ))}
                                 {users.length === 0 && (
                                     <tr>
-                                        <td colSpan={7} className="rd-list__empty">
+                                        <td colSpan={6} className="rd-list__empty">
                                             No users match.{' '}
                                             {filtered && (
                                                 <button
@@ -217,13 +215,6 @@ function UserRow({ user, onResetPassword, onDelete }: UserRowProps) {
                 {user.mobile ? formatPhone(user.mobile) : <span className="rd-muted">—</span>}
             </td>
             <td data-label="User type">{user.type_label}</td>
-            <td data-label="Team">
-                {user.team_label ? (
-                    <span className={tagClass(teamHue(user.team))}>{user.team_label}</span>
-                ) : (
-                    <span className="rd-muted">—</span>
-                )}
-            </td>
             <td className="rd-col-actions">
                 <div className="rd-actions">
                     <button

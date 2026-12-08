@@ -292,7 +292,7 @@ class LeadController extends Controller
             return redirect()->back()->with('error', $f->getMessage());
         }
         
-        alert()->success(trans('translation.success'), trans('translation.successfully_create'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+        alert()->success(trans('translation.success'), trans('translation.successfully_create'))->showConfirmButton()->focusConfirm(true);
         return redirect()->route('lead.index')->with('success', trans('translation.create_success'));
     }
 
@@ -364,7 +364,7 @@ class LeadController extends Controller
 
             $this->profileAreaIfMoved($lead_detail);
 
-            alert()->success(trans('translation.success'), trans('translation.successfully_update'))->iconHtml('<i class="far fa-thumbs-up"></i>')->showConfirmButton()->focusConfirm(true);
+            alert()->success(trans('translation.success'), trans('translation.successfully_update'))->showConfirmButton()->focusConfirm(true);
             return redirect()->route('lead.index')->with('success', trans('translation.update_success'));
 
         } catch (Throwable $e) {

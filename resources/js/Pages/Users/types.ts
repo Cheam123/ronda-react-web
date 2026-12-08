@@ -7,8 +7,6 @@ export interface User {
     mobile: string;
     gender: 'M' | 'F' | null;
     gender_label: string | null;
-    team: number | null;
-    team_label: string;
     type: number;
     type_label: string;
     status: number;

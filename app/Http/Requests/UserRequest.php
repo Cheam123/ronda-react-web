@@ -33,7 +33,6 @@ class UserRequest extends FormRequest
             'statuss'           => ['required','integer'],
             'type'              => ['required','integer', Rule::in(array_keys(User::getUserTypeListing()))],
             'gender'            => ['required','string'],
-            'team'              => 'required'
         ];
 
         $this->isMethod('POST') ? $this->store() : $this->update();

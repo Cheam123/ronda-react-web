@@ -935,8 +935,8 @@ body[data-layout="horizontal"][data-surface="grey"] {
     }
 }
 
-// A label that sorts, not a state: a team. No dot. The hue comes from
-// lib/tags (the same team always gets the same one).
+// A label that sorts, not a state: a kind of process step. No dot. The
+// hue comes from lib/forms/process (the same kind always gets the same one).
 .rd-tag {
     display: inline-flex;
     align-items: center;

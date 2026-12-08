@@ -1,7 +1,6 @@
 import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import Field from '@/Components/form/Field';
-import SearchSelect from '@/Components/form/SearchSelect';
 import Switch from '@/Components/form/Switch';
 import TextInput from '@/Components/form/TextInput';
 import { Choices, RadioCards, type CardOption } from '@/Components/surface/Choices';
@@ -11,7 +10,6 @@ import PhoneInput from '@/Components/surface/PhoneInput';
 import ErrorSummary from '@/Components/ui/ErrorSummary';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { formatPhone } from '@/lib/phone';
-import { tagClass, teamHue } from '@/lib/tags';
 import type { SelectOption } from '@/types';
 import type { User } from '../types';
 
@@ -29,16 +27,14 @@ const TYPE_NOTES: Record<string, string> = {
 
 interface UserFormProps {
     user?: User;
-    teams: SelectOption[];
     userTypes: SelectOption[];
 }
 
 /** Create or edit a user. Posts to users.store / users.update. */
-export default function UserForm({ user, teams, userTypes }: UserFormProps) {
+export default function UserForm({ user, userTypes }: UserFormProps) {
     const { data, setData, post, processing, errors, isDirty } = useForm({
         id: user?.id ?? '',
         name: user?.name ?? '',
-        team: String(user?.team ?? ''),
         type: String(user?.type ?? ''),
         gender: user?.gender ?? '',
         email: user?.email ?? '',
@@ -60,7 +56,6 @@ export default function UserForm({ user, teams, userTypes }: UserFormProps) {
         label: type.label,
         description: TYPE_NOTES[String(type.value)] ?? '',
     }));
-    const team = teams.find((option) => String(option.value) === data.team);
     const active = data.statuss === '1';
 
     return (
@@ -150,20 +145,6 @@ export default function UserForm({ user, teams, userTypes }: UserFormProps) {
                             error={errors.type}
                             onChange={(value) => setData('type', value)}
                         />
-                        <FormRow columns="minmax(0, 320px)">
-                            <Field label="Team" htmlFor="team" required error={errors.team}>
-                                <SearchSelect
-                                    id="team"
-                                    placeholder="Choose a team"
-                                    options={teams}
-                                    clearable={false}
-                                    searchable={false}
-                                    invalid={Boolean(errors.team)}
-                                    value={data.team}
-                                    onChange={(value) => setData('team', value)}
-                                />
-                            </Field>
-                        </FormRow>
                     </FormSection>
 
                     <FormSection title="Access" intro="Switch off instead of deleting when someone leaves.">
@@ -211,7 +192,6 @@ export default function UserForm({ user, teams, userTypes }: UserFormProps) {
                                         Inactive
                                     </span>
                                 )}
-                                {team && <span className={tagClass(teamHue(Number(team.value)))}>{team.label}</span>}
                             </span>
                         </div>
                     </section>

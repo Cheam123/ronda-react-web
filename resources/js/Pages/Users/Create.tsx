@@ -5,11 +5,10 @@ import type { SelectOption } from '@/types';
 import UserForm from './Partials/UserForm';
 
 interface CreateUserProps {
-    teams: SelectOption[];
     userTypes: SelectOption[];
 }
 
-export default function CreateUser({ teams, userTypes }: CreateUserProps) {
+export default function CreateUser({ userTypes }: CreateUserProps) {
     return (
         <AppLayout title="Add a user">
             <SurfacePage>
@@ -23,7 +22,7 @@ export default function CreateUser({ teams, userTypes }: CreateUserProps) {
                     title="Add a user"
                     lede="Ronda emails them a password when you save."
                 />
-                <UserForm teams={teams} userTypes={userTypes} />
+                <UserForm userTypes={userTypes} />
             </SurfacePage>
         </AppLayout>
     );

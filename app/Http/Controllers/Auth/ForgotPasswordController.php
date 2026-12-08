@@ -133,9 +133,7 @@ class ForgotPasswordController extends Controller
      * Send a password reset link to a mobile client.
      *
      * Same broker, same token table and same email as the web — the link in
-     * that mail opens the web reset page. An app that can capture the token
-     * out of the link may finish through ResetPasswordController@mobileReset
-     * instead, without leaving the app.
+     * that mail opens the web reset page, where the new password is set.
      *
      * @param  \Illuminate\Http\Request  $request
      * @return \Illuminate\Http\JsonResponse

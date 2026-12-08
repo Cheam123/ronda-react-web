@@ -63,7 +63,6 @@ class User extends Authenticatable
         'name',
         'username',
         'type', // 0:Admin | 1:Manager | 2:User
-        'team',
         'email',
         'password',
         'mobile',

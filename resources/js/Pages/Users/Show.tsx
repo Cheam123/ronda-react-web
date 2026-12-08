@@ -3,7 +3,6 @@ import Initials from '@/Components/surface/Initials';
 import PageHeader from '@/Components/surface/PageHeader';
 import SurfacePage from '@/Components/surface/SurfacePage';
 import AppLayout from '@/Layouts/AppLayout';
-import { tagClass, teamHue } from '@/lib/tags';
 import UserDetails from './Partials/UserDetails';
 import { confirmPasswordReset } from './Partials/passwordReset';
 import type { User } from './types';
@@ -42,7 +41,6 @@ export default function ShowUser({ user }: { user: User }) {
                             )}
                             {user.username && <span className="rd-mono">{user.username}</span>}
                             <span>{user.type_label}</span>
-                            {user.team_label && <span className={tagClass(teamHue(user.team))}>{user.team_label}</span>}
                         </>
                     }
                     actions={
