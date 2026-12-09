@@ -2,101 +2,77 @@
 
 namespace App\Services\Recommendation;
 
+use App\Services\Recommendation\Knowledge\Embedder;
+
 /**
- * Which catalogue products fit an outlet, best first, each with why, how the
- * outlet could use it and a starting monthly quantity. Every product in the
- * catalogue goes into drinks. Rules only: no model is trained and no AI is
- * asked.
+ * Which catalogue products fit an outlet, best first, each with why and how
+ * the outlet could use it. This is Laravel's scoring and ranking: Claude
+ * describes products and outlets beforehand, but never ranks anything here,
+ * and nothing here calls Claude or the embedding model.
  *
- * A product can be suggested when it is active, the outlet hasn't ordered it
- * lately, the rep hasn't turned it down there lately, it is halal when the
- * outlet only stocks halal, and something is known about who or what it is
- * for (outlet types, uses or the drinks it goes into).
+ * A product can be suggested when it is active, has knowledge, the outlet
+ * hasn't ordered it lately, the rep hasn't turned it down there lately, and
+ * it is halal when the outlet only stocks halal.
  *
  * Its fit is the weighted average of the parts that are known; a part that
- * isn't known (no main customers, nothing about the area) is left out rather
- * than counted as a miss.
+ * isn't known (no main customers, no area profile, no vectors) is left out
+ * rather than counted as a miss.
  *
+ *   match      how close the product's knowledge is to the outlet's
+ *              opportunity profile: the best cosine between the product's
+ *              vector and the vectors of the outlet's opportunity and need
+ *              lines, scaled across this outlet's products (the closest 1,
+ *              the furthest 0)
  *   type       the outlet's type is one the product suits
- *   goes_with  1 when it goes with a product the outlet already orders;
- *              left out otherwise, so it only ever lifts a product
  *   customers  the rep's main customers and the product's overlap
- *   price      the outlet's price level (from its typical drink price, else
- *              its segment) against the product's; one step apart is half.
- *              Left out for a product with no price level.
- *   needs      what the owner told the rep: the average of the checks below
- *   area       how well the product suits the area types around the outlet
- *              (Amazon Location's nearby places): for each type, the share of
- *              checks it passes, averaged by the types' shares of the places.
- *              Known only for a product tagged with customer groups: one for
- *              anyone says nothing about who is around.
+ *   area       how well the product suits the customer groups around the
+ *              outlet (Amazon Location's nearby places), weighted by their
+ *              shares of the places
  *
- * A product needs known parts worth at least min_coverage of the weights: the
- * outlet type alone is not enough to suggest anything.
- *
- * The needs checks, one per answer the rep gave:
- *
- *   best sellers           it goes into a kind of drink that sells best there
- *                          (left out when the owner wants to expand the menu or
- *                          improve their drinks, which judge that themselves)
- *   Expand the menu        the share of the kinds of drink it goes into that
- *                          aren't among their best sellers (milk goes into
- *                          everything, so little; matcha powder into one kind,
- *                          so all or nothing)
- *   Attract new customers  its share of the area's customer groups that aren't
- *                          among the outlet's main customers
- *   Increase average spend one price level above theirs (1), the same or two
- *                          above (0.5), below (0); at premium, premium is 1
- *   Reduce ingredient cost how cheap it is against the other products in its
- *                          category sold in the same unit
- *   Improve existing drinks it goes into the kinds of drink they sell most
+ * A product needs known parts worth at least min_coverage of the weights,
+ * and a fit of at least min_score (config sets both to 0, so any known part
+ * is enough and the list is always filled).
  *
  * Plain PHP with no database, so the rules can be tested on their own.
  */
 final class ProductFit
 {
-    private const TIER_RANK = ['budget' => 0, 'mid_range' => 1, 'premium' => 2];
-
-    /** The order a suggestion's reasons are listed in: what the owner said first, the outlet type last. */
-    public const REASON_ORDER = ['needs', 'goes_with', 'customers', 'area', 'price', 'type'];
-
-    /** Monthly quantities are worked out for an outlet of this many seats. */
-    private const BASE_SEATS = 50;
+    /** The order a suggestion's reasons are listed in: Claude's reading of the outlet first, the outlet type last. */
+    public const REASON_ORDER = ['match', 'customers', 'area', 'type'];
 
     /**
-     * @param array{min_score?: float, strong_score?: float, min_coverage?: float, weights?: array<string, float>, price_levels?: array{budget_below?: float, premium_above?: float}, area_rules?: array<string, array{categories?: string[], tiers?: string[]}>} $settings
-     * @param array{types?: array<int, string>, groups?: array<string, string>, tiers?: array<string, string>, categories?: array<string, string>} $labels
+     * @param array{min_score?: float, strong_score?: float, min_coverage?: float, match_reason?: float, weights?: array<string, float>} $settings
+     * @param array{types?: array<int, string>, groups?: array<string, string>} $labels
      */
     public function __construct(private array $settings = [], private array $labels = [])
     {
     }
 
     /**
-     * @param array{type: ?int, customers: string[], halal_only: bool, seats: ?int, segment: ?string, best_sellers?: string[], goals?: string[], typical_price?: ?float, area?: array} $outlet
-     * @param array<int, array> $products every product, as ProductSuggestions::productFacts() gives it
+     * @param array{type: ?int, customers: string[], halal_only: bool, area?: array, opportunity?: array<int, array{line: string, vector: float[]}>} $outlet
+     * @param array<int, array> $products every product with knowledge, as ProductSuggestions::productFacts() gives it
      * @param int[] $hidden products the rep turned down here lately
      * @param int[] $bought products the outlet has ordered lately
      * @return array<int, array> every product that fits, best first
      */
     public function rank(array $outlet, array $products, array $hidden = [], array $bought = []): array
     {
-        $hidden = array_flip($hidden);
-        $bought = array_flip($bought);
-        $level  = self::priceLevel($outlet['typical_price'] ?? null, $this->settings['price_levels'] ?? [])
-            ?? $outlet['segment']
-            ?? null;
-
-        $names = array_column($products, 'name', 'id');
-        $cheap = self::cheapness($products);
+        $hidden   = array_flip($hidden);
+        $bought   = array_flip($bought);
+        $eligible = array_values(array_filter($products, fn (array $product) => $this->eligible($product, $outlet, $hidden, $bought)));
+        $matches  = $this->matches($eligible, $outlet['opportunity'] ?? []);
 
         $suggestions = [];
-        foreach ($products as $product) {
-            if (!$this->eligible($product, $outlet, $hidden, $bought)) {
-                continue;
-            }
-
+        foreach ($eligible as $product) {
             $parts = [];
             $why   = [];
+
+            if (isset($matches[$product['id']])) {
+                $parts['match'] = $matches[$product['id']]['score'];
+                if ($parts['match'] >= (float) ($this->settings['match_reason'] ?? 0.75)) {
+                    $why['match'][] = 'Fits what Ronda sees: ' . self::sentence($matches[$product['id']]['line']);
+                }
+            }
 
             if ($outlet['type'] !== null && $product['outlet_types'] !== []) {
                 $parts['type'] = in_array($outlet['type'], $product['outlet_types'], true) ? 1.0 : 0.0;
@@ -105,32 +81,12 @@ final class ProductFit
                 }
             }
 
-            $partner = array_values(array_filter($product['complements'], fn ($id) => isset($bought[$id])))[0] ?? null;
-            if ($partner !== null) {
-                $parts['goes_with'] = 1.0;
-                $why['goes_with'][] = 'Goes with ' . ($names[$partner] ?? 'a product') . ', which they already order';
-            }
-
             if ($outlet['customers'] !== [] && $product['customer_groups'] !== []) {
                 $shared             = array_values(array_intersect($outlet['customers'], $product['customer_groups']));
                 $parts['customers'] = count($shared) / min(count($outlet['customers']), count($product['customer_groups']));
                 if ($shared !== []) {
                     $why['customers'][] = 'For their customers: ' . implode(', ', array_map(fn ($group) => $this->label('groups', $group, ucfirst($group)), $shared));
                 }
-            }
-
-            if ($level !== null && isset(self::TIER_RANK[$level], self::TIER_RANK[$product['price_tier'] ?? ''])) {
-                $steps          = abs(self::TIER_RANK[$level] - self::TIER_RANK[$product['price_tier']]);
-                $parts['price'] = $steps === 0 ? 1.0 : ($steps === 1 ? 0.5 : 0.0);
-                if ($steps === 0) {
-                    $why['price'][] = 'Fits their ' . mb_strtolower($this->label('tiers', $level, $level)) . ' prices';
-                }
-            }
-
-            $needs = $this->needsPart($product, $outlet, $level, $cheap[$product['id']] ?? null);
-            if ($needs !== null) {
-                $parts['needs'] = $needs['score'];
-                $why['needs']   = $needs['reasons'];
             }
 
             $area = $this->areaPart($product, $outlet['area'] ?? []);
@@ -146,12 +102,9 @@ final class ProductFit
             }
 
             $score = $this->weighted($parts);
-            if ($score < (float) ($this->settings['min_score'] ?? 0.5) || $this->coverage($parts) < (float) ($this->settings['min_coverage'] ?? 0.4)) {
+            if ($score < (float) ($this->settings['min_score'] ?? 0) || $this->coverage($parts) < (float) ($this->settings['min_coverage'] ?? 0)) {
                 continue;
             }
-
-            $quantity = self::quantity($product['base_monthly_qty'] ?? null, $outlet['seats']);
-            $reasons  = array_merge(...array_map(fn (string $part) => $why[$part] ?? [], self::REASON_ORDER));
 
             $suggestions[] = [
                 'product_id'    => $product['id'],
@@ -161,14 +114,11 @@ final class ProductFit
                 'score'         => round($score, 3),
                 'level'         => $score >= (float) ($this->settings['strong_score'] ?? 0.8) ? 'strong' : 'possible',
                 'parts'         => array_map(fn (float $part) => round($part, 3), $parts),
-                'reasons'       => $reasons,
-                'uses'          => $this->uses($product, $outlet),
-                'goes_with'     => array_values(array_filter(array_map(fn ($id) => $names[$id] ?? null, array_slice($product['complements'], 0, 3)))),
+                'reasons'       => array_merge(...array_map(fn (string $part) => $why[$part] ?? [], self::REASON_ORDER)),
+                'uses'          => self::uses($product, $outlet),
                 'talking_point' => $this->talkingPoint($product, $why, $outlet),
                 'unit'          => $product['unit'],
                 'unit_price'    => round((float) $product['unit_price'], 2),
-                'quantity'      => $quantity,
-                'monthly_value' => $quantity === null ? null : round($quantity * (float) $product['unit_price'], 2),
             ];
         }
 
@@ -178,72 +128,75 @@ final class ProductFit
         return $suggestions;
     }
 
-    /** A category as a plural noun: "coffee beans", "syrups & sauces", but "dairy & alt products". */
-    private static function kindOf(?string $category): string
-    {
-        $kind = mb_strtolower(trim((string) $category));
-
-        return $kind === '' ? 'products' : (str_ends_with($kind, 's') ? $kind : $kind . ' products');
-    }
-
-    /** The price level a typical drink price points to; null for no price. */
-    public static function priceLevel(?float $price, array $levels = []): ?string
-    {
-        if ($price === null) {
-            return null;
-        }
-
-        return match (true) {
-            $price < (float) ($levels['budget_below'] ?? 8)   => 'budget',
-            $price > (float) ($levels['premium_above'] ?? 14) => 'premium',
-            default                                           => 'mid_range',
-        };
-    }
-
-    /** A starting monthly quantity scaled to the outlet's seats (never below half or above double the typical one). */
-    public static function quantity(?float $typical, ?int $seats): ?float
-    {
-        $scale   = $seats ? min(2.0, max(0.5, $seats / self::BASE_SEATS)) : 1.0;
-        $typical = (float) $typical;
-
-        // No typical month on the product: no guess, the rep picks the amount.
-        return $typical > 0 ? max(1.0, round($typical * $scale)) : null;
-    }
-
     private function eligible(array $product, array $outlet, array $hidden, array $bought): bool
     {
         if (!$product['is_active'] || isset($hidden[$product['id']]) || isset($bought[$product['id']])) {
             return false;
         }
-        if ($outlet['halal_only'] && $product['is_halal'] !== true) {
-            return false;
-        }
 
-        // Nothing to judge it on: an admin hasn't said who or what it is for.
-        return $product['outlet_types'] !== [] || $product['applications'] !== [] || $product['drinks'] !== [];
+        return !$outlet['halal_only'] || $product['is_halal'] === true;
     }
 
     /**
-     * How the outlet could use it: the drinks it makes (kinds that sell best
-     * there first, only halal ones for a halal-only outlet) and what else it
-     * is used for that those drinks don't already name.
+     * The match part for each product that has a vector: its best cosine
+     * against the outlet's lines, scaled across these products so the
+     * closest is 1 and the furthest 0, with the line it matched best. Empty
+     * when the outlet has no vectors or fewer than two products can be
+     * compared (nothing to tell apart).
+     *
+     * @param array<int, array{line: string, vector: float[]}> $lines
+     * @return array<int, array{score: float, line: string}>
+     */
+    private function matches(array $products, array $lines): array
+    {
+        if ($lines === []) {
+            return [];
+        }
+
+        $raw = [];
+        foreach ($products as $product) {
+            if (empty($product['vector'])) {
+                continue;
+            }
+            $best = null;
+            foreach ($lines as $line) {
+                $cosine = Embedder::cosine($product['vector'], $line['vector']);
+                if ($best === null || $cosine > $best['cosine']) {
+                    $best = ['cosine' => $cosine, 'line' => $line['line']];
+                }
+            }
+            $raw[$product['id']] = $best;
+        }
+
+        if (count($raw) < 2) {
+            return [];
+        }
+
+        $values = array_column($raw, 'cosine');
+        $low    = min($values);
+        $spread = max($values) - $low;
+        if ($spread < 1e-6) {
+            return [];
+        }
+
+        return array_map(fn (array $best) => ['score' => ($best['cosine'] - $low) / $spread, 'line' => $best['line']], $raw);
+    }
+
+    /**
+     * How the outlet could use it: up to three drinks it makes (none that
+     * aren't halal for a halal-only outlet) and other uses those drinks don't
+     * already name.
      *
      * @return array{drinks: string[], other: string[]}
      */
-    private function uses(array $product, array $outlet): array
+    private static function uses(array $product, array $outlet): array
     {
-        $sellers = array_flip($outlet['best_sellers'] ?? []);
-        $drinks  = array_values(array_filter($product['drinks'], fn (array $drink) => !$outlet['halal_only'] || $drink['is_halal']));
-        usort($drinks, fn ($a, $b) => [isset($sellers[$b['category'] ?? '']), $a['name']] <=> [isset($sellers[$a['category'] ?? '']), $b['name']]);
-        $shown = array_slice(array_column($drinks, 'name'), 0, 3);
+        $drinks = array_values(array_filter($product['drinks'], fn (array $drink) => !$outlet['halal_only'] || !$drink['non_halal']));
+        $shown  = array_slice(array_column($drinks, 'name'), 0, 3);
+        $named  = mb_strtolower(implode(' | ', $shown));
+        $other  = array_values(array_filter($product['other_uses'], fn (string $use) => !str_contains($named, mb_strtolower($use))));
 
-        $named = mb_strtolower(implode(' | ', $shown));
-        $other = array_values(array_filter($product['applications'], fn (string $use) => !str_contains($named, mb_strtolower($use))));
-
-        return [
-            'drinks' => $shown,
-            'other'  => array_slice($other, 0, 4),
-        ];
+        return ['drinks' => $shown, 'other' => array_slice($other, 0, 4)];
     }
 
     /**
@@ -252,136 +205,25 @@ final class ProductFit
      */
     private function talkingPoint(array $product, array $why, array $outlet): string
     {
-        $name    = $product['name'];
-        $kinds   = array_values(array_unique(array_filter(array_column($product['drinks'], 'category'))));
-        $sellers = array_values(array_intersect($kinds, $outlet['best_sellers'] ?? []));
+        $name = $product['name'];
 
-        if (isset($why['goes_with'])) {
-            return sprintf('%s goes well with what you already order from us.', $name);
-        }
-        if ($sellers !== []) {
-            return sprintf('Your %s drinks sell best, and %s goes straight into them.', $this->kindName($sellers[0]), $name);
-        }
+        $drink = array_values(array_filter($product['drinks'], fn (array $drink) => !$outlet['halal_only'] || !$drink['non_halal']))[0]['name'] ?? null;
         if (isset($why['customers'])) {
             $groups = array_values(array_intersect($outlet['customers'], $product['customer_groups']));
 
-            return sprintf('%s suits the %s who come to you.', $name, mb_strtolower($this->label('groups', $groups[0], $groups[0])));
+            return sprintf('%s suits the %s who come to you%s.', $name, mb_strtolower($this->label('groups', $groups[0], $groups[0])), $drink ? ", in drinks like {$drink}" : '');
         }
         if (isset($why['area'])) {
-            return sprintf('%s suits the people around your outlet.', $name);
+            return sprintf('%s suits the people around your outlet%s.', $name, $drink ? ", in drinks like {$drink}" : '');
         }
 
         return sprintf('%s is a good fit for %s.', $name, $outlet['type'] !== null ? 'a ' . mb_strtolower($this->label('types', $outlet['type'], 'outlet')) . ' like yours' : 'outlets like yours');
     }
 
     /**
-     * How well a product meets what the owner told the rep, averaged over the
-     * checks that can be made. Null when the rep recorded none, or none can
-     * be checked for this product.
-     *
-     * @return array{score: float, reasons: string[]}|null
-     */
-    private function needsPart(array $product, array $outlet, ?string $level, ?float $cheap): ?array
-    {
-        $sellers = array_values($outlet['best_sellers'] ?? []);
-        $goals   = array_values($outlet['goals'] ?? []);
-        $kinds   = array_values(array_unique(array_filter(array_column($product['drinks'], 'category'))));
-        $checks  = [];
-
-        if ($sellers !== [] && $kinds !== [] && array_intersect($goals, ['expand_menu', 'improve_drinks']) === []) {
-            $hit      = array_values(array_intersect($kinds, $sellers));
-            $checks[] = ['score' => $hit !== [] ? 1.0 : 0.0, 'reason' => $hit !== [] ? 'Goes into their best sellers: ' . $this->kindName($hit[0]) : null];
-        }
-
-        foreach ($goals as $goal) {
-            $checks[] = match ($goal) {
-                'expand_menu'     => $this->widensMenu($kinds, $sellers),
-                'new_customers'   => $this->drawsNewCustomers($product, $outlet),
-                'average_spend'   => $this->raisesSpend($product, $level),
-                'ingredient_cost' => $cheap === null ? null : ['score' => $cheap, 'reason' => $cheap >= 0.75 ? 'One of the cheaper ' . self::kindOf($product['category'] ?? null) . ' we sell' : null],
-                'improve_drinks'  => $this->improvesDrinks($kinds, $sellers),
-                default           => null,
-            };
-        }
-
-        $checks = array_values(array_filter($checks));
-        if ($checks === []) {
-            return null;
-        }
-
-        return [
-            'score'   => array_sum(array_column($checks, 'score')) / count($checks),
-            'reasons' => array_values(array_unique(array_filter(array_column($checks, 'reason')))),
-        ];
-    }
-
-    /** Expand the menu: the share of the kinds of drink it goes into that aren't among their best sellers. */
-    private function widensMenu(array $kinds, array $sellers): ?array
-    {
-        if ($kinds === [] || $sellers === []) {
-            return null;
-        }
-
-        $new   = array_values(array_diff($kinds, $sellers));
-        $share = count($new) / count($kinds);
-
-        return ['score' => $share, 'reason' => $share >= 0.5 ? 'Adds ' . $this->kindName($new[0]) . ' drinks to widen the menu' : null];
-    }
-
-    /** Attract new customers: the product's share of the area's groups that aren't the outlet's main customers. */
-    private function drawsNewCustomers(array $product, array $outlet): ?array
-    {
-        $shares = array_filter($outlet['area']['shares'] ?? [], fn ($share) => $share > 0);
-        $new    = array_diff_key($shares, array_flip($outlet['customers']));
-        if ($new === [] || $product['customer_groups'] === []) {
-            return null;
-        }
-
-        $reached = array_intersect_key($new, array_flip($product['customer_groups']));
-        arsort($reached);
-        $names = array_map(fn ($group) => mb_strtolower($this->label('groups', $group, (string) $group)), array_slice(array_keys($reached), 0, 2));
-
-        return [
-            'score'  => array_sum($reached) / array_sum($new),
-            'reason' => $names === [] ? null : 'Could bring in ' . self::listNames($names) . ' from nearby',
-        ];
-    }
-
-    /** Increase average spend: one price level above theirs is best. */
-    private function raisesSpend(array $product, ?string $level): ?array
-    {
-        if ($level === null || !isset(self::TIER_RANK[$level], self::TIER_RANK[$product['price_tier'] ?? ''])) {
-            return null;
-        }
-
-        $step  = self::TIER_RANK[$product['price_tier']] - self::TIER_RANK[$level];
-        $score = match (true) {
-            $step === 1, $step === 0 && $level === 'premium' => 1.0,
-            $step === 0, $step === 2                         => 0.5,
-            default                                          => 0.0,
-        };
-
-        return [
-            'score'  => $score,
-            'reason' => $step === 1 ? 'A step up from their ' . mb_strtolower($this->label('tiers', $level, $level)) . ' prices, to raise spend' : null,
-        ];
-    }
-
-    /** Improve existing drinks: it goes into the kinds of drink they sell most. */
-    private function improvesDrinks(array $kinds, array $sellers): ?array
-    {
-        if ($kinds === [] || $sellers === []) {
-            return null;
-        }
-
-        $hit = array_values(array_intersect($kinds, $sellers));
-
-        return ['score' => $hit !== [] ? 1.0 : 0.0, 'reason' => $hit !== [] ? 'Can improve the ' . $this->kindName($hit[0]) . ' drinks they sell most' : null];
-    }
-
-    /**
-     * How well a product suits the area types around the outlet, and the one
-     * it suits best as a reason. Null when nothing is known about the area.
+     * How well a product suits the customer groups around the outlet, and
+     * the one it suits best as a reason. Null when nothing is known about the
+     * area or who the product is for.
      *
      * @return array{score: float, reason: ?string}|null
      */
@@ -394,13 +236,14 @@ final class ProductFit
 
         $sum       = 0.0;
         $best      = null;
-        $bestValue = 0.0;
+        $bestShare = 0.0;
         foreach ($shares as $kind => $share) {
-            $fit  = $this->areaFit($product, (string) $kind);
-            $sum += $share * $fit;
-            if ($fit > 0 && $share * $fit > $bestValue) {
-                $best      = (string) $kind;
-                $bestValue = $share * $fit;
+            if (in_array((string) $kind, $product['customer_groups'], true)) {
+                $sum += $share;
+                if ($share > $bestShare) {
+                    $best      = (string) $kind;
+                    $bestShare = $share;
+                }
             }
         }
 
@@ -408,26 +251,6 @@ final class ProductFit
             'score'  => $sum / array_sum($shares),
             'reason' => $best === null ? null : $this->areaReason($best, $area),
         ];
-    }
-
-    /**
-     * Share of the checks a product passes for one area type: its customers,
-     * then the area rule's kinds of drink (for a product that goes into
-     * drinks) and price levels, when the rule names any.
-     */
-    private function areaFit(array $product, string $kind): float
-    {
-        $rule   = $this->settings['area_rules'][$kind] ?? [];
-        $kinds  = array_filter(array_column($product['drinks'], 'category'));
-        $checks = [in_array($kind, $product['customer_groups'], true)];
-        if (!empty($rule['categories']) && $kinds !== []) {
-            $checks[] = array_intersect($kinds, $rule['categories']) !== [];
-        }
-        if (!empty($rule['tiers']) && ($product['price_tier'] ?? null) !== null) {
-            $checks[] = in_array($product['price_tier'], $rule['tiers'], true);
-        }
-
-        return count(array_filter($checks)) / count($checks);
     }
 
     /** "Students nearby: 3 places within 1 km, the nearest 400 m away" */
@@ -486,35 +309,12 @@ final class ProductFit
         return $total > 0 ? $sum / $total : 0.0;
     }
 
-    /**
-     * How cheap each product is against the active products in its category
-     * sold in the same unit: 1 the cheapest, 0 the dearest. Missing for a
-     * product with nothing to compare with.
-     *
-     * @return array<int, float>
-     */
-    private static function cheapness(array $products): array
+    /** "Add more iced fruit teas for students" from "add more iced fruit teas for students." */
+    private static function sentence(string $line): string
     {
-        $groups = [];
-        foreach ($products as $product) {
-            if ($product['is_active'] && $product['category'] !== null) {
-                $groups[$product['category'] . '|' . $product['unit']][$product['id']] = (float) $product['unit_price'];
-            }
-        }
+        $line = rtrim(trim($line), '.');
 
-        $cheap = [];
-        foreach ($groups as $prices) {
-            if (count($prices) < 2) {
-                continue;
-            }
-            $min    = min($prices);
-            $spread = max($prices) - $min;
-            foreach ($prices as $id => $price) {
-                $cheap[$id] = $spread > 0 ? 1 - ($price - $min) / $spread : 1.0;
-            }
-        }
-
-        return $cheap;
+        return mb_strtoupper(mb_substr($line, 0, 1)) . mb_substr($line, 1);
     }
 
     /** "400 m" under a kilometre (to the nearest 10 m), "1.2 km" from there. */
@@ -529,19 +329,8 @@ final class ProductFit
         return ($km == floor($km) ? (string) (int) $km : number_format($km, 1)) . ' km';
     }
 
-    /** "fruit tea" */
-    private function kindName(string $kind): string
-    {
-        return mb_strtolower($this->label('categories', $kind, str_replace('_', ' ', $kind)));
-    }
-
     private function label(string $set, int|string $key, string $fallback): string
     {
         return (string) ($this->labels[$set][$key] ?? $fallback);
-    }
-
-    private static function listNames(array $names): string
-    {
-        return count($names) > 1 ? implode(', ', array_slice($names, 0, -1)) . ' and ' . end($names) : ($names[0] ?? '');
     }
 }

@@ -36,17 +36,11 @@ export interface Lead {
     city_id: number | null;
     postcode: string | null;
     size_band: string | null;
-    seats: number | null;
-    segment: string | null;
     is_halal: boolean | null;
     /** Customer group keys the rep picked; empty when not stated. */
     main_customers?: string[];
-    /** Drink kind keys that sell best there; empty when not stated. */
-    best_selling_kinds?: string[];
     /** Goal keys (Leads::GOALS) the owner mentioned; empty when not stated. */
     improvement_goals?: string[];
-    /** What a usual drink costs there, in RM; null when not stated. */
-    typical_drink_price?: number | null;
     area: AreaProfile | null;
     /** Location stamp as JSON, '' when never captured. */
     gps: string;
@@ -70,11 +64,8 @@ export interface LeadFormOptions {
     sources: SelectOption<number>[];
     businessCategories: SelectOption<number>[];
     sizeBands: SelectOption<string>[];
-    segments: SelectOption<string>[];
     /** The 8 customer groups, for "Main customers". */
     customerGroups: SelectOption<string>[];
-    /** The 8 kinds of drink, for "Their best-selling drinks". */
-    drinkKinds: SelectOption<string>[];
     /** What an outlet can want to improve. */
     goals: SelectOption<string>[];
 }
@@ -120,7 +111,7 @@ export interface Order {
 }
 
 /** What happened when the rep had a product suggestion. */
-export type FeedbackStatus = 'interested' | 'not_interested' | 'already_using' | 'not_pitched';
+export type FeedbackStatus = 'interested' | 'not_interested' | 'not_applicable' | 'already_using' | 'follow_up';
 
 /** One catalogue product that fits an outlet (App\Services\Recommendation\ProductFit). */
 export interface ProductSuggestion {
@@ -140,15 +131,10 @@ export interface ProductSuggestion {
     reasons: string[];
     /** How the outlet could use it: drinks it makes, and other uses. */
     uses: { drinks: string[]; other: string[] };
-    /** Other products it goes with, by name. */
-    goes_with: string[];
     /** One line the rep could say, built from the facts. */
     talking_point: string;
     unit: string | null;
     unit_price: number;
-    /** A starting monthly quantity, scaled to the outlet's seats; null when the product has no typical month. */
-    quantity: number | null;
-    monthly_value: number | null;
     /** The rep's newest answer, its reason and note. */
     answer: FeedbackStatus | null;
     reason: string | null;
@@ -170,7 +156,9 @@ export interface ProductSuggestionList {
     more: ProductSuggestion[];
     /** The settings version they were worked out with. */
     version: number;
-    /** What they were worked out from, in words: "what the owner told you", "their main customers"… */
+    /** Claude's reading of the outlet's opportunities, written in the background; null before there is one. */
+    opportunity: OutletOpportunity | null;
+    /** What they were worked out from, in words: "their outlet type", "their main customers"… */
     based_on: string[];
     /** What would make them closer, most useful first. */
     missing: string[];
@@ -179,6 +167,17 @@ export interface ProductSuggestionList {
     statuses: Record<FeedbackStatus, string>;
     /** Why the customer wasn't interested: key => label. */
     reasons: Record<string, string>;
+}
+
+/** Claude's reading of an outlet's opportunities (OutletOpportunity::present()). Possibilities, not facts. */
+export interface OutletOpportunity {
+    summary: string | null;
+    characteristics: string[];
+    opportunities: string[];
+    needs: string[];
+    written_at: string | null;
+    /** "9 Dec 2026" */
+    date_label: string | null;
 }
 
 /** What is known about where an outlet trades (Leads::areaProfile()). */

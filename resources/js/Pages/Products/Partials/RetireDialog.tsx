@@ -6,26 +6,12 @@ import { formatMoney, pluralize } from '@/lib/format';
 import type { PageProps } from '@/types';
 import type { Product } from '@/types/catalogue';
 
-export type RetiringProduct = Required<Pick<Product, 'order_lines_count' | 'drinks' | 'recipes_count'>> &
+export type RetiringProduct = Required<Pick<Product, 'order_lines_count'>> &
     Pick<Product, 'category' | 'unit' | 'unit_price' | 'is_active'> & {
         id: number;
         name: string;
         sku: string;
     };
-
-/**
- * What retiring a product does to the drinks it goes into: "Stops 18 drinks
- * being shown as uses in product suggestions: Latte, Flat White, Mocha and 15
- * more." Null when no active drink uses it.
- */
-export function drinksStopped(drinks: string[]): string | null {
-    if (drinks.length === 0) return null;
-    const shown = drinks.slice(0, 3);
-    const more = drinks.length - shown.length;
-    const names = more > 0 ? `${shown.join(', ')} and ${more} more` : shown.join(', ');
-
-    return `It stops being suggested, and ${pluralize(drinks.length, 'drink')} stop being shown as uses: ${names}.`;
-}
 
 interface RetireDialogProps {
     /** The product to take out of the catalogue; null closes the dialog. */
@@ -34,9 +20,9 @@ interface RetireDialogProps {
 }
 
 /**
- * Deactivate a product that is on orders or in a drink, or delete one that
- * is in neither (ProductController::delete decides the same way). Says what
- * will change, product suggestions included, before anything does.
+ * Deactivate a product that is on orders, or delete one that has never been
+ * ordered (ProductController::delete decides the same way). Says what will
+ * change before anything does.
  */
 export default function RetireDialog({ product, onClose }: RetireDialogProps) {
     const { currency } = usePage<PageProps>().props.app;
@@ -51,10 +37,7 @@ export default function RetireDialog({ product, onClose }: RetireDialogProps) {
         return null;
     }
 
-    const onOrders = shown.order_lines_count > 0;
-    const inDrinks = shown.recipes_count > 0;
-    const keep = onOrders || inDrinks;
-    const stopped = drinksStopped(shown.drinks);
+    const keep = shown.order_lines_count > 0;
 
     const confirm = () => {
         router.post(
@@ -92,18 +75,13 @@ export default function RetireDialog({ product, onClose }: RetireDialogProps) {
                             {keep ? `Deactivate ${shown.name}?` : `Delete ${shown.name}?`}
                         </h2>
                         <p className="rd-dialog__text">
-                            {onOrders ? (
+                            {keep ? (
                                 <>
                                     It is on <strong>{pluralize(shown.order_lines_count, 'order line')}</strong>, so it
                                     can&apos;t be deleted. Deactivating hides it but keeps your order history whole.
                                 </>
-                            ) : inDrinks ? (
-                                <>
-                                    It goes into <strong>{pluralize(shown.recipes_count, 'drink')}</strong>, so it
-                                    can&apos;t be deleted. Deactivating hides it but keeps those recipes whole.
-                                </>
                             ) : (
-                                'It has never been ordered and no drink uses it, so it can be deleted. It will leave the catalogue for good.'
+                                'It has never been ordered, so it can be deleted. It will leave the catalogue for good.'
                             )}
                         </p>
                     </div>
@@ -120,15 +98,9 @@ export default function RetireDialog({ product, onClose }: RetireDialogProps) {
                                 <i className="mdi mdi-close is-bad" aria-hidden="true" />
                                 Removed from the order form in the mobile app
                             </li>
-                            {stopped && (
-                                <li>
-                                    <i className="mdi mdi-close is-bad" aria-hidden="true" />
-                                    {stopped}
-                                </li>
-                            )}
                             <li>
                                 <i className="mdi mdi-check is-good" aria-hidden="true" />
-                                {onOrders ? 'Stays on past orders and in sales figures' : 'Stays in its drink recipes'}
+                                Stays on past orders and in sales figures
                             </li>
                             <li>
                                 <i className="mdi mdi-check is-good" aria-hidden="true" />

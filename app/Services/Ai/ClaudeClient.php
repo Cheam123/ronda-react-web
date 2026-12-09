@@ -120,6 +120,68 @@ class ClaudeClient
     }
 
     /**
+     * One request whose answer must follow a JSON schema (structured
+     * outputs): background jobs use it to get data back, not prose. Every
+     * object in the schema needs `additionalProperties: false`; enums are
+     * kept to, but lengths and counts are not, so callers still check sizes.
+     *
+     * @param array<string, mixed> $schema
+     * @return array{data: array, input_tokens: int, output_tokens: int, model: string}
+     * @throws \RuntimeException as complete(), or when the answer is not the JSON asked for
+     */
+    public function json(string $system, string $prompt, array $schema, ?string $effort = 'low', int $maxTokens = 4000): array
+    {
+        if (!$this->isConfigured()) {
+            throw new \RuntimeException('Claude is not configured.');
+        }
+
+        $output = ['format' => ['type' => 'json_schema', 'schema' => $schema]];
+        if ($effort && !preg_match(self::NO_EFFORT, $this->model())) {
+            $output['effort'] = $effort;
+        }
+
+        try {
+            $message = (new Client(apiKey: (string) config('ife.claude.api_key'), requestOptions: $this->requestOptions))->messages->create(
+                maxTokens: $maxTokens,
+                messages: [['role' => 'user', 'content' => $prompt]],
+                model: $this->model(),
+                outputConfig: $output,
+                system: [['type' => 'text', 'text' => $system]],
+            );
+        } catch (AnthropicException $e) {
+            throw new \RuntimeException('Claude call failed: ' . $e->getMessage(), 0, $e);
+        }
+
+        if ($message->stopReason === 'refusal') {
+            throw new \RuntimeException('Claude declined the request.');
+        }
+        if ($message->stopReason === 'max_tokens') {
+            throw new \RuntimeException('Claude\'s answer was cut short.');
+        }
+
+        $text = '';
+        foreach ($message->content as $block) {
+            if ($block->type === 'text') {
+                $text .= $block->text;
+            }
+        }
+
+        $data = json_decode(trim($text), true);
+        if (!is_array($data)) {
+            throw new \RuntimeException('Claude did not return the JSON asked for.');
+        }
+
+        $this->measure($message);
+
+        return [
+            'data'          => $data,
+            'input_tokens'  => (int) $message->usage->inputTokens,
+            'output_tokens' => (int) $message->usage->outputTokens,
+            'model'         => (string) ($message->model ?: $this->model()),
+        ];
+    }
+
+    /**
      * One line in the metrics log per call, which CloudWatch turns into the
      * ClaudeInputTokens / ClaudeOutputTokens metrics. A logging problem never
      * costs the rep their answer.

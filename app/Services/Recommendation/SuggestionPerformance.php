@@ -7,6 +7,7 @@ use App\Models\Leads;
 use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\Product;
+use App\Models\ProductKnowledge;
 use App\Models\ProductSuggestion;
 use App\Models\RecommendationFeedback;
 use App\Models\SuggestionVersion;
@@ -19,10 +20,11 @@ use Illuminate\Support\Collection;
  * and the orders that followed.
  *
  *   suggested    products shown at an outlet (one per outlet and product)
- *   answered     with any answer, "Not pitched" included
+ *   answered     with any answer, Not applicable and Follow up later included
  *   pitched      Interested, Not interested or Already using, or ordered from
  *                the card's order button (that is a pitch too, answered or not)
  *   interested   the newest answer is Interested
+ *   not applicable  the rep marked it as not fitting the outlet
  *   purchased    pitched, then ordered: from the card's order button
  *                (direct), or on a confirmed order within window_days of the
  *                pitch (in the window)
@@ -30,16 +32,18 @@ use Illuminate\Support\Collection;
  *   pitch rate        pitched / suggested: do reps use the suggestions?
  *   rep acceptance    pitched / answered: do reps think they fit?
  *   interest rate     interested / pitched
+ *   not-applicable rate  not applicable / answered: how often a suggestion
+ *                     didn't fit at all
  *   conversion rate   purchased / pitched, counting only pitches whose window
  *                     is over, so a recent pitch is not yet a miss
  *
- * Nothing here changes a score: the flags under "What needs improvement" are
- * for an admin to act on.
+ * Nothing here changes a score, and nobody tunes the suggestions from here:
+ * the report is view only.
  */
 final class SuggestionPerformance
 {
     /**
-     * @param array{version?: ?int, category?: ?string, type?: ?int} $filters
+     * @param array{category?: ?string, type?: ?int} $filters
      */
     public function report(array $filters = []): array
     {
@@ -47,8 +51,8 @@ final class SuggestionPerformance
         $window  = (int) $current->setting('window_days');
         $flags   = (array) $current->setting('flags');
 
-        $products = Product::withTrashed()->get(['id', 'name', 'category', 'outlet_types', 'applications', 'is_active'])->keyBy('id');
-        $facts    = collect(app(ProductSuggestions::class)->productFacts())->keyBy('id');
+        $products   = Product::withTrashed()->get(['id', 'name', 'category', 'is_active'])->keyBy('id');
+        $known      = ProductKnowledge::query()->pluck('product_id')->flip();
         $categories = $products->map(fn (Product $product) => $product->category ?: null);
         $types      = Helper::getBusinessCategoryListing();
 
@@ -71,47 +75,29 @@ final class SuggestionPerformance
             ->map(fn (Collection $set, $type) => ['type' => $type === '' ? null : (int) $type, 'label' => $types[(int) $type] ?? 'No type'] + $this->totals($set))
             ->sortByDesc('suggested')->values();
 
-        $versions = SuggestionVersion::query()->with('createdBy:id,name')->orderBy('id')->get();
-        $byVersion = $versions->map(function (SuggestionVersion $version, int $index) use ($filters, $window, $narrow) {
-            $set = $narrow($this->rows(['version' => $version->id] + $filters, $window));
-
-            return [
-                'id'         => $version->id,
-                'number'     => $index + 1,
-                'note'       => $version->note,
-                'by'         => optional($version->createdBy)->name,
-                'date_label' => $version->created_at->format('j M Y'),
-                'current'    => $version->id === SuggestionVersion::current()->id,
-            ] + $this->totals($set);
-        })->reverse()->values();
-
         return [
             'totals'      => $this->totals($rows),
             'reasons'     => $this->reasons($rows),
             'by_product'  => $byProduct->all(),
             'by_category' => $byCategory->all(),
             'by_type'     => $byType->all(),
-            'by_version'  => $byVersion->all(),
             'improve'     => $this->improve($byProduct, $rows, $flags, $types),
-            // Active products Ronda can't suggest: nothing says who or what they are for.
-            'untagged'    => $products->filter(fn (Product $product) => $product->is_active
-                && empty($product->outlet_types) && empty($product->applications)
-                && ($facts[$product->id]['drinks'] ?? []) === [])
+            // Active products Ronda can't suggest yet: what they are for hasn't been worked out.
+            'unknown'     => $products->filter(fn (Product $product) => $product->is_active && !$known->has($product->id))
                 ->map(fn (Product $product) => ['id' => $product->id, 'name' => $product->name])->values()->all(),
             'window_days' => $window,
         ];
     }
 
     /**
-     * One row per outlet and product shown (under a version when asked): the
-     * newest answer about it, and whether it was bought because of it.
+     * One row per outlet and product shown: the newest answer about it, and
+     * whether it was bought because of it.
      *
      * @return Collection<int, array{lead_id: int, product_id: int, type: string, answer: ?string, reason: ?string, pitched_at: ?Carbon, purchased: ?string, settled: bool}>
      */
     private function rows(array $filters, int $window): Collection
     {
         $shown = ProductSuggestion::query()
-            ->when($filters['version'] ?? null, fn ($query, $version) => $query->where('suggestion_version_id', $version))
             ->orderBy('id')
             ->get(['id', 'lead_id', 'product_id', 'suggestion_version_id', 'first_shown_at']);
 
@@ -145,14 +131,10 @@ final class SuggestionPerformance
         $now = Carbon::now();
 
         return $shown->groupBy(fn (ProductSuggestion $row) => $row->lead_id . ':' . $row->product_id)
-            ->map(function (Collection $set) use ($types, $answers, $direct, $orderDates, $window, $now, $filters) {
+            ->map(function (Collection $set) use ($types, $answers, $direct, $orderDates, $window, $now) {
                 $first  = $set->first();
                 $answer = $answers[$first->lead_id][$first->product_id] ?? null;
                 if ($answer && $answer->status === 'cleared') {
-                    $answer = null;
-                }
-                // Under a version, an answer counts only when it was about one of that version's showings.
-                if ($answer && ($filters['version'] ?? null) && !$set->pluck('id')->contains($answer->product_suggestion_id)) {
                     $answer = null;
                 }
 
@@ -196,6 +178,7 @@ final class SuggestionPerformance
         $answered   = $rows->filter(fn ($row) => $row['answer'] !== null || $row['pitched'])->count();
         $pitched    = $rows->where('pitched', true)->count();
         $interested = $rows->where('answer', 'interested')->count();
+        $notFit     = $rows->where('answer', 'not_applicable')->count();
         $settled    = $rows->where('settled', true);
         $purchased  = $rows->whereNotNull('purchased')->count();
         $rate       = fn (int $part, int $whole) => $whole > 0 ? round($part / $whole, 3) : null;
@@ -205,12 +188,15 @@ final class SuggestionPerformance
             'answered'       => $answered,
             'pitched'        => $pitched,
             'interested'     => $interested,
+            'not_applicable' => $notFit,
+            'follow_up'      => $rows->where('answer', 'follow_up')->count(),
             'purchased'      => $purchased,
             'direct'         => $rows->where('purchased', 'direct')->count(),
             'waiting'        => $pitched - $settled->count(),
             'pitch_rate'     => $rate($pitched, $suggested),
             'acceptance'     => $rate($pitched, $answered),
             'interest_rate'  => $rate($interested, $pitched),
+            'not_applicable_rate' => $rate($notFit, $answered),
             'conversion'     => $rate($settled->whereNotNull('purchased')->count(), $settled->count()),
         ];
     }
@@ -235,8 +221,8 @@ final class SuggestionPerformance
     }
 
     /**
-     * Patterns an admin should look at, product by product, once it has been
-     * pitched often enough to tell.
+     * Patterns worth knowing about, product by product, once it has been
+     * answered often enough to tell.
      *
      * @return array<int, array{product_id: int, name: string, kind: string, title: string, detail: string}>
      */
@@ -250,7 +236,12 @@ final class SuggestionPerformance
             $set = $rows->where('product_id', $product['product_id']);
 
             if ($product['suggested'] >= 10 && $product['pitch_rate'] !== null && $product['pitch_rate'] < 0.2) {
-                $out[] = $this->flag($product, 'rarely_pitched', 'Reps rarely pitch it', sprintf('Pitched at %d of %d outlets it was suggested to. Check that it is tagged for the right outlets.', $product['pitched'], $product['suggested']));
+                $out[] = $this->flag($product, 'rarely_pitched', 'Reps rarely pitch it', sprintf('Pitched at %d of %d outlets it was suggested to.', $product['pitched'], $product['suggested']));
+            }
+            if ($product['answered'] >= $min && $product['not_applicable_rate'] !== null && $product['not_applicable_rate'] >= $share) {
+                $mostAt = $set->where('answer', 'not_applicable')->countBy('type')->sortDesc()->keys()->first();
+                $where  = $mostAt !== null && $mostAt !== '' ? ' Most of them at ' . mb_strtolower($types[(int) $mostAt] ?? 'one type of outlet') . 's.' : '';
+                $out[]  = $this->flag($product, 'fit', 'Reps often mark it Not applicable', sprintf('%d%% of answers say it doesn\'t fit the outlet.%s A clearer description helps Ronda work out what it is for.', round($product['not_applicable_rate'] * 100), $where));
             }
             if ($product['pitched'] < $min) {
                 continue;
@@ -265,9 +256,8 @@ final class SuggestionPerformance
                 $where  = $mostAt !== null && $mostAt !== '' ? ' Most of them at ' . mb_strtolower($types[(int) $mostAt] ?? 'one type of outlet') . 's.' : '';
 
                 $out[] = match ($top) {
-                    'too_expensive' => $this->flag($product, 'price', 'Check its price level', "{$pct}% of turn-downs say it is too expensive.{$where}"),
-                    'not_relevant'  => $this->flag($product, 'fit', 'Check its outlet types and uses', "{$pct}% of turn-downs say it isn't relevant to what they serve.{$where}"),
-                    'no_demand'     => $this->flag($product, 'customers', 'Check who it suits', "{$pct}% of turn-downs say there isn't enough demand.{$where}"),
+                    'too_expensive' => $this->flag($product, 'price', 'Often too expensive', "{$pct}% of turn-downs say it is too expensive.{$where}"),
+                    'no_demand'     => $this->flag($product, 'customers', 'Not enough demand', "{$pct}% of turn-downs say there isn't enough demand.{$where}"),
                     'has_supplier'  => $this->flag($product, 'supplier', 'Outlets already buy it elsewhere', "{$pct}% of turn-downs say they already have a supplier or a similar product.{$where}"),
                     default         => $this->flag($product, 'other', 'Turned down for other reasons', "{$pct}% of turn-downs give \"Other\". Ask the reps what they hear."),
                 };
@@ -279,7 +269,7 @@ final class SuggestionPerformance
             }
             if ($settled->count() >= $min && ($product['conversion'] ?? 0) >= 0.5) {
                 $bestAt = $set->whereNotNull('purchased')->countBy('type')->sortDesc()->keys()->first();
-                $out[]  = $this->flag($product, 'converts', 'Converts well' . ($bestAt ? ' at ' . mb_strtolower($types[(int) $bestAt] ?? 'outlet') . 's' : ''), sprintf('%d%% of pitches were ordered. Its tags may describe these outlets well.', round($product['conversion'] * 100)));
+                $out[]  = $this->flag($product, 'converts', 'Converts well' . ($bestAt ? ' at ' . mb_strtolower($types[(int) $bestAt] ?? 'outlet') . 's' : ''), sprintf('%d%% of pitches were ordered.', round($product['conversion'] * 100)));
             }
         }
 

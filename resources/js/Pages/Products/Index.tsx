@@ -81,16 +81,10 @@ export default function ProductsIndex({ products, categories, stats, filters }: 
                     title="Products"
                     lede="The catalogue reps order from. A product that is on past orders is deactivated, never deleted, so order history keeps its lines."
                     actions={
-                        <>
-                            <Link href={route('product.suggestions')} className="rd-btn rd-btn--lg">
-                                <i className="mdi mdi-lightbulb-on-outline" aria-hidden="true" />
-                                Suggestion performance
-                            </Link>
-                            <Link href={route('product.create')} className="rd-btn rd-btn--primary rd-btn--lg">
-                                <i className="mdi mdi-plus" aria-hidden="true" />
-                                Add product
-                            </Link>
-                        </>
+                        <Link href={route('product.create')} className="rd-btn rd-btn--primary rd-btn--lg">
+                            <i className="mdi mdi-plus" aria-hidden="true" />
+                            Add product
+                        </Link>
                     }
                 />
 

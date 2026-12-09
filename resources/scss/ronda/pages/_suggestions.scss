@@ -137,6 +137,49 @@
     }
 }
 
+// "What Ronda sees in this outlet": Claude's reading of it, above the cards.
+// Quieter than a card: it explains the list, it isn't one of the products.
+.suggestion-opportunity {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 72ch;
+    padding: 12px 14px;
+    border: 1px solid $rd-line;
+    border-radius: 8px;
+
+    &__title {
+        margin: 0;
+        color: $rd-ink-2;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    &__summary {
+        margin: 0;
+        color: $rd-body;
+        font-size: 14px;
+        line-height: 1.45;
+    }
+
+    &__lines {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin: 0;
+        padding-left: 18px;
+        color: $rd-body;
+        font-size: 13px;
+        line-height: 1.45;
+    }
+
+    &__meta {
+        margin: 0;
+        color: $rd-muted;
+        font-size: 12px;
+    }
+}
+
 // "How they can use it": what on their menu it goes into, drinks it makes, other uses.
 .suggestion-uses {
     display: flex;
@@ -183,7 +226,7 @@
     }
 }
 
-// Admin > Products > Suggestion performance and settings (Pages/Products/Suggestions*).
+// Admin > Product suggestions, the view-only report (Pages/Products/Suggestions).
 .sugg-filters {
     display: flex;
     flex-wrap: wrap;

@@ -1,10 +1,16 @@
 import { Link } from '@inertiajs/react';
 import clsx from 'clsx';
 import { useState } from 'react';
-import { formatMoney, listWords, pluralize, quantityWithUnit } from '@/lib/format';
+import { formatMoney, listWords, pluralize } from '@/lib/format';
 import { errorMessage, postJson } from '@/lib/http';
 import type { ApiEnvelope } from '@/types';
-import type { FeedbackStatus, ProductSuggestion, ProductSuggestionList, SuggestionAnswers } from '@/types/leads';
+import type {
+    FeedbackStatus,
+    OutletOpportunity,
+    ProductSuggestion,
+    ProductSuggestionList,
+    SuggestionAnswers,
+} from '@/types/leads';
 import { AnswerNote, NotInterestedReasons, OutcomeButtons } from './SuggestionOutcome';
 
 /** Reasons shown on a card before "more reasons"; the strongest come first. */
@@ -18,9 +24,11 @@ interface Answer {
 
 /**
  * An outlet's product suggestions: the catalogue products that fit it best,
- * each with why, how they could use it and what the rep did with it. Worked
- * out by rules from the outlet's profile, needs, orders and the places around
- * it. Nothing here is decided by AI.
+ * each with why, how they could use it and what the rep did with it. Ronda
+ * ranks them from the outlet's type, main customers, the places around it,
+ * its orders and how close each product is to Claude's reading of the outlet.
+ * Claude describes the outlet and the products beforehand; it never picks or
+ * orders them.
  */
 export default function ProductSuggestionsPanel({
     list,
@@ -76,9 +84,10 @@ export default function ProductSuggestionsPanel({
             <h3 id="suggestions-title" className="suggestions-tab__title">
                 Product suggestions <span className="rd-muted">{list.suggestions.length}</span>
             </h3>
+            {list.opportunity && <OpportunityNote opportunity={list.opportunity} />}
             {list.based_on.length > 0 && (
                 <p className="lead-activity__note">
-                    Based on {listWords(list.based_on)}. Worked out by Ronda&apos;s rules, not by AI.
+                    Based on {listWords(list.based_on)}. Ronda ranks the products; Claude never picks them.
                 </p>
             )}
             {list.missing.length > 0 && (
@@ -99,7 +108,7 @@ export default function ProductSuggestionsPanel({
             {list.suggestions.length === 0 ? (
                 <p className="lead-activity__note">
                     {list.based_on.length === 0
-                        ? 'Too little is known about this outlet for product suggestions yet. Fill in its type, main customers and what it needs.'
+                        ? 'Too little is known about this outlet for product suggestions yet. Fill in its type and main customers, and put it on the map.'
                         : 'No product suggestions right now. Nothing in the catalogue fits this outlet well enough, or it already buys or turned down the ones that would.'}
                 </p>
             ) : (
@@ -156,12 +165,12 @@ function SuggestionCard({
 }) {
     const [allReasons, setAllReasons] = useState(false);
     const titleId = `suggestion-${item.product_id}`;
-    const turnedDown = status === 'not_interested' || status === 'already_using';
+    const turnedDown = status === 'not_interested' || status === 'not_applicable' || status === 'already_using';
+    // Quantity 0: the rep fills in the amount on the order.
     const orderHref = route('lead.orders.create', {
         id: leadId,
-        suggested: [item.product_id, item.quantity ?? 0, item.suggestion_id].filter((part) => part !== null).join(':'),
+        suggested: [item.product_id, 0, item.suggestion_id].filter((part) => part !== null).join(':'),
     });
-    const quantity = item.quantity === null ? null : quantityWithUnit(item.quantity, item.unit);
 
     return (
         <article className={clsx('drink-card', turnedDown && 'drink-card--declined')} aria-labelledby={titleId}>
@@ -208,12 +217,6 @@ function SuggestionCard({
 
             <Uses item={item} />
 
-            {item.goes_with.length > 0 && (
-                <p className="drink-card__has">
-                    <span>Goes with</span> {item.goes_with.join(', ')}
-                </p>
-            )}
-
             <p className="suggestion-pitch">
                 <span>You could say</span> &ldquo;{item.talking_point}&rdquo;
             </p>
@@ -222,13 +225,8 @@ function SuggestionCard({
                 {canOrder && (
                     <Link href={orderHref} className="rd-btn rd-btn--sm">
                         <i className="mdi mdi-cart-plus" aria-hidden="true" />
-                        {quantity ? `Order ${quantity}` : 'Order this product'}
+                        Order this product
                     </Link>
-                )}
-                {quantity && item.monthly_value !== null && (
-                    <span className="drink-card__meta">
-                        A starting month: {quantity}, about {currency} {formatMoney(item.monthly_value)}
-                    </span>
                 )}
             </div>
 
@@ -257,6 +255,34 @@ function SuggestionCard({
                 />
             )}
         </article>
+    );
+}
+
+/**
+ * Claude's reading of the outlet, written in the background from its type,
+ * customers, goals and area: possibilities a rep can check on the visit.
+ */
+function OpportunityNote({ opportunity }: { opportunity: OutletOpportunity }) {
+    const lines = [...opportunity.opportunities, ...opportunity.needs];
+
+    return (
+        <section className="suggestion-opportunity" aria-labelledby="opportunity-title">
+            <h4 id="opportunity-title" className="suggestion-opportunity__title">
+                What Ronda sees in this outlet
+            </h4>
+            {opportunity.summary && <p className="suggestion-opportunity__summary">{opportunity.summary}</p>}
+            {lines.length > 0 && (
+                <ul className="suggestion-opportunity__lines">
+                    {lines.map((line) => (
+                        <li key={line}>{line}</li>
+                    ))}
+                </ul>
+            )}
+            <p className="suggestion-opportunity__meta">
+                Possibilities, not facts. Written by Claude
+                {opportunity.date_label ? ` on ${opportunity.date_label}` : ''} from the outlet&apos;s details and area.
+            </p>
+        </section>
     );
 }
 

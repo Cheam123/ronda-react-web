@@ -23,8 +23,6 @@ interface ProductPageData extends Product {
     unit: string;
     unit_price: number;
     order_lines_count: number;
-    drinks: string[];
-    recipes_count: number;
     created_label: string | null;
     updated_label: string | null;
 }

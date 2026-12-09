@@ -15,7 +15,6 @@ use App\Models\Leads;
 use App\Models\States;
 use App\Models\Cities;
 use App\Models\IFEReport;
-use App\Models\Recipe;
 use App\Models\RecommendationFeedback;
 use App\Models\Tasks;
 use App\Services\TaskRisk;
@@ -24,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use App\Jobs\FirebaseNotification;
+use App\Jobs\PrepareOutletOpportunity;
 use App\Jobs\ProfileOutletArea;
 use App\Services\OrderService;
 use App\Services\Recommendation\Area\AreaScan;
@@ -319,10 +319,8 @@ class LeadController extends Controller
             ),
             // Outlet profile pickers.
             'size_bands'        => collect(Leads::SIZE_BANDS)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values()->all(),
-            'segments'          => collect(Leads::SEGMENTS)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values()->all(),
             'customer_groups'   => collect(config('ife.recommendation.customer_groups', []))->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values()->all(),
             // What the outlet needs.
-            'drink_kinds'       => collect(Recipe::CATEGORIES)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values()->all(),
             'goals'             => collect(Leads::GOALS)->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values()->all(),
             // The outlet map picker: the map page to show, and whether searching works.
             // Null and false until the map keys are set; the app then keeps Stamp location.
@@ -363,8 +361,6 @@ class LeadController extends Controller
                 'postcode'          => $validatedData['postcode'] ?? null,
                 'remark'            => $validatedData['remark'] ?? null,
                 'size_band'         => $validatedData['size_band'] ?? null,
-                'seats'             => $validatedData['seats'] ?? null,
-                'segment'           => $validatedData['segment'] ?? null,
                 'is_halal'          => $validatedData['is_halal'] ?? null,
             ]);
             $lead->applyNeeds($validatedData);
@@ -433,8 +429,6 @@ class LeadController extends Controller
                 'postcode'          => $validatedData['postcode'] ?? null,
                 'remark'            => $validatedData['remark'] ?? null,
                 'size_band'         => $validatedData['size_band'] ?? null,
-                'seats'             => $validatedData['seats'] ?? null,
-                'segment'           => $validatedData['segment'] ?? null,
             ]);
 
             // Absent (an app version without the switch): keep the saved answer.
@@ -477,9 +471,12 @@ class LeadController extends Controller
 
             DB::commit();
 
-            // A moved outlet gets its area worked out again.
+            // A moved outlet gets its area (and opportunity profile) worked out again;
+            // otherwise the profile is rewritten when what Claude reads changed.
             if ($lead->wasChanged(['latitude', 'longitude'])) {
                 ProfileOutletArea::dispatchSoon($lead->id);
+            } else {
+                PrepareOutletOpportunity::dispatchIfChanged($lead);
             }
 
             return $this->response_success(['lead' => $lead], 'Lead updated successfully.');
@@ -579,8 +576,8 @@ class LeadController extends Controller
     /**
      * What the rep did with a product suggestion.
      * Body: lead_id, product_id, status (interested | not_interested |
-     * already_using | not_pitched | cleared), optionally reason when not
-     * interested, and optionally a note.
+     * not_applicable | already_using | follow_up | cleared), optionally reason
+     * when not interested, and optionally a note.
      */
     public function addRecommendationFeedback(Request $request)
     {
@@ -684,14 +681,9 @@ class LeadController extends Controller
         return [
             'size_band'           => $lead->size_band,
             'size_band_label'     => Leads::sizeBandLabel($lead->size_band),
-            'seats'               => $lead->seats,
-            'segment'             => $lead->segment,
-            'segment_label'       => Leads::segmentLabel($lead->segment),
             'is_halal'            => $lead->is_halal,
             'main_customers'      => $lead->main_customers ?? [],
-            'best_selling_kinds'  => $lead->best_selling_kinds ?? [],
             'improvement_goals'   => $lead->improvement_goals ?? [],
-            'typical_drink_price' => $lead->typical_drink_price,
             // The same needs with readable names, for the details screen.
             'needs'               => $lead->needsShown(),
             'area'                => $lead->areaProfile(),

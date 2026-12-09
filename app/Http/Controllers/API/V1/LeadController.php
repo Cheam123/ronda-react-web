@@ -18,12 +18,12 @@ use App\Http\Requests\LeadRequest;
 use App\Helpers\Helper;
 use App\Models\Tasks;
 use App\Models\Leads;
-use App\Models\Recipe;
 use App\Models\States;
 use App\Models\Cities;
 use App\Models\User;
 use App\Models\DocumentUpload;
 use App\Repositories\S3ClientRepo;
+use App\Jobs\PrepareOutletOpportunity;
 use App\Jobs\ProfileOutletArea;
 use App\Services\Ai\OutletAssistantService;
 use App\Services\Recommendation\ProductSuggestions;
@@ -496,23 +496,19 @@ class LeadController extends Controller
             'businessCategories' => Options::fromMap(Helper::getBusinessCategoryListing()),
             'sizeBands'          => Options::fromMap(Leads::SIZE_BANDS),
             'customerGroups'     => Options::fromMap(config('ife.recommendation.customer_groups', [])),
-            'drinkKinds'         => Options::fromMap(Recipe::CATEGORIES),
             'goals'              => Options::fromMap(Leads::GOALS),
-            'segments'           => Options::fromMap(Leads::SEGMENTS),
         ];
     }
 
 
     /**
-     * Size band, seats, segment, the outlet's needs and the captured location.
+     * Size band, halal, the outlet's needs and the captured location.
      *
      * @return string|null the location's validation error
      */
     private function applyOutletProfile(Leads $lead, array $validatedData, Request $request): ?string
     {
         $lead->size_band = $validatedData['size_band'] ?? NULL;
-        $lead->seats     = isset($validatedData['seats']) && $validatedData['seats'] !== '' ? (int) $validatedData['seats'] : NULL;
-        $lead->segment   = $validatedData['segment'] ?? NULL;
 
         if (array_key_exists('is_halal', $validatedData)) {
             $lead->is_halal = $validatedData['is_halal'];
@@ -529,11 +525,17 @@ class LeadController extends Controller
         return null;
     }
 
-    /** After a save: a moved outlet gets its area worked out again. */
+    /**
+     * After a save: a moved outlet gets its area worked out again (and its
+     * opportunity profile with it); otherwise the opportunity profile is
+     * rewritten when what Claude reads about the outlet changed.
+     */
     private function profileAreaIfMoved(Leads $lead): void
     {
         if ($lead->wasChanged(['latitude', 'longitude'])) {
             ProfileOutletArea::dispatchSoon($lead->id);
+        } else {
+            PrepareOutletOpportunity::dispatchIfChanged($lead);
         }
     }
 

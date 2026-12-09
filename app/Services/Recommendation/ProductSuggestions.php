@@ -2,38 +2,48 @@
 
 namespace App\Services\Recommendation;
 
-use App\Helpers\Helper;
-use App\Models\AreaRule;
 use App\Models\Leads;
 use App\Models\Order;
 use App\Models\OrderLine;
+use App\Models\OutletOpportunity;
 use App\Models\Product;
+use App\Models\ProductKnowledge;
 use App\Models\ProductSuggestion;
-use App\Models\Recipe;
 use App\Models\RecommendationFeedback;
 use App\Models\SuggestionVersion;
 use App\Models\User;
+use App\Services\Recommendation\Knowledge\Embedder;
+use App\Support\OutletLists;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Product suggestions for an outlet, from the database: gathers what is known
- * about the outlet and the catalogue, asks ProductFit (the rules) to rank the
- * products, saves the ones shown to a rep, and records the rep's answers.
+ * about the outlet (its type, main customers, halal, area, orders and
+ * opportunity profile) and the catalogue (each product's knowledge), asks
+ * ProductFit to rank the products, saves the ones shown to a rep, and records
+ * the rep's answers.
  *
- * The suggestions are worked out fresh every time, so they follow the outlet:
- * an edit to the outlet, a purchase or an answer changes them straight away.
+ * Nothing here calls Claude or the embedding model: the knowledge, the
+ * opportunity profile and their vectors were prepared in the background
+ * (SuggestionPreparation). The suggestions are worked out fresh every time,
+ * so an edit to the outlet, a purchase or an answer changes them straight
+ * away.
  */
 final class ProductSuggestions
 {
     private ?array $productFacts = null;
-    private ?array $areaRules = null;
+
+    public function __construct(private Embedder $embedder)
+    {
+    }
 
     /**
      * The outlet's suggestions for its page, the app or Ask Ronda.
      *
      * With $record, the first `limit` are saved as shown (ProductSuggestion),
-     * so the rep's answers and later orders can be traced back to them.
+     * with the rep who saw them, so their answers and later orders can be
+     * traced back to exactly what they saw.
      */
     public function forLead(Leads $lead, bool $record = false): array
     {
@@ -41,7 +51,7 @@ final class ProductSuggestions
         $inputs  = $this->inputs($lead);
         $ranked  = $this->rank($inputs, $version);
         $limit   = max(1, (int) $version->setting('limit'));
-        $ids     = $record ? $this->record($lead, array_slice($ranked, 0, $limit), $inputs, $version) : [];
+        $ids     = $record ? $this->record($lead, array_slice($ranked, 0, $limit), $inputs, $version, request()?->user()?->id) : [];
         $answers = RecommendationFeedback::answersFor($lead);
 
         $present = fn (array $item) => $item + [
@@ -53,37 +63,36 @@ final class ProductSuggestions
         ];
 
         return [
-            'suggestions'  => array_map($present, array_slice($ranked, 0, $limit)),
-            'more'         => array_map($present, array_slice($ranked, $limit)),
-            'version'      => $version->number(),
-            'based_on'     => $this->basedOn($inputs),
-            'missing'      => $this->missing($lead, $inputs),
-            'answers'      => $answers,
-            'statuses'     => RecommendationFeedback::STATUSES,
-            'reasons'      => RecommendationFeedback::REASONS,
+            'suggestions' => array_map($present, array_slice($ranked, 0, $limit)),
+            'more'        => array_map($present, array_slice($ranked, $limit)),
+            'version'     => $version->number(),
+            'opportunity' => $inputs['profile']?->present(),
+            'based_on'    => $this->basedOn($inputs),
+            'missing'     => $this->missing($lead, $inputs),
+            'answers'     => $answers,
+            'statuses'    => RecommendationFeedback::STATUSES,
+            'reasons'     => RecommendationFeedback::REASONS,
         ];
     }
 
     /**
      * Everything the rules need to know about one outlet.
      *
-     * @return array{outlet: array, hidden: int[], bought: int[], area_source: ?string}
+     * @return array{outlet: array, hidden: int[], bought: int[], area_source: ?string, profile: ?OutletOpportunity}
      */
     public function inputs(Leads $lead): array
     {
         $settings = (array) config('ife.recommendation.products', []);
+        $profile  = OutletOpportunity::query()->where('lead_id', $lead->id)->first();
 
         $outlet = [
-            'type'          => $lead->business_category !== null ? (int) $lead->business_category : null,
+            'type'        => $lead->business_category !== null ? (int) $lead->business_category : null,
             // Who it serves, in the rep's words. What is around it is the area part, on its own.
-            'customers'     => array_values($lead->main_customers ?? []),
-            'best_sellers'  => array_values($lead->best_selling_kinds ?? []),
-            'goals'         => array_values($lead->improvement_goals ?? []),
-            'typical_price' => $lead->typical_drink_price,
-            'area'          => $lead->areaForRanking(),
-            'halal_only'    => (bool) $lead->is_halal,
-            'seats'         => $lead->seats,
-            'segment'       => $lead->segment,
+            'customers'   => array_values($lead->main_customers ?? []),
+            'goals'       => array_values($lead->improvement_goals ?? []),
+            'area'        => $lead->areaForRanking(),
+            'halal_only'  => (bool) $lead->is_halal,
+            'opportunity' => $profile?->vectors($this->embedder->model()) ?? [],
         ];
 
         $since  = Carbon::now()->subDays((int) ($settings['hide_days'] ?? 90));
@@ -99,6 +108,7 @@ final class ProductSuggestions
             'hidden'      => $hidden,
             'bought'      => $this->boughtBy([$lead->id], (int) ($settings['bought_days'] ?? 180))[$lead->id] ?? [],
             'area_source' => $lead->area_source,
+            'profile'     => $profile,
         ];
     }
 
@@ -113,7 +123,7 @@ final class ProductSuggestions
         );
     }
 
-    /** The rules with a version's settings; $overrides replaces any of them (a check tries draft weights). */
+    /** The rules with a version's settings; $overrides replaces any of them (a check tries other weights). */
     public function fit(?SuggestionVersion $version = null, array $overrides = []): ProductFit
     {
         $version ??= SuggestionVersion::current();
@@ -123,15 +133,12 @@ final class ProductSuggestions
                 'weights'      => (array) $version->setting('weights'),
                 'min_score'    => (float) $version->setting('min_score'),
                 'strong_score' => (float) config('ife.recommendation.products.strong_score', 0.8),
-                'min_coverage' => (float) config('ife.recommendation.products.min_coverage', 0.4),
-                'price_levels' => (array) config('ife.recommendation.products.price_levels', []),
-                'area_rules'   => $this->areaRules ??= AreaRule::forRanking(),
+                'min_coverage' => (float) $version->setting('min_coverage'),
+                'match_reason' => (float) config('ife.recommendation.products.match_reason', 0.75),
             ],
             [
-                'types'      => Helper::getBusinessCategoryListing(),
-                'groups'     => Recipe::customerGroups(),
-                'tiers'      => Recipe::PRICE_TIERS,
-                'categories' => Recipe::CATEGORIES,
+                'types'  => \App\Helpers\Helper::getBusinessCategoryListing(),
+                'groups' => OutletLists::customerGroups(),
             ],
         );
     }
@@ -161,9 +168,9 @@ final class ProductSuggestions
     }
 
     /**
-     * Every product as the rules read it, loaded once. A product a drink goes
-     * into takes outlet types and customers from its drinks when it has none
-     * of its own; what it goes with counts both ways.
+     * Every product that has knowledge, as the rules read it, loaded once.
+     * A product without knowledge yet (just added, Claude still writing)
+     * isn't here, so it isn't suggested.
      */
     public function productFacts(): array
     {
@@ -171,65 +178,36 @@ final class ProductSuggestions
             return $this->productFacts;
         }
 
-        $products = Product::query()->orderBy('name')->get();
+        $products  = Product::query()->orderBy('name')->get()->keyBy('id');
+        $knowledge = ProductKnowledge::query()->whereIn('product_id', $products->keys())->get()->keyBy('product_id');
+        $model     = $this->embedder->model();
 
-        // The drinks each product goes into: active drinks whose products are all on sale.
-        $drinksOf = [];
-        $tagsOf   = [];
-        foreach (Recipe::active()->with('ingredients.product')->get() as $recipe) {
-            if ($recipe->ingredients->isEmpty() || $recipe->ingredients->contains(fn ($ingredient) => !optional($ingredient->product)->is_active)) {
+        $facts = [];
+        foreach ($products as $product) {
+            $row = $knowledge->get($product->id);
+            if ($row === null) {
                 continue;
             }
-            $drink = [
-                'id'       => $recipe->id,
-                'name'     => $recipe->name,
-                'category' => $recipe->category,
-                'serve'    => $recipe->serve,
-                'is_halal' => $recipe->isHalal(),
+            $known   = ProductKnowledge::normalise($row->knowledge);
+            $facts[] = [
+                'id'              => $product->id,
+                'name'            => $product->name,
+                'category'        => $product->category,
+                'description'     => $product->description,
+                'unit'            => $product->unit,
+                'unit_price'      => (float) $product->unit_price,
+                'is_halal'        => $product->is_halal,
+                'is_active'       => (bool) $product->is_active,
+                'drinks'          => $known['drinks'],
+                'other_uses'      => $known['other_uses'],
+                'outlet_types'    => $known['outlet_types'],
+                'customer_groups' => $known['customer_groups'],
+                'vector'          => $row->embedding_model === $model && is_array($row->embedding) ? array_map('floatval', $row->embedding) : null,
+                'source'          => $row->source,
             ];
-            foreach ($recipe->ingredients->pluck('product_id')->unique() as $productId) {
-                $drinksOf[$productId][]         = $drink;
-                $tagsOf[$productId]['types'][]  = array_map('intval', $recipe->outlet_types ?? []);
-                $tagsOf[$productId]['groups'][] = array_values($recipe->customer_groups ?? []);
-            }
         }
 
-        $ids        = $products->pluck('id')->flip();
-        $complement = [];
-        foreach ($products as $product) {
-            foreach ($product->complements ?? [] as $other) {
-                if (isset($ids[(int) $other]) && (int) $other !== $product->id) {
-                    $complement[$product->id][(int) $other] = true;
-                    $complement[(int) $other][$product->id] = true;
-                }
-            }
-        }
-
-        // A drink tagged for no one suits anyone, so then the product does too.
-        $fromDrinks = fn (array $lists) => in_array([], $lists, true) ? [] : array_values(array_unique(array_merge(...$lists)));
-
-        return $this->productFacts = $products->map(function (Product $product) use ($drinksOf, $tagsOf, $complement, $fromDrinks) {
-            $drinks = $drinksOf[$product->id] ?? [];
-            $own    = fn (?array $list) => array_values(array_filter($list ?? [], fn ($value) => $value !== null && $value !== ''));
-
-            return [
-                'id'               => $product->id,
-                'name'             => $product->name,
-                'category'         => $product->category,
-                'description'      => $product->description,
-                'unit'             => $product->unit,
-                'unit_price'       => (float) $product->unit_price,
-                'base_monthly_qty' => $product->base_monthly_qty,
-                'is_halal'         => $product->is_halal,
-                'is_active'        => (bool) $product->is_active,
-                'drinks'           => $drinks,
-                'outlet_types'     => $own($product->outlet_types) !== [] ? array_map('intval', $own($product->outlet_types)) : ($drinks !== [] ? $fromDrinks($tagsOf[$product->id]['types']) : []),
-                'customer_groups'  => $own($product->customer_groups) !== [] ? $own($product->customer_groups) : ($drinks !== [] ? $fromDrinks($tagsOf[$product->id]['groups']) : []),
-                'price_tier'       => $product->price_tier ?: null,
-                'applications'     => $own($product->applications),
-                'complements'      => array_keys($complement[$product->id] ?? []),
-            ];
-        })->values()->all();
+        return $this->productFacts = $facts;
     }
 
     /**
@@ -239,7 +217,7 @@ final class ProductSuggestions
      *
      * @return array<int, int> product id => suggestion id
      */
-    public function record(Leads $lead, array $shown, array $inputs, SuggestionVersion $version): array
+    public function record(Leads $lead, array $shown, array $inputs, SuggestionVersion $version, ?int $userId = null): array
     {
         if ($shown === []) {
             return [];
@@ -254,7 +232,7 @@ final class ProductSuggestions
             ->keyBy('product_id');
 
         $ids = [];
-        DB::transaction(function () use ($lead, $shown, $inputs, $version, $now, $latest, &$ids) {
+        DB::transaction(function () use ($lead, $shown, $inputs, $version, $now, $latest, $userId, &$ids) {
             foreach (array_values($shown) as $index => $item) {
                 $last = $latest->get($item['product_id']);
                 if ($last !== null && $last->suggestion_version_id === $version->id && abs($last->score - $item['score']) < 0.0005) {
@@ -266,14 +244,13 @@ final class ProductSuggestions
                 $ids[$item['product_id']] = ProductSuggestion::create([
                     'lead_id'               => $lead->id,
                     'product_id'            => $item['product_id'],
+                    'user_id'               => $userId,
                     'suggestion_version_id' => $version->id,
                     'score'                 => $item['score'],
                     'rank'                  => min(255, $index + 1),
                     'parts'                 => $item['parts'],
                     'reasons'               => $item['reasons'],
-                    'inputs'                => $this->inputsSnapshot($inputs),
-                    'quantity'              => $item['quantity'],
-                    'monthly_value'         => $item['monthly_value'],
+                    'inputs'                => $this->inputsSnapshot($inputs, $item['product_id']),
                     'first_shown_at'        => $now,
                     'last_shown_at'         => $now,
                 ])->id;
@@ -301,7 +278,7 @@ final class ProductSuggestions
             $ranked  = $this->rank($inputs, $version);
             $index   = array_search($productId, array_column($ranked, 'product_id'), true);
             if ($index !== false) {
-                $ids        = $this->record($lead, [$ranked[$index]], $inputs, $version);
+                $ids        = $this->record($lead, [$ranked[$index]], $inputs, $version, $user->id);
                 $suggestion = ProductSuggestion::find($ids[$productId] ?? 0);
                 $suggestion?->forceFill(['rank' => min(255, $index + 1)])->saveQuietly();
             }
@@ -321,35 +298,36 @@ final class ProductSuggestions
     }
 
     /** What a suggestion was based on, kept with it. */
-    private function inputsSnapshot(array $inputs): array
+    private function inputsSnapshot(array $inputs, int $productId): array
     {
-        $outlet = $inputs['outlet'];
+        $outlet  = $inputs['outlet'];
+        $product = collect($this->productFacts())->firstWhere('id', $productId);
 
         return [
-            'price_level'  => ProductFit::priceLevel($outlet['typical_price'], (array) config('ife.recommendation.products.price_levels', []))
-                ?? $outlet['segment'],
-            'area_source'  => $inputs['area_source'],
-            'area_types'   => array_keys($outlet['area']['shares'] ?? []),
-            'type'         => $outlet['type'],
-            'customers'    => $outlet['customers'],
-            'best_sellers' => $outlet['best_sellers'],
-            'goals'        => $outlet['goals'],
-            'seats'        => $outlet['seats'],
-            'halal_only'   => $outlet['halal_only'],
-            'bought'       => count($inputs['bought']),
+            'type'             => $outlet['type'],
+            'customers'        => $outlet['customers'],
+            'goals'            => $outlet['goals'],
+            'halal_only'       => $outlet['halal_only'],
+            'area_source'      => $inputs['area_source'],
+            'area_types'       => array_keys($outlet['area']['shares'] ?? []),
+            'bought'           => count($inputs['bought']),
+            'knowledge_source' => $product['source'] ?? null,
+            'profile_written'  => optional($inputs['profile']?->generated_at)->toIso8601String(),
+            'matched'          => $outlet['opportunity'] !== [] && ($product['vector'] ?? null) !== null,
         ];
     }
 
-    /** @return string[] "what the owner told you", "their main customers"… */
+    /** @return string[] "their outlet type", "their main customers"… */
     private function basedOn(array $inputs): array
     {
         $outlet = $inputs['outlet'];
 
         return array_keys(array_filter([
-            'what the owner told you'  => $outlet['best_sellers'] !== [] || $outlet['goals'] !== [] || $outlet['typical_price'] !== null,
-            'their main customers'     => $outlet['customers'] !== [],
-            'the places around them'   => ($outlet['area']['shares'] ?? []) !== [],
-            'what they already order'  => $inputs['bought'] !== [],
+            "Claude's reading of the outlet" => $outlet['opportunity'] !== [],
+            'their outlet type'              => $outlet['type'] !== null,
+            'their main customers'           => $outlet['customers'] !== [],
+            'the places around them'         => ($outlet['area']['shares'] ?? []) !== [],
+            'what they already order'        => $inputs['bought'] !== [],
         ]));
     }
 
@@ -359,8 +337,8 @@ final class ProductSuggestions
         $outlet = $inputs['outlet'];
 
         return array_values(array_filter([
+            $outlet['type'] !== null ? null : 'Choose the outlet type.',
             $outlet['customers'] !== [] ? null : 'Add their main customers.',
-            $outlet['best_sellers'] !== [] || $outlet['goals'] !== [] ? null : 'Record what the owner needs.',
             $lead->latitude !== null && $lead->longitude !== null ? null : 'Put the outlet on the map to see who is around it.',
         ]));
     }

@@ -2,6 +2,7 @@
 
 namespace App\Services\Recommendation\Area;
 
+use App\Jobs\PrepareOutletOpportunity;
 use App\Models\Leads;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -79,6 +80,7 @@ final class AreaScan
         RateLimiter::hit($key, self::COOLDOWN);
 
         $profile = $this->rescan($lead);
+        PrepareOutletOpportunity::dispatchIfChanged($lead->fresh());
 
         Log::info('Area scanned', ['lead_id' => $lead->id, 'user_id' => $userId, 'source' => $profile['area_source']]);
 

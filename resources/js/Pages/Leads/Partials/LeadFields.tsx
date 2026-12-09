@@ -32,18 +32,12 @@ export interface LeadFormData {
     city_id: string;
     postcode: string;
     size_band: string;
-    seats: string;
-    segment: string;
     /** "1", "0", or "" for not stated. */
     is_halal: string;
     /** Customer group keys; empty for not stated. */
     main_customers: string[];
-    /** Drink kind keys; empty for not stated. */
-    best_selling_kinds: string[];
     /** Goal keys; empty for not stated. */
     improvement_goals: string[];
-    /** RM amount as typed; "" for not stated. */
-    typical_drink_price: string;
     gps: string;
     remark: string;
 }
@@ -240,35 +234,13 @@ export default function LeadFields({ data, setData, errors = {}, options }: Lead
                 </FormRow>
             </FormSection>
 
-            <FormSection title="Outlet profile" intro="How big the outlet is and who it serves.">
+            <FormSection title="Outlet profile" intro="How big the outlet is and whether it only stocks halal.">
                 <Choices
                     legend="Size"
                     options={options.sizeBands}
                     value={data.size_band}
                     error={errors.size_band}
                     onChange={(value) => setData('size_band', value)}
-                />
-                <Field label="Seats" htmlFor="seats" error={errors.seats} hint="0 for a kiosk with no seating.">
-                    <div className={errors.seats ? 'rd-affix is-invalid' : 'rd-affix'} style={{ width: 200 }}>
-                        <input
-                            id="seats"
-                            type="number"
-                            min={0}
-                            max={5000}
-                            aria-invalid={errors.seats ? true : undefined}
-                            aria-describedby={errors.seats ? 'seats-error' : 'seats-hint'}
-                            value={data.seats}
-                            onChange={(event) => setData('seats', event.target.value)}
-                        />
-                        <span className="rd-affix__end">seats</span>
-                    </div>
-                </Field>
-                <Choices
-                    legend="Segment"
-                    options={options.segments}
-                    value={data.segment}
-                    error={errors.segment}
-                    onChange={(value) => setData('segment', value)}
                 />
                 <Choices
                     legend="Only stocks halal products?"
@@ -300,14 +272,6 @@ export default function LeadFields({ data, setData, errors = {}, options }: Lead
                     />
                 </Field>
                 <MultiChoices
-                    legend="Their best-selling drinks"
-                    options={options.drinkKinds}
-                    value={data.best_selling_kinds}
-                    error={errors.best_selling_kinds}
-                    hint="The kinds of drink that sell most here."
-                    onChange={(value) => setData('best_selling_kinds', value)}
-                />
-                <MultiChoices
                     legend="What they want to improve"
                     options={options.goals}
                     value={data.improvement_goals}
@@ -315,35 +279,6 @@ export default function LeadFields({ data, setData, errors = {}, options }: Lead
                     hint="Pick everything the owner mentions."
                     onChange={(value) => setData('improvement_goals', value)}
                 />
-                <Field
-                    label="Typical drink price"
-                    htmlFor="typical_drink_price"
-                    error={errors.typical_drink_price}
-                    hint="What a usual drink costs here."
-                >
-                    <div
-                        className={errors.typical_drink_price ? 'rd-affix is-invalid' : 'rd-affix'}
-                        style={{ width: 200 }}
-                    >
-                        <span className="rd-affix__start" aria-hidden="true">
-                            RM
-                        </span>
-                        <input
-                            id="typical_drink_price"
-                            type="number"
-                            inputMode="decimal"
-                            min={1}
-                            max={100}
-                            step={0.1}
-                            aria-invalid={errors.typical_drink_price ? true : undefined}
-                            aria-describedby={
-                                errors.typical_drink_price ? 'typical_drink_price-error' : 'typical_drink_price-hint'
-                            }
-                            value={data.typical_drink_price}
-                            onChange={(event) => setData('typical_drink_price', event.target.value)}
-                        />
-                    </div>
-                </Field>
             </FormSection>
 
             <FormSection title="Remark" intro="Anything the next visitor should know.">

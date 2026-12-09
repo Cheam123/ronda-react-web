@@ -3,9 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Leads;
+use App\Models\OutletOpportunity;
 use App\Models\Product;
-use App\Models\Recipe;
-use App\Models\RecipeIngredient;
+use App\Models\ProductKnowledge;
+use App\Models\ProductSuggestion;
 use App\Models\RecommendationFeedback;
 use App\Models\SuggestionVersion;
 use App\Models\User;
@@ -23,15 +24,18 @@ class ProductSuggestionsTest extends TestCase
     private User $otherRep;
     private Leads $lead;
 
+    /** @var array<string, Product> */
+    private array $products = [];
+
     protected function setUp(): void
     {
         parent::setUp();
 
         Bus::fake();
         SuggestionVersion::forget();
+        config(['ife.recommendation.embeddings.model' => 'test-model']);
 
-        // Only this test's drinks and products count, whatever the test database already holds.
-        Recipe::query()->update(['is_active' => false]);
+        // Only this test's products count, whatever the test database already holds.
         Product::query()->update(['is_active' => false]);
 
         $this->rep      = User::withoutEvents(fn () => User::factory()->create(['type' => User::TYPE_USER, 'status' => 1]));
@@ -39,34 +43,44 @@ class ProductSuggestionsTest extends TestCase
 
         $this->lead = Leads::create([
             'name' => 'Kopi Corner Sdn Bhd', 'business_name' => 'Kopi Corner', 'belong_to' => $this->rep->id, 'assign_to' => $this->rep->id,
-            'business_category' => 2, 'seats' => 50, 'main_customers' => ['university'],
+            'business_category' => 2, 'main_customers' => ['university'],
         ]);
 
-        $product = fn (string $name, float $price) => Product::create([
-            'sku' => 'TEST-' . strtoupper(substr(md5($name . uniqid()), 0, 10)), 'name' => $name, 'unit' => 'kg', 'unit_price' => $price,
-            'is_halal' => true, 'base_monthly_qty' => 4, 'is_active' => true,
-        ]);
-        $espresso = $product('Test Espresso', 75);
-        $milk     = $product('Test Milk', 8);
-        $vanilla  = $product('Test Vanilla Syrup', 30);
-        $tea      = $product('Test Green Tea', 40);
-        $peach    = $product('Test Peach Syrup', 30);
+        foreach ([
+            ['Test Espresso', 75, ['Latte', 'Cappuccino'], [2], ['university', 'office'], [1.0, 0.0]],
+            ['Test Vanilla Syrup', 30, ['Iced Vanilla Latte'], [2], ['university'], [0.8, 0.6]],
+            ['Test Green Tea', 40, ['Iced Peach Green Tea'], [2, 14], ['university'], [0.0, 1.0]],
+        ] as [$name, $price, $drinks, $types, $groups, $vector]) {
+            $product = Product::create([
+                'sku' => 'TEST-' . strtoupper(substr(md5($name . uniqid()), 0, 10)), 'name' => $name, 'unit' => 'kg', 'unit_price' => $price,
+                'is_halal' => true, 'is_active' => true,
+            ]);
+            ProductKnowledge::create([
+                'product_id' => $product->id,
+                'source'     => ProductKnowledge::SOURCE_CATALOGUE,
+                'knowledge'  => ['drinks' => array_map(fn ($drink) => ['name' => $drink, 'non_halal' => false], $drinks), 'other_uses' => [], 'outlet_types' => $types, 'customer_groups' => $groups],
+                'embedding'  => $vector,
+                'embedding_model' => 'test-model',
+            ]);
+            $this->products[$name] = $product;
+        }
 
-        $this->drink('Latte', 'coffee', [$espresso, $milk]);
-        $this->drink('Iced Vanilla Latte', 'flavoured_coffee', [$espresso, $milk, $vanilla]);
-        $this->drink('Iced Peach Green Tea', 'fruit_tea', [$tea, $peach]);
+        // A product admin just added: Ronda hasn't worked out what it is for yet.
+        $this->products['Test New Syrup'] = Product::create([
+            'sku' => 'TEST-NEW-' . uniqid(), 'name' => 'Test New Syrup', 'unit' => 'bottle', 'unit_price' => 30, 'is_halal' => true, 'is_active' => true,
+        ]);
     }
 
-    private function drink(string $name, string $category, array $products): void
+    /** Students around the outlet, from a (seeded) area lookup. */
+    private function giveArea(): void
     {
-        $recipe = Recipe::create([
-            'name' => $name, 'slug' => 'test-' . strtolower(str_replace(' ', '-', $name)) . '-' . uniqid(), 'category' => $category,
-            'serve' => 'either', 'outlet_types' => [2], 'customer_groups' => ['university'], 'price_tier' => 'mid_range', 'is_active' => true,
-        ]);
-
-        foreach ($products as $sort => $product) {
-            RecipeIngredient::create(['recipe_id' => $recipe->id, 'product_id' => $product->id, 'quantity' => 0.02, 'amount_label' => '20 g', 'sort' => $sort]);
-        }
+        Leads::whereKey($this->lead->id)->update(Leads::areaColumns([
+            'area_types'    => ['university'],
+            'nearby_counts' => ['university' => 3, 'office' => 1],
+            'area_source'   => 'seeded',
+            'area_details'  => ['radius' => 1000, 'weighted' => false, 'scores' => ['university' => 0.75, 'office' => 0.25], 'evidence' => ['university' => ['count' => 3, 'nearest' => 300]], 'competitors' => ['count' => 0, 'nearest' => null], 'places' => []],
+        ]));
+        $this->lead->refresh();
     }
 
     /** The outlet's suggestions as the app gets them. */
@@ -75,28 +89,64 @@ class ProductSuggestionsTest extends TestCase
         return $this->getJson('/api/mobile/leads/product-suggestions?lead_id=' . $this->lead->id)->assertOk()->json('data.suggestions');
     }
 
-    public function test_the_outlet_page_suggests_nothing_on_type_and_customers_alone_and_the_needs_change_that(): void
+    public function test_the_outlet_page_suggests_on_what_is_known_and_the_area_adds_to_it(): void
     {
         $list = fn () => $this->withoutVite()->actingAs($this->rep)->get(route('lead.view', $this->lead->id))
             ->assertOk()
             ->viewData('page')['props']['productSuggestions'];
 
-        // A cafe for students, nothing else known: the outlet type and customers alone are too little.
+        // A cafe for students, nothing else known: the list is filled from the outlet type and customers.
         $before = $list();
-        $this->assertSame(['their main customers'], $before['based_on']);
-        $this->assertSame([], $before['suggestions']);
-        $this->assertContains('Record what the owner needs.', $before['missing']);
+        $this->assertSame(['their outlet type', 'their main customers'], $before['based_on']);
+        $this->assertSame(['Test Espresso', 'Test Green Tea', 'Test Vanilla Syrup'], array_column($before['suggestions'], 'name'));
+        $this->assertSame(['type' => 1.0, 'customers' => 1.0], $before['suggestions'][0]['parts']);
+        $this->assertContains('Put the outlet on the map to see who is around it.', $before['missing']);
+        $this->assertNull($before['opportunity']);
 
-        // The owner says fruit tea sells best and wants to raise spend; the typical drink is RM 9.
-        $this->lead->update(['best_selling_kinds' => ['fruit_tea'], 'improvement_goals' => ['average_spend'], 'typical_drink_price' => 9]);
+        $this->giveArea();
 
         $after = $list()['suggestions'];
-        $this->assertSame(['Test Green Tea', 'Test Peach Syrup'], array_column(array_slice($after, 0, 2), 'name'));
-        $this->assertSame('Goes into their best sellers: fruit tea', $after[0]['reasons'][0]);
-        $this->assertSame(1.0, $after[0]['parts']['needs']);
-        $this->assertSame(['Iced Peach Green Tea'], $after[0]['uses']['drinks']);
-        // Espresso goes into no fruit tea, so it meets no need and comes after.
-        $this->assertSame(0.0, collect($after)->firstWhere('name', 'Test Espresso')['parts']['needs']);
+        $names = array_column($after, 'name');
+        $this->assertSame(['Test Espresso', 'Test Green Tea', 'Test Vanilla Syrup'], $names);
+        $this->assertNotContains('Test New Syrup', $names, 'a product without knowledge is not suggested');
+        $this->assertSame(['type' => 1.0, 'customers' => 1.0, 'area' => 1.0], $after[0]['parts']);
+        $this->assertSame(['Latte', 'Cappuccino'], $after[0]['uses']['drinks']);
+        $this->assertArrayNotHasKey('quantity', $after[0]);
+    }
+
+    public function test_claudes_reading_of_the_outlet_adds_the_match_and_reps_see_it(): void
+    {
+        $this->giveArea();
+        OutletOpportunity::create([
+            'lead_id'         => $this->lead->id,
+            'input_hash'      => OutletOpportunity::inputHash($this->lead),
+            'profile'         => ['summary' => 'A student cafe near a campus.', 'characteristics' => [], 'opportunities' => ['more coffee for students between classes'], 'needs' => []],
+            'embeddings'      => [[1.0, 0.0]],
+            'embedding_model' => 'test-model',
+            'generated_at'    => now(),
+        ]);
+
+        $list = $this->withoutVite()->actingAs($this->rep)->get(route('lead.view', $this->lead->id))
+            ->assertOk()
+            ->viewData('page')['props']['productSuggestions'];
+
+        $this->assertSame("Claude's reading of the outlet", $list['based_on'][0]);
+        $this->assertSame('A student cafe near a campus.', $list['opportunity']['summary']);
+        $this->assertSame(['more coffee for students between classes'], $list['opportunity']['opportunities']);
+
+        $espresso = $list['suggestions'][0];
+        $this->assertSame('Test Espresso', $espresso['name']);
+        $this->assertSame(1.0, $espresso['parts']['match']);
+        $this->assertSame('Fits what Ronda sees: More coffee for students between classes', $espresso['reasons'][0]);
+        // The green tea is furthest from the reading: its match is 0, so it comes last.
+        $this->assertSame('Test Green Tea', end($list['suggestions'])['name']);
+        $this->assertSame(0.0, end($list['suggestions'])['parts']['match']);
+
+        // The first list is saved as shown, with the rep who saw it and what it was based on.
+        $saved = ProductSuggestion::where('lead_id', $this->lead->id)->where('product_id', $this->products['Test Espresso']->id)->firstOrFail();
+        $this->assertSame($this->rep->id, $saved->user_id);
+        $this->assertTrue($saved->inputs['matched']);
+        $this->assertSame('catalogue', $saved->inputs['knowledge_source']);
     }
 
     public function test_the_app_gets_the_same_live_suggestions_and_only_for_its_own_outlets(): void
@@ -105,41 +155,51 @@ class ProductSuggestionsTest extends TestCase
         $this->getJson('/api/mobile/leads/product-suggestions?lead_id=' . $this->lead->id)->assertJsonPath('status', 'error');
 
         Sanctum::actingAs($this->rep);
-        $this->lead->update(['best_selling_kinds' => ['fruit_tea']]);
+        $this->giveArea();
 
         $this->getJson('/api/mobile/leads/product-suggestions?lead_id=' . $this->lead->id)
             ->assertOk()
-            ->assertJsonMissingPath('data.suggestions.menu_scan_id')
-            ->assertJsonPath('data.suggestions.suggestions.0.name', 'Test Green Tea')
-            ->assertJsonPath('data.suggestions.based_on', ['what the owner told you', 'their main customers'])
-            ->assertJsonPath('data.suggestions.missing.0', 'Put the outlet on the map to see who is around it.')
+            ->assertJsonPath('data.suggestions.suggestions.0.name', 'Test Espresso')
+            ->assertJsonPath('data.suggestions.based_on', ['their outlet type', 'their main customers', 'the places around them'])
+            ->assertJsonPath('data.suggestions.opportunity', null)
+            ->assertJsonPath('data.suggestions.statuses.not_applicable', 'Not applicable to this outlet')
+            ->assertJsonPath('data.suggestions.statuses.follow_up', 'Follow up later')
             ->assertJsonPath('data.suggestions.reasons.too_expensive', 'Too expensive');
     }
 
-    public function test_a_product_turned_down_stays_off_the_list_and_the_answer_names_its_suggestion(): void
+    public function test_follow_up_keeps_a_product_and_not_applicable_or_a_turn_down_takes_it_off(): void
     {
         Sanctum::actingAs($this->rep);
-        $this->lead->update(['best_selling_kinds' => ['flavoured_coffee']]);
+        $this->giveArea();
 
-        $vanilla = Product::where('name', 'Test Vanilla Syrup')->firstOrFail();
+        $vanilla = $this->products['Test Vanilla Syrup'];
+        $tea     = $this->products['Test Green Tea'];
         $shown   = collect($this->suggestions()['suggestions'])->firstWhere('product_id', $vanilla->id);
         $this->assertNotNull($shown['suggestion_id'], 'the first list is saved as shown');
 
-        // Not pitched yet: that is no answer from the customer, so it stays.
-        $this->postJson('/api/mobile/leads/recommendations/feedback', ['lead_id' => $this->lead->id, 'product_id' => $vanilla->id, 'status' => 'not_pitched'])->assertOk();
+        // Follow up later: not put to the outlet yet, so it stays.
+        $this->postJson('/api/mobile/leads/recommendations/feedback', ['lead_id' => $this->lead->id, 'product_id' => $vanilla->id, 'status' => 'follow_up'])->assertOk();
         $this->assertContains($vanilla->id, array_column($this->suggestions()['suggestions'], 'product_id'));
+
+        // An old app's "Not pitched" is refused now.
+        $this->postJson('/api/mobile/leads/recommendations/feedback', ['lead_id' => $this->lead->id, 'product_id' => $vanilla->id, 'status' => 'not_pitched'])->assertStatus(422);
 
         $this->postJson('/api/mobile/leads/recommendations/feedback', [
             'lead_id' => $this->lead->id, 'product_id' => $vanilla->id, 'status' => 'not_interested', 'reason' => 'too_expensive', 'note' => 'Owner says syrups cost too much',
         ])->assertOk()->assertJsonPath('data.product_feedback.' . $vanilla->id, 'not_interested');
+        $this->postJson('/api/mobile/leads/recommendations/feedback', ['lead_id' => $this->lead->id, 'product_id' => $tea->id, 'status' => 'not_applicable', 'reason' => 'too_expensive'])->assertOk();
 
         $answer = RecommendationFeedback::where('product_id', $vanilla->id)->latest('id')->firstOrFail();
         $this->assertSame($shown['suggestion_id'], $answer->product_suggestion_id);
         $this->assertSame('too_expensive', $answer->reason);
         $this->assertSame('Owner says syrups cost too much', $answer->note);
+        // A reason only goes with Not interested.
+        $this->assertNull(RecommendationFeedback::where('product_id', $tea->id)->latest('id')->firstOrFail()->reason);
 
         $list = $this->suggestions();
-        $this->assertNotContains($vanilla->id, array_column(array_merge($list['suggestions'], $list['more']), 'product_id'));
-        $this->assertSame('not_interested', $list['answers']['product_feedback'][$vanilla->id]);
+        $ids  = array_column(array_merge($list['suggestions'], $list['more']), 'product_id');
+        $this->assertNotContains($vanilla->id, $ids);
+        $this->assertNotContains($tea->id, $ids);
+        $this->assertSame('not_applicable', $list['answers']['product_feedback'][$tea->id]);
     }
 }

@@ -62,39 +62,58 @@ return [
         ],
 
         // Product suggestions: which catalogue products fit an outlet, and why.
-        // These are version 1 of the settings. An admin changes them on
-        // Admin > Products > Suggestion settings, and every save there is a
-        // new version (App\Models\SuggestionVersion). The weights are the
-        // author's starting values, not tested ones.
+        // Laravel ranks every product by a weighted average of the parts it
+        // knows; nothing here is shown to admin. App\Models\SuggestionVersion
+        // records a new version whenever these settings change, so every
+        // suggestion says what it was worked out with. The weights and the two
+        // thresholds are the best of a sweep on 9 Dec 2026 (chosen on half the
+        // viva outlets, checked on the other half; the match weight not tuned,
+        // as no outlet had an opportunity profile yet). `php artisan
+        // products:check` measures them.
         'products' => [
-            // How many suggestions show before "Show more", and the lowest fit score.
+            // How many suggestions show before "Show more", and the lowest fit
+            // score. 0: the list is always filled; an empty place counted as a
+            // miss in the sweep.
             'limit'     => (int) env('SUGGESTION_LIMIT', 5),
-            'min_score' => (float) env('SUGGESTION_MIN_SCORE', 0.5),
+            'min_score' => (float) env('SUGGESTION_MIN_SCORE', 0),
             // A fit from this score up is "Strong", below it "Possible".
             'strong_score' => 0.8,
             // The known parts of a fit must carry at least this share of the
-            // weights: the outlet type alone suggests nothing.
-            'min_coverage' => 0.45,
-            // How much each part of the fit counts. Every product is a drink
-            // ingredient, so one set of weights covers the catalogue. The
-            // outlet type and main customers together (40) stay under
-            // min_coverage, so something more must be known.
-            'weights' => ['type' => 20, 'goes_with' => 15, 'customers' => 20, 'price' => 15, 'needs' => 20, 'area' => 10],
-            // The rep's typical drink price, in RM: below the first is budget,
-            // above the second is premium, between is mid-range. Without one,
-            // the outlet's segment is its price level. The author's estimates
-            // for the Klang Valley.
-            'price_levels' => ['budget_below' => 8, 'premium_above' => 14],
+            // weights. 0: any known part is enough, so an outlet with only its
+            // type gets suggestions by type (at 0.45 a third of outlets got
+            // fewer than five).
+            'min_coverage' => 0,
+            // How much each part counts:
+            //   match      how close the product's knowledge is to the outlet's
+            //              opportunity profile (both written by Claude, compared
+            //              as vectors)
+            //   type       the product suits the outlet's type
+            //   customers  it suits the outlet's main customers
+            //   area       it suits the customer groups around the outlet
+            'weights' => ['match' => 40, 'type' => 20, 'customers' => 10, 'area' => 10],
+            // A match from this score up (0 to 1, after scaling) becomes a reason on the card.
+            'match_reason' => 0.75,
             // An order for the product this many days after it was pitched counts as bought because of it.
             'window_days' => (int) env('SUGGESTION_WINDOW_DAYS', 30),
-            // "What needs improvement" looks at a product once it has been
-            // pitched this often, and flags a reason given for this share of
-            // its turn-downs or more.
+            // "What needs improvement" on the report looks at a product once it
+            // has been answered this often, and flags an answer or reason given
+            // this share of the time or more.
             'flags' => ['min_pitches' => 5, 'reason_share' => 0.4],
-            // Not interested / Already using keeps a product off an outlet's list this long.
+            // Not interested, Not applicable and Already using keep a product off an outlet's list this long.
             'hide_days'   => (int) env('SUGGESTION_HIDE_DAYS', 90),
             // A product ordered within this many days counts as "already buys" and isn't suggested.
             'bought_days' => (int) env('SUGGESTION_BOUGHT_DAYS', 180),
+        ],
+
+        // The free embedding model that turns product knowledge and outlet
+        // opportunity lines into vectors, run on this server by
+        // scripts/embeddings/embed.py. Off until EMBEDDINGS_PYTHON names a
+        // Python with fastembed installed (pip install -r
+        // scripts/embeddings/requirements.txt).
+        'embeddings' => [
+            'python'  => env('EMBEDDINGS_PYTHON'),
+            'model'   => env('EMBEDDINGS_MODEL', 'BAAI/bge-small-en-v1.5'),
+            'timeout' => (int) env('EMBEDDINGS_TIMEOUT', 300),
         ],
 
         'area' => [
@@ -170,6 +189,20 @@ return [
                 'transit'     => 'Transport',
                 'industrial'  => 'Industrial',
                 'recreation'  => 'Recreation',
+            ],
+
+            // Area type => one line on what it tends to mean for drinks, shown on
+            // the outlet's area card. The author's starting hypotheses, not
+            // measured preferences.
+            'notes' => [
+                'university' => 'Student activity: convenient drinks at accessible prices.',
+                'residential' => 'Everyday drinks and family-friendly options.',
+                'retail' => 'A broad mix of customers and varied drinks.',
+                'office' => 'Coffee and quick takeaway drinks.',
+                'tourist' => 'Visitors after local favourites and something new.',
+                'transit' => 'Commuters wanting a quick drink on the way.',
+                'industrial' => 'Workers on a budget, often on shifts.',
+                'recreation' => 'Gym-goers and park visitors wanting something cold and refreshing.',
             ],
 
             // Place category => how a person reads it.

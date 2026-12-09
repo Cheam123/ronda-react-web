@@ -11,7 +11,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import AppLayout from '@/Layouts/AppLayout';
 import { formatDate } from '@/lib/dates';
-import { formatMoney, listWords } from '@/lib/format';
+import { listWords } from '@/lib/format';
 import { formatPhone, phoneHref } from '@/lib/phone';
 import type { PageProps, SelectOption } from '@/types';
 import type { DocumentFile } from '@/types/documents';
@@ -215,8 +215,6 @@ export default function ShowLead({
             <Panel title="Outlet profile">
                 <div className="lead-profile">
                     <ProfileCell label="Size" value={labelOf(options.sizeBands, lead.size_band)} />
-                    <ProfileCell label="Seats" value={lead.seats === null ? null : String(lead.seats)} />
-                    <ProfileCell label="Segment" value={labelOf(options.segments, lead.segment)} />
                     <ProfileCell
                         label="Halal only"
                         value={lead.is_halal === null ? null : lead.is_halal ? 'Yes' : 'No'}
@@ -229,13 +227,7 @@ export default function ShowLead({
                     <Fact label="Main customers">
                         {listWords(labelsOf(options.customerGroups, lead.main_customers))}
                     </Fact>
-                    <Fact label="Best-selling drinks">
-                        {listWords(labelsOf(options.drinkKinds, lead.best_selling_kinds))}
-                    </Fact>
                     <Fact label="Wants to">{listWords(labelsOf(options.goals, lead.improvement_goals))}</Fact>
-                    <Fact label="Typical drink price">
-                        {lead.typical_drink_price != null && `RM ${formatMoney(lead.typical_drink_price)}`}
-                    </Fact>
                 </dl>
             </Panel>
 

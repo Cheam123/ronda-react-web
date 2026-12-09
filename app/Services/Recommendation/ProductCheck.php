@@ -27,9 +27,11 @@ use Illuminate\Support\Carbon;
  *                its expected hits, K x hidden / offerable, so no luck is
  *                involved
  *
- * It also reports how often the area around the outlet (Amazon Location)
- * changes the top K, how many different products the top lists hold, and
- * which come up most.
+ * It also scores the same suggestions without the match part (Claude's
+ * reading of the outlet compared with each product's knowledge), so the
+ * report can say whether semantic matching helps, and reports how often the
+ * match and the area around the outlet (Amazon Location) change the top K,
+ * how many different products the top lists hold, and which come up most.
  *
  * The orders in the demo database were made by a generator, so on that data
  * the check shows how closely the rules agree with the generator, not how
@@ -48,7 +50,7 @@ final class ProductCheck
 
     /**
      * @param Leads[]|null $leads null for every outlet
-     * @param array $overrides draft settings to try instead of the version in use (weights, min_score)
+     * @param array $overrides other settings to try instead of the version in use (weights, min_score)
      */
     public function run(?array $leads = null, array $overrides = []): array
     {
@@ -66,14 +68,18 @@ final class ProductCheck
 
         $facts    = collect($this->suggestions->productFacts())->keyBy('id');
         $settings = array_intersect_key($overrides, array_flip(['weights', 'min_score']));
-        $noArea   = ['weights' => ['area' => 0] + ($settings['weights'] ?? (array) $version->setting('weights'))] + $settings;
+        $weights  = $settings['weights'] ?? (array) $version->setting('weights');
+        $noArea   = ['weights' => ['area' => 0] + $weights] + $settings;
 
         $engine  = ['precision' => [], 'recall' => []];
+        $plain   = ['precision' => [], 'recall' => []];
         $popPick = ['precision' => [], 'recall' => []];
         $random  = ['precision' => [], 'recall' => []];
         $tops    = [];
-        $areaChanged = 0;
-        $withArea    = 0;
+        $areaChanged  = 0;
+        $withArea     = 0;
+        $matchChanged = 0;
+        $withMatch    = 0;
         $evaluated   = 0;
 
         foreach ($leads as $lead) {
@@ -96,6 +102,20 @@ final class ProductCheck
             $engine['recall'][]    = $hits / count($hidden);
             foreach ($top as $productId) {
                 $tops[$productId] = ($tops[$productId] ?? 0) + 1;
+            }
+
+            // The same outlet as if Claude had never read it: no opportunity
+            // lines, so no match part, and the same weights and rules otherwise
+            // (a zero weight would also change how much must be known).
+            $unread     = $inputs;
+            $unread['outlet']['opportunity'] = [];
+            $unmatched  = array_column(array_slice($this->suggestions->rank($unread, $version, $settings), 0, self::K), 'product_id');
+            $plainHits  = count(array_intersect($unmatched, $hidden));
+            $plain['precision'][] = $plainHits / self::K;
+            $plain['recall'][]    = $plainHits / count($hidden);
+            if ($inputs['outlet']['opportunity'] !== []) {
+                $withMatch++;
+                $matchChanged += $unmatched !== $top ? 1 : 0;
             }
 
             // What it could be offered at all: active, halal when it must be, not still ordered.
@@ -125,8 +145,8 @@ final class ProductCheck
 
             if (($inputs['outlet']['area']['shares'] ?? []) !== []) {
                 $withArea++;
-                $plain = array_column(array_slice($this->suggestions->rank($inputs, $version, $noArea), 0, self::K), 'product_id');
-                $areaChanged += $plain !== $top ? 1 : 0;
+                $noAreaTop    = array_column(array_slice($this->suggestions->rank($inputs, $version, $noArea), 0, self::K), 'product_id');
+                $areaChanged += $noAreaTop !== $top ? 1 : 0;
             }
 
             $evaluated++;
@@ -142,8 +162,13 @@ final class ProductCheck
             'k'           => self::K,
             'outlets'     => $evaluated,
             'engine'      => self::means($engine),
+            'no_match'    => self::means($plain),
             'popularity'  => self::means($popPick),
             'random'      => self::means($random),
+            'match'       => [
+                'outlets' => $withMatch,
+                'changed' => $withMatch > 0 ? round($matchChanged / $withMatch, 3) : null,
+            ],
             'area'        => [
                 'outlets' => $withArea,
                 'changed' => $withArea > 0 ? round($areaChanged / $withArea, 3) : null,

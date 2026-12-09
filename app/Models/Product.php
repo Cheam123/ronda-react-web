@@ -6,9 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * An item in the product catalogue. Admins maintain it; order lines and
- * drink recipes point at it. Inactive products stay on old orders but are
- * no longer offered.
+ * An item in the product catalogue. Admins maintain its details; order
+ * lines point at it, and Ronda keeps what it understands about it for
+ * product suggestions in ProductKnowledge. Inactive products stay on old
+ * orders but are no longer offered.
  */
 class Product extends Model
 {
@@ -21,25 +22,14 @@ class Product extends Model
         'unit',
         'unit_price',
         'is_halal',
-        'base_monthly_qty',
         'description',
         'is_active',
-        'outlet_types',
-        'customer_groups',
-        'price_tier',
-        'applications',
-        'complements',
     ];
 
     protected $casts = [
-        'unit_price'       => 'float',
-        'is_halal'         => 'boolean',
-        'base_monthly_qty' => 'float',
-        'is_active'        => 'boolean',
-        'outlet_types'     => 'array',
-        'customer_groups'  => 'array',
-        'applications'     => 'array',
-        'complements'      => 'array',
+        'unit_price' => 'float',
+        'is_halal'   => 'boolean',
+        'is_active'  => 'boolean',
     ];
 
     /** Products with no confirmed order this many days are flagged for review. */
@@ -73,20 +63,10 @@ class Product extends Model
         return $this->hasMany(OrderLine::class, 'product_id');
     }
 
-    /** Every drink whose recipe uses it, retired drinks included. */
-    public function recipes()
+    /** What Ronda understands about it for product suggestions; null until it has been written. */
+    public function knowledge()
     {
-        return $this->belongsToMany(Recipe::class, 'recipe_ingredients');
-    }
-
-    /**
-     * The active drinks whose recipe uses it, by name: the uses product
-     * suggestions stop showing while it is inactive (ProductSuggestions skips
-     * a drink with an inactive product).
-     */
-    public function drinks()
-    {
-        return $this->recipes()->where('recipes.is_active', true)->orderBy('recipes.name');
+        return $this->hasOne(ProductKnowledge::class);
     }
 
     /** Distinct categories in use, for the catalogue filter and form suggestions. */

@@ -32,7 +32,7 @@ class AiTextTest extends TestCase
             'currency'         => 'RM',
             'outlet'           => [
                 'name' => 'Kopi Kita Bangsar', 'company' => 'Kopi Kita Sdn Bhd', 'customer_id' => 'C01001', 'status' => 'customer',
-                'type' => 'Cafe', 'segment' => 'Mid-range', 'size_band' => 'Small', 'seats' => 24, 'area' => 'Kuala Lumpur',
+                'type' => 'Cafe', 'size_band' => 'Small', 'area' => 'Kuala Lumpur',
                 'received_on' => '30 Jan 2026', 'assigned_to' => 'Aiman Rahman', 'remark' => null,
             ],
             'person_in_charge' => 'Encik Faizal',
@@ -88,7 +88,7 @@ class AiTextTest extends TestCase
         foreach (OutletAssistantService::BRIEF_SECTIONS as $label) {
             $this->assertStringContainsString($label . ':', $text);
         }
-        $this->assertStringContainsString('- Cafe, mid-range, small (24 seats). Customer.', $text);
+        $this->assertStringContainsString('- Cafe, small. Customer.', $text);
         $this->assertStringContainsString('- 2 confirmed orders in the last 90 days, RM 2,448.00 in total.', $text);
         $this->assertStringContainsString('- 28 Sep 2026, Aiman Rahman: Owner happy with the house blend; asked about seasonal syrups.', $text);
         $this->assertStringContainsString('- The follow-up date (30 Sep 2026) has passed.', $text);

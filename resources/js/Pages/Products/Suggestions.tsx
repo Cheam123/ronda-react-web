@@ -18,9 +18,8 @@ interface SuggestionsProps {
     /** The newest offline check; null before the first one. */
     check: ProductCheckResult | null;
     version: SuggestionVersionSummary;
-    filters: { version: string; category: string; type: string };
+    filters: { category: string; type: string };
     options: {
-        versions: { value: number; label: string }[];
         categories: { value: string; label: string }[];
         types: { value: number; label: string }[];
     };
@@ -51,26 +50,27 @@ function TotalsCells({ totals }: { totals: SuggestionTotals }) {
             <td className="text-end">{formatNumber(totals.suggested)}</td>
             <td className="text-end">{formatNumber(totals.pitched)}</td>
             <td className="text-end">{formatNumber(totals.interested)}</td>
+            <td className="text-end">{formatNumber(totals.not_applicable)}</td>
             <td className="text-end">{formatNumber(totals.purchased)}</td>
-            <td className="text-end">{pct(totals.pitch_rate)}</td>
             <td className="text-end">{pct(totals.interest_rate)}</td>
             <td className="text-end">{pct(totals.conversion)}</td>
         </>
     );
 }
 
-const TOTALS_HEAD = ['Suggested', 'Pitched', 'Interested', 'Bought', 'Pitch rate', 'Interest', 'Conversion'];
+const TOTALS_HEAD = ['Suggested', 'Pitched', 'Interested', 'Not applicable', 'Bought', 'Interest', 'Conversion'];
 
 /**
- * Admin > Products > Suggestion performance: how product suggestions are
- * doing with reps and outlets, why products are turned down, what needs an
- * admin's attention, and the offline check against simple picks.
+ * Admin > Product suggestions, view only: how product suggestions are doing
+ * with reps and outlets, why products are turned down or don't fit, patterns
+ * worth knowing, and the offline check against simple picks. Nothing here
+ * changes the suggestions.
  */
 export default function Suggestions({ report, check, version, filters, options }: SuggestionsProps) {
     const { values, choose } = useFilters(route('product.suggestions'), filters);
     const [checking, setChecking] = useState(false);
     const totals = report.totals;
-    const filtered = Boolean(filters.version || filters.category || filters.type);
+    const filtered = Boolean(filters.category || filters.type);
 
     const runCheck = () =>
         router.post(
@@ -84,35 +84,15 @@ export default function Suggestions({ report, check, version, filters, options }
         );
 
     return (
-        <AppLayout title="Suggestion performance">
+        <AppLayout title="Product suggestions">
             <SurfacePage>
                 <PageHeader
-                    crumbs={[
-                        { label: 'Home', href: '/index' },
-                        { label: 'Admin' },
-                        { label: 'Products', href: route('product.index') },
-                        { label: 'Suggestion performance' },
-                    ]}
-                    title="Suggestion performance"
-                    lede="How product suggestions are doing with reps and outlets. Ronda never changes its own settings: when something here needs fixing, change the product's tags or the suggestion settings, then compare the versions."
-                    actions={
-                        <Link href={route('product.suggestions.settings')} className="rd-btn rd-btn--lg">
-                            <i className="mdi mdi-tune-variant" aria-hidden="true" />
-                            Suggestion settings
-                        </Link>
-                    }
+                    crumbs={[{ label: 'Home', href: '/index' }, { label: 'Admin' }, { label: 'Product suggestions' }]}
+                    title="Product suggestions"
+                    lede="How product suggestions are doing with reps and outlets. View only: Ronda works out what each product is for from its details, so there is nothing to set up here."
                 />
 
                 <div className="sugg-filters">
-                    <SearchSelect
-                        compact
-                        ariaLabel="Settings version"
-                        clearable={false}
-                        menuMinWidth={320}
-                        options={[{ value: '', label: 'Every version' }, ...options.versions]}
-                        value={values.version}
-                        onChange={(value) => choose({ version: value })}
-                    />
                     <SearchSelect
                         compact
                         ariaLabel="Product category"
@@ -130,7 +110,7 @@ export default function Suggestions({ report, check, version, filters, options }
                         onChange={(value) => choose({ type: value })}
                     />
                     <span className="rd-muted sugg-filters__version">
-                        In use: version {version.number}, {version.date_label}
+                        Settings version {version.number}, since {version.date_label}
                     </span>
                 </div>
 
@@ -146,7 +126,8 @@ export default function Suggestions({ report, check, version, filters, options }
                             {formatNumber(totals.pitched)} <span className="rd-kpi__of">{pct(totals.pitch_rate)}</span>
                         </span>
                         <span className="sugg-summary__note">
-                            Reps agreed with {pct(totals.acceptance)} of the ones they answered
+                            {formatNumber(totals.not_applicable)} not applicable ({pct(totals.not_applicable_rate)} of
+                            answers), {formatNumber(totals.follow_up)} to follow up
                         </span>
                     </div>
                     <div className="prod-summary__cell">
@@ -185,7 +166,7 @@ export default function Suggestions({ report, check, version, filters, options }
                         <Panel
                             id="improve-title"
                             title="What needs improvement"
-                            sub={`Patterns in what reps and outlets said, once a product has been pitched often enough to tell. Nothing here changes a score.`}
+                            sub="Patterns in what reps and outlets said, once a product has been answered often enough to tell. Nothing here changes a score."
                         >
                             {report.improve.length === 0 ? (
                                 <p className="lead-activity__note mb-0">
@@ -200,7 +181,7 @@ export default function Suggestions({ report, check, version, filters, options }
                                             className={`sugg-flags__item is-${flag.kind}`}
                                         >
                                             <span className="sugg-flags__title">
-                                                <Link href={route('product.edit', flag.product_id)}>{flag.name}</Link>:{' '}
+                                                <Link href={route('product.view', flag.product_id)}>{flag.name}</Link>:{' '}
                                                 {flag.title}
                                             </span>
                                             <span className="sugg-flags__detail">{flag.detail}</span>
@@ -245,44 +226,6 @@ export default function Suggestions({ report, check, version, filters, options }
                                     </table>
                                 </div>
                             )}
-                        </Panel>
-
-                        <Panel
-                            id="versions-title"
-                            title="Settings versions"
-                            sub="Each save of the suggestion settings is a version. Keep a new one only if it does better than the one before."
-                        >
-                            <div className="table-responsive">
-                                <table className="rd-table sugg-table">
-                                    <thead>
-                                        <tr>
-                                            <th scope="col">Version</th>
-                                            {TOTALS_HEAD.map((label) => (
-                                                <th key={label} scope="col" className="text-end">
-                                                    {label}
-                                                </th>
-                                            ))}
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {report.by_version.map((row) => (
-                                            <tr key={row.id}>
-                                                <th scope="row">
-                                                    <span className="d-block">
-                                                        Version {row.number}
-                                                        {row.current && <span className="rd-chip ms-2">In use</span>}
-                                                    </span>
-                                                    <span className="rd-muted sugg-table__note">
-                                                        {row.note} &middot; {row.date_label}
-                                                        {row.by ? ` by ${row.by}` : ''}
-                                                    </span>
-                                                </th>
-                                                <TotalsCells totals={row} />
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
                         </Panel>
                     </div>
 
@@ -331,16 +274,16 @@ export default function Suggestions({ report, check, version, filters, options }
                             />
                         </Panel>
 
-                        {report.untagged.length > 0 && (
+                        {report.unknown.length > 0 && (
                             <Panel
-                                id="untagged-title"
-                                title="Products Ronda can't suggest"
-                                sub="Nothing says who or what they are for: no outlet types, uses or menus, and no drink uses them."
+                                id="unknown-title"
+                                title="Products Ronda can't suggest yet"
+                                sub="What they are for is still being worked out from their details."
                             >
                                 <ul className="sugg-untagged">
-                                    {report.untagged.map((product) => (
+                                    {report.unknown.map((product) => (
                                         <li key={product.id}>
-                                            <Link href={route('product.edit', product.id)}>{product.name}</Link>
+                                            <Link href={route('product.view', product.id)}>{product.name}</Link>
                                         </li>
                                     ))}
                                 </ul>
@@ -415,13 +358,16 @@ export function CheckPanel({
                 <>
                     <CheckTable check={check} />
                     <p className="lead-activity__note mb-0">
-                        {check.outlets} outlets, settings version {check.version}. The area around an outlet changes the
-                        top {check.k} at {pct(check.area.changed)} of the {check.area.outlets} with an area profile.{' '}
-                        {check.variety.products} of {check.variety.active} active products make a top list.
+                        {check.outlets} outlets, settings version {check.version}.{' '}
+                        {check.match &&
+                            `The match part changes the top ${check.k} at ${pct(check.match.changed)} of the ${check.match.outlets} outlets with an opportunity profile. `}
+                        The area around an outlet changes the top {check.k} at {pct(check.area.changed)} of the{' '}
+                        {check.area.outlets} with an area profile. {check.variety.products} of {check.variety.active}{' '}
+                        active products make a top list.
                     </p>
                     <p className="sugg-caveat">
-                        The demo orders were made by a generator, so this shows how closely the rules agree with it, not
-                        how well they sell. Real orders are the real test.
+                        The demo orders were made by a generator, so this shows how closely the suggestions agree with
+                        it, not how well they sell. Real orders are the real test.
                     </p>
                 </>
             )}
@@ -441,8 +387,9 @@ export function CheckPanel({
 }
 
 export function CheckTable({ check, against }: { check: ProductCheckResult; against?: ProductCheckResult | null }) {
-    const rows: { label: string; key: 'engine' | 'popularity' | 'random' }[] = [
+    const rows: { label: string; key: 'engine' | 'no_match' | 'popularity' | 'random' }[] = [
         { label: 'Product suggestions', key: 'engine' },
+        ...(check.no_match ? [{ label: 'Without the match part', key: 'no_match' as const }] : []),
         { label: 'Most popular', key: 'popularity' },
         { label: 'Random', key: 'random' },
     ];
@@ -467,7 +414,7 @@ export function CheckTable({ check, against }: { check: ProductCheckResult; agai
                     <tr key={row.key}>
                         <th scope="row">{row.label}</th>
                         <td className="text-end">
-                            {pct(check[row.key].precision)}
+                            {pct(check[row.key]?.precision)}
                             {against && row.key === 'engine' && (
                                 <span className="rd-muted d-block sugg-table__note">
                                     now {pct(against.engine.precision)}
@@ -475,7 +422,7 @@ export function CheckTable({ check, against }: { check: ProductCheckResult; agai
                             )}
                         </td>
                         <td className="text-end">
-                            {pct(check[row.key].recall)}
+                            {pct(check[row.key]?.recall)}
                             {against && row.key === 'engine' && (
                                 <span className="rd-muted d-block sugg-table__note">
                                     now {pct(against.engine.recall)}

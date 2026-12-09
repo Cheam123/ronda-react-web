@@ -3,18 +3,17 @@
 namespace Database\Seeders;
 
 use App\Models\Leads;
-use App\Models\Recipe;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Demo answers for "What the outlet needs", so drink ideas on a demo database
- * use them: main customers, best-selling drinks, goals and the typical drink
- * price, made up to fit each outlet's type, segment and area.
+ * Demo answers for "What the outlet needs", so product suggestions on a demo
+ * database use them: main customers and the owner's goals, made up to fit
+ * each outlet's type and area.
  *
- * About one outlet in five is left blank, and any one answer is sometimes
- * missing, as when a rep didn't ask. An outlet that already has any answer
- * is never touched, so a rep's own answers stay.
+ * About one outlet in five is left blank, and either answer is sometimes
+ * missing, as when a rep didn't ask. An outlet that already has an answer is
+ * never touched, so a rep's own answers stay.
  *
  * NOT part of DatabaseSeeder. Run it on a development database only:
  *     php artisan db:seed --class=OutletNeedsSeeder
@@ -23,17 +22,6 @@ use Illuminate\Support\Facades\DB;
  */
 class OutletNeedsSeeder extends Seeder
 {
-    /** Outlet type (business_category) => drink kinds that tend to sell best there, most likely first. */
-    private const SELLERS = [
-        1  => ['sparkling', 'coffee', 'fruit_tea'],                // bar
-        2  => ['coffee', 'flavoured_coffee', 'matcha', 'chocolate'], // cafe
-        3  => ['coffee', 'tea', 'sparkling'],                      // hotel
-        4  => ['coffee', 'tea', 'kopitiam'],                       // office pantry
-        5  => ['kopitiam', 'tea', 'fruit_tea', 'coffee'],          // restaurant
-        7  => ['coffee', 'chocolate', 'tea'],                      // bakery
-        14 => ['kopitiam', 'fruit_tea', 'coffee', 'chocolate'],    // kiosk
-    ];
-
     /** Outlet type => who it serves when nothing is known about its area. */
     private const CUSTOMERS = [
         1  => ['residential', 'tourist'],
@@ -45,18 +33,15 @@ class OutletNeedsSeeder extends Seeder
         14 => ['transit', 'office'],
     ];
 
-    /** Segment => goals an owner at that level tends to name, most likely first. */
+    /** Outlet type => goals an owner there tends to name, most likely first. */
     private const GOALS = [
-        'budget'    => ['ingredient_cost', 'new_customers', 'expand_menu', 'average_spend'],
-        'mid_range' => ['new_customers', 'expand_menu', 'average_spend', 'improve_drinks', 'ingredient_cost'],
-        'premium'   => ['improve_drinks', 'expand_menu', 'average_spend', 'new_customers'],
-    ];
-
-    /** Segment => the typical drink price range in RM, from the price levels. */
-    private const PRICES = [
-        'budget'    => [4.5, 7.5],
-        'mid_range' => [8.5, 13.5],
-        'premium'   => [14.5, 20.0],
+        1  => ['expand_menu', 'average_spend', 'new_customers'],
+        2  => ['new_customers', 'expand_menu', 'improve_drinks', 'average_spend'],
+        3  => ['improve_drinks', 'average_spend', 'expand_menu'],
+        4  => ['ingredient_cost', 'improve_drinks'],
+        5  => ['expand_menu', 'new_customers', 'ingredient_cost'],
+        7  => ['expand_menu', 'average_spend', 'new_customers'],
+        14 => ['ingredient_cost', 'new_customers', 'expand_menu'],
     ];
 
     public function run()
@@ -64,17 +49,15 @@ class OutletNeedsSeeder extends Seeder
         mt_srand(20261119);
 
         $groups = array_keys((array) config('ife.recommendation.customer_groups', []));
-        $kinds  = array_keys(Recipe::CATEGORIES);
         $goals  = array_keys(Leads::GOALS);
         $filled = 0;
 
-        Leads::query()->orderBy('id')->chunkById(100, function ($leads) use ($groups, $kinds, $goals, &$filled) {
+        Leads::query()->orderBy('id')->chunkById(100, function ($leads) use ($groups, $goals, &$filled) {
             foreach ($leads as $lead) {
                 // Draw for every outlet, so one outlet's answers don't depend on whether another was skipped.
-                $answers = $this->answersFor($lead, $groups, $kinds, $goals);
+                $answers = $this->answersFor($lead, $groups, $goals);
 
-                $hasAny = $lead->main_customers || $lead->best_selling_kinds || $lead->improvement_goals || $lead->typical_drink_price !== null;
-                if ($hasAny || $answers === null) {
+                if ($lead->main_customers || $lead->improvement_goals || $answers === null) {
                     continue;
                 }
 
@@ -92,13 +75,12 @@ class OutletNeedsSeeder extends Seeder
     /**
      * One outlet's made-up answers, or null to leave it blank.
      *
-     * @return array{main_customers: ?string[], best_selling_kinds: ?string[], improvement_goals: ?string[], typical_drink_price: ?float}|null
+     * @return array{main_customers: ?string[], improvement_goals: ?string[]}|null
      */
-    private function answersFor(Leads $lead, array $groups, array $kinds, array $goals): ?array
+    private function answersFor(Leads $lead, array $groups, array $goals): ?array
     {
-        $blank    = $this->chance(20);
-        $type     = $lead->business_category !== null ? (int) $lead->business_category : null;
-        $segment  = $lead->segment;
+        $blank = $this->chance(20);
+        $type  = $lead->business_category !== null ? (int) $lead->business_category : null;
 
         // Main customers: the strongest one or two groups around it, now and then one more the type suggests.
         $shares = $lead->areaForRanking()['shares'];
@@ -110,19 +92,12 @@ class OutletNeedsSeeder extends Seeder
         }
         $customers = array_values(array_intersect(array_unique($customers), $groups));
 
-        $sellers = $this->pick(self::SELLERS[$type] ?? ['coffee', 'tea'], mt_rand(1, 2));
-        $wants   = $this->pick(self::GOALS[$segment] ?? $goals, mt_rand(1, 2));
-
-        [$low, $high] = self::PRICES[$segment] ?? [7.0, 13.0];
-        $price        = round(($low + (mt_rand() / mt_getrandmax()) * ($high - $low)) * 2) / 2;
+        $wants = $this->pick(self::GOALS[$type] ?? $goals, mt_rand(1, 2));
 
         // Each answer is sometimes missing.
-        $missing = fn () => $this->chance(10);
         $answers = [
-            'main_customers'      => $missing() || $customers === [] ? null : $customers,
-            'best_selling_kinds'  => $missing() ? null : array_values(array_intersect($sellers, $kinds)),
-            'improvement_goals'   => $missing() ? null : array_values(array_intersect($wants, $goals)),
-            'typical_drink_price' => $missing() ? null : $price,
+            'main_customers'    => $this->chance(10) || $customers === [] ? null : $customers,
+            'improvement_goals' => $this->chance(10) ? null : array_values(array_intersect($wants, $goals)),
         ];
 
         return $blank ? null : $answers;

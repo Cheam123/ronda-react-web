@@ -174,8 +174,8 @@ class OutletAssistantService
         $lines    = [];
 
         $lines[] = 'Who they are:';
-        $kind    = array_filter([$outlet['type'], $outlet['segment'] ? Str::lower($outlet['segment']) : null, $outlet['size_band'] ? Str::lower($outlet['size_band']) : null]);
-        $lines[] = '- ' . ($kind ? implode(', ', $kind) : 'Outlet') . ($outlet['seats'] ? ' (' . $outlet['seats'] . ' seats)' : '') . '. '
+        $kind    = array_filter([$outlet['type'], $outlet['size_band'] ? Str::lower($outlet['size_band']) : null]);
+        $lines[] = '- ' . ($kind ? implode(', ', $kind) : 'Outlet') . '. '
             . ($outlet['status'] === 'customer' ? 'Customer' : ($summary['last_order_date'] ? 'Prospect' : 'Prospect, not ordering yet')) . '.';
         $lines[] = $summary['confirmed_last_90_days'] > 0
             ? sprintf('- %s in the last 90 days, %s %s in total.', self::plural($summary['confirmed_last_90_days'], 'confirmed order', 'confirmed orders'), $currency, number_format($summary['value_last_90_days'], 2))

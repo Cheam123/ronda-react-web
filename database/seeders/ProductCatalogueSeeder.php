@@ -2,33 +2,33 @@
 
 namespace Database\Seeders;
 
-use App\Helpers\Helper;
 use App\Models\Product;
+use App\Models\ProductKnowledge;
+use App\Support\OutletLists;
 use Illuminate\Database\Seeder;
 
 /**
  * Adds the products in database/data/products.json that the catalogue doesn't
- * have yet, matched by name, and fills in the suggestion tags a product
- * doesn't have yet (who it suits, what it is used for, what it goes with).
- * Never changes a field that already has a value, so an admin's edits stay
- * and it is safe to re-run. The drinks in recipes.json are made from these.
+ * have yet, matched by name, and gives a product with no knowledge yet its
+ * starting knowledge from the file (source "catalogue"). Never changes a
+ * product's details or knowledge that is already there, so an admin's edits
+ * and Claude's knowledge stay and it is safe to re-run.
  *
  *     php artisan db:seed --class=ProductCatalogueSeeder
- *     php artisan db:seed --class=RecipeSeeder
  */
 class ProductCatalogueSeeder extends Seeder
 {
     /** @var string[] names added by the last run */
     public array $added = [];
 
-    /** @var string[] names whose tags the last run filled in */
-    public array $tagged = [];
+    /** @var string[] names given starting knowledge by the last run */
+    public array $known = [];
 
     public function __construct(private ?string $path = null)
     {
     }
 
-    /** @return array<int, array{name: string, category: string, unit: string, unit_price: float, monthly_quantity: float, halal: bool, for?: string[], customers?: string[], price_tier?: string, uses?: string[], goes_with?: string[]}> */
+    /** @return array<int, array{name: string, category: string, unit: string, unit_price: float, halal: bool, description?: string, knowledge?: array}> */
     public static function products(?string $path = null): array
     {
         $file = $path ?? database_path('data/products.json');
@@ -50,59 +50,55 @@ class ProductCatalogueSeeder extends Seeder
             }
 
             Product::create([
-                'sku'              => sprintf('CAT-%05d', $next++),
-                'name'             => $product['name'],
-                'category'         => $product['category'],
-                'unit'             => $product['unit'],
-                'unit_price'       => $product['unit_price'],
-                'is_halal'         => $product['halal'],
-                'base_monthly_qty' => $product['monthly_quantity'],
-                'is_active'        => true,
+                'sku'         => sprintf('CAT-%05d', $next++),
+                'name'        => $product['name'],
+                'category'    => $product['category'],
+                'unit'        => $product['unit'],
+                'unit_price'  => $product['unit_price'],
+                'is_halal'    => $product['halal'],
+                'description' => $product['description'] ?? null,
+                'is_active'   => true,
             ]);
             $this->added[] = $product['name'];
         }
 
-        $this->fillTags($products);
+        $this->giveKnowledge($products);
 
         $this->command?->info(sprintf(
-            'Products: %d added, %d already there; tags filled in on %d.',
+            'Products: %d added, %d already there; starting knowledge given to %d.',
             count($this->added),
             count($products) - count($this->added),
-            count($this->tagged),
+            count($this->known),
         ));
     }
 
-    /** Fills each empty tag field, and an empty typical month, from the list. A field that has a value is left alone. */
-    private function fillTags(array $products): void
+    /** Starting knowledge for every listed product that has none (outlet types listed by label). */
+    private function giveKnowledge(array $products): void
     {
         $byName  = Product::query()->get()->keyBy(fn (Product $product) => mb_strtolower(trim($product->name)));
-        $typeIds = array_flip(Helper::getBusinessCategoryListing());
+        $typeIds = array_flip(OutletLists::outletTypes());
+        $known   = ProductKnowledge::query()->pluck('product_id')->flip();
 
         foreach ($products as $row) {
             $product = $byName[mb_strtolower($row['name'])] ?? null;
-            if ($product === null) {
+            if ($product === null || $known->has($product->id)) {
                 continue;
             }
 
-            $tags = array_filter([
-                'base_monthly_qty' => isset($row['monthly_quantity']) ? (float) $row['monthly_quantity'] : null,
-                'outlet_types'    => array_values(array_filter(array_map(fn ($name) => $typeIds[$name] ?? null, $row['for'] ?? []))),
-                'customer_groups' => array_values($row['customers'] ?? []),
-                'price_tier'      => $row['price_tier'] ?? null,
-                'applications'    => array_values($row['uses'] ?? []),
-                'complements'     => array_values(array_filter(array_map(
-                    fn ($name) => $byName[mb_strtolower($name)]->id ?? null,
-                    $row['goes_with'] ?? [],
-                ))),
-            ], fn ($value) => $value !== null && $value !== []);
-
-            $missing = array_filter($tags, fn ($value, string $field) => empty($product->{$field}), ARRAY_FILTER_USE_BOTH);
-            if ($missing === []) {
-                continue;
-            }
-
-            $product->forceFill($missing)->save();
-            $this->tagged[] = $product->name;
+            $knowledge = $row['knowledge'] ?? [];
+            ProductKnowledge::create([
+                'product_id'   => $product->id,
+                'source'       => ProductKnowledge::SOURCE_CATALOGUE,
+                'knowledge'    => ProductKnowledge::normalise([
+                    'summary'         => null,
+                    'drinks'          => $knowledge['drinks'] ?? [],
+                    'other_uses'      => $knowledge['other_uses'] ?? [],
+                    'outlet_types'    => array_values(array_filter(array_map(fn ($label) => $typeIds[$label] ?? null, $knowledge['outlet_types'] ?? []))),
+                    'customer_groups' => $knowledge['customer_groups'] ?? [],
+                ]),
+                'generated_at' => now(),
+            ]);
+            $this->known[] = $product->name;
         }
     }
 }

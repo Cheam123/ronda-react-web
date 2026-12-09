@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\File;
 /**
  * Checks how well product suggestions find what outlets order, against the
  * most popular products and random picks: see ProductCheck for the method.
- * The result is also saved for Admin > Products > Suggestion performance.
+ * The result is also saved for Admin > Product suggestions.
  *
  *     php artisan products:check
  */
@@ -55,10 +55,12 @@ class CheckProductSuggestions extends Command
             ['Picks', "Precision@{$k}", "Recall@{$k}"],
             [
                 ['Product suggestions', $pct($result['engine']['precision']), $pct($result['engine']['recall'])],
+                ['  without the match part', $pct($result['no_match']['precision'] ?? null), $pct($result['no_match']['recall'] ?? null)],
                 ['Most popular', $pct($result['popularity']['precision']), $pct($result['popularity']['recall'])],
                 ['Random', $pct($result['random']['precision']), $pct($result['random']['recall'])],
             ]
         );
+        $this->info("The match part (Claude's reading of the outlet against each product) changes the top {$k} at {$pct($result['match']['changed'] ?? null)} of the {$result['match']['outlets']} outlets with an opportunity profile.");
         $this->info("The area around the outlet changes the top {$k} at {$pct($result['area']['changed'])} of the {$result['area']['outlets']} outlets with an area profile.");
         $this->info("Different products in the top lists: {$result['variety']['products']} of {$result['variety']['active']} active.");
         $this->table(['Most suggested', 'Outlets', 'Share'], array_map(fn ($row) => [$row['name'], $row['outlets'], $pct($row['share'])], $result['variety']['top']));
@@ -66,7 +68,7 @@ class CheckProductSuggestions extends Command
 
         if (!$this->option('no-save')) {
             self::save($result);
-            $this->line('Saved for Admin > Products > Suggestion performance.');
+            $this->line('Saved for Admin > Product suggestions.');
         }
 
         return self::SUCCESS;

@@ -84,7 +84,7 @@ export const NAVIGATION: NavGroup[] = [
     {
         label: 'Admin',
         icon: 'mdi mdi-tune-variant',
-        active: ['users*', 'product*', 'recipe*', 'system-health*'],
+        active: ['users*', 'product*', 'system-health*'],
         abilities: ['manage_user', 'manage_product', 'system_health'],
         children: [
             { label: 'Users', href: () => route('users.index'), active: ['users*'], abilities: ['manage_user'] },
@@ -98,12 +98,6 @@ export const NAVIGATION: NavGroup[] = [
                 label: 'Product suggestions',
                 href: () => route('product.suggestions'),
                 active: ['product/suggestions*'],
-                abilities: ['manage_product'],
-            },
-            {
-                label: 'Drinks',
-                href: () => route('recipe.index'),
-                active: ['recipe*'],
                 abilities: ['manage_product'],
             },
             {

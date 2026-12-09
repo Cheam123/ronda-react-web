@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Models\AreaRule;
 use App\Models\User;
 use App\Models\Cities;
 use App\Models\States;
@@ -30,13 +29,6 @@ class Leads extends Model
         'large'  => 'Large',
     ];
 
-    /** Price segment the outlet sells into. */
-    public const SEGMENTS = [
-        'budget'    => 'Budget',
-        'mid_range' => 'Mid-range',
-        'premium'   => 'Premium',
-    ];
-
     /** What an outlet can want to improve, as the rep hears it from the owner. */
     public const GOALS = [
         'expand_menu'     => 'Expand the menu',
@@ -47,20 +39,17 @@ class Leads extends Model
     ];
 
     /** The outlet's needs that are lists of keys, as the forms send them. */
-    public const NEEDS_LISTS = ['main_customers', 'best_selling_kinds', 'improvement_goals'];
+    public const NEEDS_LISTS = ['main_customers', 'improvement_goals'];
 
     protected $casts = [
         'latitude'             => 'float',
         'longitude'            => 'float',
         'location_accuracy'    => 'float',
         'location_captured_at' => 'datetime',
-        'seats'                => 'integer',
         'is_halal'             => 'boolean',
         'area_types'           => 'array',
         'main_customers'       => 'array',
-        'best_selling_kinds'   => 'array',
         'improvement_goals'    => 'array',
-        'typical_drink_price'  => 'float',
         'nearby_counts'        => 'array',
         'area_details'         => 'array',
         'area_profiled_at'     => 'datetime',
@@ -86,14 +75,10 @@ class Leads extends Model
         'location_accuracy',
         'location_captured_at',
         'size_band',
-        'seats',
-        'segment',
         'is_halal',
         'area_types',
         'main_customers',
-        'best_selling_kinds',
         'improvement_goals',
-        'typical_drink_price',
         'nearby_counts',
         'area_details',
         'area_source',
@@ -119,7 +104,7 @@ class Leads extends Model
         $competitors = $config['competitor_categories'] ?? [];
 
         // Each area type that shows around the outlet, biggest share first.
-        $notes = AreaRule::notes();
+        $notes = (array) ($config['notes'] ?? []);
         $types = [];
         foreach ($details['scores'] ?? [] as $kind => $share) {
             $level = AreaProfiler::level((float) $share, $config);
@@ -285,11 +270,6 @@ class Leads extends Model
         return $value === null ? null : (self::SIZE_BANDS[$value] ?? $value);
     }
 
-    public static function segmentLabel(?string $value): ?string
-    {
-        return $value === null ? null : (self::SEGMENTS[$value] ?? $value);
-    }
-
     /**
      * Saves the outlet's needs from a validated form. A need the form left
      * out keeps its saved answer (an older app version doesn't send it); an
@@ -302,11 +282,6 @@ class Leads extends Model
                 $this->{$field} = !empty($validated[$field]) ? array_values(array_unique($validated[$field])) : null;
             }
         }
-
-        if (array_key_exists('typical_drink_price', $validated)) {
-            $price = $validated['typical_drink_price'];
-            $this->typical_drink_price = $price === null || $price === '' ? null : round((float) $price, 2);
-        }
     }
 
     /** The outlet's needs with readable names, for screens that only show them. */
@@ -315,10 +290,8 @@ class Leads extends Model
         $names = fn (?array $keys, array $labels) => array_values(array_map(fn ($key) => $labels[$key] ?? $key, $keys ?? []));
 
         return [
-            'main_customers'      => $names($this->main_customers, config('ife.recommendation.customer_groups', [])),
-            'best_selling_kinds'  => $names($this->best_selling_kinds, Recipe::CATEGORIES),
-            'improvement_goals'   => $names($this->improvement_goals, self::GOALS),
-            'typical_drink_price' => $this->typical_drink_price,
+            'main_customers'    => $names($this->main_customers, config('ife.recommendation.customer_groups', [])),
+            'improvement_goals' => $names($this->improvement_goals, self::GOALS),
         ];
     }
 

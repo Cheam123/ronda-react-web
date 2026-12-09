@@ -6,7 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * A product Ronda showed a rep for an outlet, as it was then: its fit, each
- * part of it, the reasons, what it was based on and the settings version.
+ * part of it, the reasons, what it was based on, the settings version and
+ * the rep who saw it.
  * Its scores are never changed afterwards; when the fit or the version
  * changes, the next showing is a new row. Only last_shown_at moves.
  */
@@ -15,14 +16,13 @@ class ProductSuggestion extends Model
     protected $fillable = [
         'lead_id',
         'product_id',
+        'user_id',
         'suggestion_version_id',
         'score',
         'rank',
         'parts',
         'reasons',
         'inputs',
-        'quantity',
-        'monthly_value',
         'first_shown_at',
         'last_shown_at',
     ];
@@ -33,8 +33,6 @@ class ProductSuggestion extends Model
         'parts'          => 'array',
         'reasons'        => 'array',
         'inputs'         => 'array',
-        'quantity'       => 'float',
-        'monthly_value'  => 'float',
         'first_shown_at' => 'datetime',
         'last_shown_at'  => 'datetime',
     ];
@@ -47,6 +45,11 @@ class ProductSuggestion extends Model
     public function product()
     {
         return $this->belongsTo(Product::class, 'product_id')->withTrashed();
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id')->withTrashed();
     }
 
     public function version()

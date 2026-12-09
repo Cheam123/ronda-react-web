@@ -7,8 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * What a rep did with one product suggestion at an outlet. Rows are only ever
  * added: the newest per outlet and product is its answer, and the rest is the
- * history. Answers given before product suggestions were about drink ideas
- * and keep their drink (recipe_id) instead of a product.
+ * history.
  */
 class RecommendationFeedback extends Model
 {
@@ -18,30 +17,34 @@ class RecommendationFeedback extends Model
     public const STATUSES = [
         'interested'     => 'Interested',
         'not_interested' => 'Not interested',
+        'not_applicable' => 'Not applicable to this outlet',
         'already_using'  => 'Already using a similar product',
-        'not_pitched'    => 'Not pitched',
+        'follow_up'      => 'Follow up later',
     ];
 
     /** What a rep can send: an answer, or "cleared" to take the last one back. */
-    public const CHOICES = ['interested', 'not_interested', 'already_using', 'not_pitched', 'cleared'];
+    public const CHOICES = ['interested', 'not_interested', 'not_applicable', 'already_using', 'follow_up', 'cleared'];
 
-    /** Answers that mean the rep put the product to the customer. "Not pitched" never counts as turned down. */
+    /**
+     * Answers that mean the rep put the product to the customer. Not
+     * applicable is the rep's own judgement that it doesn't fit, and Follow
+     * up later means it hasn't been put yet: neither is a pitch.
+     */
     public const PITCHED = ['interested', 'not_interested', 'already_using'];
 
     /** Answers that keep a product off the outlet's list for a while (ife.recommendation.products.hide_days). */
-    public const HIDES = ['not_interested', 'already_using'];
+    public const HIDES = ['not_interested', 'not_applicable', 'already_using'];
 
     /** Why the customer wasn't interested. Optional. */
     public const REASONS = [
         'too_expensive' => 'Too expensive',
-        'not_relevant'  => 'Not relevant to the menu',
         'no_demand'     => 'Not enough demand',
         'has_supplier'  => 'Already has a supplier',
         'other'         => 'Other',
     ];
 
     protected $fillable = [
-        'lead_id', 'recipe_id', 'product_id', 'product_suggestion_id', 'user_id', 'status', 'reason', 'note',
+        'lead_id', 'product_id', 'product_suggestion_id', 'user_id', 'status', 'reason', 'note',
     ];
 
     /**
@@ -87,11 +90,6 @@ class RecommendationFeedback extends Model
         return $this->belongsTo(ProductSuggestion::class, 'product_suggestion_id');
     }
 
-    public function recipe()
-    {
-        return $this->belongsTo(Recipe::class, 'recipe_id');
-    }
-
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id')->withTrashed();
@@ -118,36 +116,4 @@ class RecommendationFeedback extends Model
 
         return $latest;
     }
-
-    /**
-     * Newest answer per drink, from before product suggestions (Admin >
-     * Drinks still shows what reps said about each drink idea).
-     *
-     * @param int[]|null $leadIds null for every outlet
-     * @return array<int, array<int, self>> lead id => recipe id => newest row
-     */
-    public static function latestDrinksByLead(?array $leadIds = null): array
-    {
-        $rows = self::query()
-            ->whereNotNull('recipe_id')
-            ->when($leadIds !== null, fn ($query) => $query->whereIn('lead_id', $leadIds))
-            ->orderBy('id')
-            ->get(['id', 'lead_id', 'recipe_id', 'status', 'reason', 'created_at']);
-
-        $latest = [];
-        foreach ($rows as $row) {
-            $latest[$row->lead_id][$row->recipe_id] = $row;
-        }
-
-        return $latest;
-    }
-
-    /** Why a drink idea was declined, before product suggestions. Admin > Drinks shows these. */
-    public const DRINK_REASONS = [
-        'too_expensive'       => 'Too expensive',
-        'has_supplier'        => 'Already has a supplier',
-        'not_on_menu'         => 'Not on their menu',
-        'not_their_customers' => 'Not their customers',
-        'other'               => 'Other',
-    ];
 }

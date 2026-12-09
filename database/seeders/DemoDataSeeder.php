@@ -52,9 +52,8 @@ class DemoDataSeeder extends Seeder
             $this->tasks($outlets, $manager);
         });
 
-        // Drinks the demo catalogue can make, the area types they suit, and what the outlets need. Safe to re-run.
-        $this->call(RecipeSeeder::class);
-        $this->call(AreaRuleSeeder::class);
+        // Starting product knowledge and what the outlets need. Safe to re-run.
+        $this->call(ProductCatalogueSeeder::class);
         $this->call(OutletNeedsSeeder::class);
 
         $this->command?->info('Demo data ready. Run "php artisan digest:daily" next.');
@@ -124,8 +123,9 @@ class DemoDataSeeder extends Seeder
 
     /**
      * Outlets: business_category (1 bar, 2 cafe, 3 hotel, 4 office,
-     * 5 restaurant, 7 bakery, 14 kiosk), segment, size, seats, and whether
-     * they already buy (customer_id set) or are prospects.
+     * 5 restaurant, 7 bakery, 14 kiosk), size, and whether they already buy
+     * (customer_id set) or are prospects. The segment and seats only shape
+     * their demo orders; outlets no longer record them.
      */
     private function outlets(array $reps, User $manager): array
     {
@@ -171,8 +171,6 @@ class DemoDataSeeder extends Seeder
                 'source'            => 99,
                 'mobile'            => sprintf('6011%07d', 2000000 + $i),
                 'size_band'         => $size,
-                'seats'             => $seats ?: null,
-                'segment'           => $segment,
                 'latitude'          => round(3.05 + mt_rand(0, 2000) / 10000, 7),
                 'longitude'         => round(101.55 + mt_rand(0, 2500) / 10000, 7),
                 'location_accuracy' => mt_rand(5, 25),

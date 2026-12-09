@@ -35,3 +35,7 @@ public/assets/js/*
 /tests
 /.claude
 /.agents
+
+# Embedding model runtime and its downloaded model (scripts/embeddings)
+/scripts/embeddings/.venv
+/storage/app/fastembed

@@ -5,16 +5,18 @@ import type { FeedbackStatus } from '@/types/leads';
 const ICONS: Record<FeedbackStatus, string> = {
     interested: 'mdi-thumb-up-outline',
     not_interested: 'mdi-close',
+    not_applicable: 'mdi-cancel',
     already_using: 'mdi-swap-horizontal',
-    not_pitched: 'mdi-clock-outline',
+    follow_up: 'mdi-clock-outline',
 };
 
 /** Shorter labels for the buttons; the full answer is the button's name. */
 const SHORT: Record<FeedbackStatus, string> = {
     interested: 'Interested',
     not_interested: 'Not interested',
+    not_applicable: 'Not applicable',
     already_using: 'Already using',
-    not_pitched: 'Not pitched',
+    follow_up: 'Follow up',
 };
 
 /** What happened with one product suggestion. A second tap on the chosen one takes it back. */
@@ -59,8 +61,8 @@ export function OutcomeButtons({
 
 /**
  * Why the customer wasn't interested, once they aren't: optional, one tap. The
- * reasons tell the admin whether the price, the menu or a supplier was the
- * problem, on Admin > Products > Suggestion performance.
+ * reasons show whether the price, demand or a supplier was the problem, on
+ * Admin > Product suggestions.
  */
 export function NotInterestedReasons({
     name,

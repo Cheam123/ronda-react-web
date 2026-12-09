@@ -41,7 +41,7 @@ class RecommendationFeedbackTest extends TestCase
         ]);
 
         $this->product = Product::create([
-            'sku' => 'OAT', 'name' => 'Oat Milk', 'unit' => 'litre', 'unit_price' => 14, 'is_active' => true, 'base_monthly_qty' => 10,
+            'sku' => 'OAT', 'name' => 'Oat Milk', 'unit' => 'litre', 'unit_price' => 14, 'is_active' => true,
             'outlet_types' => [2],
         ]);
     }
@@ -112,10 +112,10 @@ class RecommendationFeedbackTest extends TestCase
 
     public function test_answers_are_added_never_replaced_and_the_newest_one_counts(): void
     {
-        $this->answer('not_pitched');
+        $this->answer('follow_up');
         $this->answer('interested');
 
-        $this->assertSame(['not_pitched', 'interested'], RecommendationFeedback::where('lead_id', $this->lead->id)->orderBy('id')->pluck('status')->all());
+        $this->assertSame(['follow_up', 'interested'], RecommendationFeedback::where('lead_id', $this->lead->id)->orderBy('id')->pluck('status')->all());
         $this->assertSame('interested', RecommendationFeedback::answersFor($this->lead)['product_feedback'][$this->product->id]);
     }
 
@@ -133,7 +133,7 @@ class RecommendationFeedbackTest extends TestCase
     {
         return ProductSuggestion::create([
             'lead_id' => $this->lead->id, 'product_id' => $this->product->id, 'suggestion_version_id' => \App\Models\SuggestionVersion::current()->id,
-            'score' => 0.8, 'rank' => 1, 'parts' => ['type' => 1], 'reasons' => [], 'inputs' => [], 'quantity' => 10, 'monthly_value' => 140,
+            'score' => 0.8, 'rank' => 1, 'parts' => ['type' => 1], 'reasons' => [], 'inputs' => [],
             'first_shown_at' => now(), 'last_shown_at' => now(),
         ]);
     }
@@ -142,7 +142,7 @@ class RecommendationFeedbackTest extends TestCase
     {
         $suggestion = $this->showSuggestion();
         $elsewhere  = ProductSuggestion::create(['lead_id' => Leads::create(['name' => 'Other', 'belong_to' => $this->rep->id])->id] + $suggestion->only([
-            'product_id', 'suggestion_version_id', 'score', 'rank', 'parts', 'reasons', 'inputs', 'quantity', 'monthly_value', 'first_shown_at', 'last_shown_at',
+            'product_id', 'suggestion_version_id', 'score', 'rank', 'parts', 'reasons', 'inputs', 'first_shown_at', 'last_shown_at',
         ]));
 
         $order = app(OrderService::class)->record($this->lead, $this->rep, [
@@ -195,24 +195,28 @@ class RecommendationFeedbackTest extends TestCase
         $this->assertSame('seeded', $area['source']);
     }
 
-    public function test_saving_a_product_stores_halal_and_its_typical_quantity(): void
+    public function test_saving_a_product_stores_halal_and_has_its_knowledge_worked_out_only_when_its_details_change(): void
     {
+        config(['ife.claude.enabled' => true, 'ife.claude.api_key' => 'test-key', 'queue.default' => 'sqs']);
         $admin = User::withoutEvents(fn () => User::factory()->create(['type' => User::TYPE_ADMIN, 'status' => 1]));
+        $form  = ['sku' => 'OAT', 'name' => 'Oat Milk', 'unit' => 'litre', 'unit_price' => 14, 'is_active' => true, 'is_halal' => '1', 'description' => 'Barista oat drink'];
 
-        $this->actingAs($admin)->post(route('product.update', $this->product->id), [
-            'sku'              => 'OAT',
-            'name'             => 'Oat Milk',
-            'unit'             => 'litre',
-            'unit_price'       => 14,
-            'is_active'        => true,
-            'is_halal'         => '1',
-            'base_monthly_qty' => 8,
-        ])->assertRedirect();
+        // The old suggestion tags are no longer part of the form: they are ignored.
+        $this->actingAs($admin)->post(route('product.update', $this->product->id), $form + ['base_monthly_qty' => 8, 'outlet_types' => [2]])->assertRedirect();
 
         $product = $this->product->fresh();
-
         $this->assertTrue($product->is_halal);
-        $this->assertSame(8.0, $product->base_monthly_qty);
+        $this->assertArrayNotHasKey('base_monthly_qty', $product->getAttributes());
+        Bus::assertDispatched(\App\Jobs\PrepareProductKnowledge::class, fn ($job) => $job->productId === $product->id);
+
+        // Knowledge written for these details: saving them again (or only switching it off) asks for nothing.
+        \App\Models\ProductKnowledge::updateOrCreate(['product_id' => $product->id], ['source' => 'claude', 'knowledge' => [], 'input_hash' => \App\Models\ProductKnowledge::inputHash($product)]);
+        Bus::fake();
+        $this->actingAs($admin)->post(route('product.update', $this->product->id), ['is_active' => false] + $form)->assertRedirect();
+        Bus::assertNotDispatched(\App\Jobs\PrepareProductKnowledge::class);
+
+        $this->actingAs($admin)->post(route('product.update', $this->product->id), ['description' => 'Oat drink that steams well'] + $form)->assertRedirect();
+        Bus::assertDispatched(\App\Jobs\PrepareProductKnowledge::class);
     }
 
     public function test_the_outlet_page_carries_halal_and_the_area(): void

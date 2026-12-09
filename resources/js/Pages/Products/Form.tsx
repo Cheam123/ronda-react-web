@@ -1,18 +1,15 @@
 import type { FormDataKeys, FormDataValues } from '@inertiajs/core';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import clsx from 'clsx';
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { MultiSearchSelect } from '@/Components/form/SearchSelect';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Choices } from '@/Components/surface/Choices';
-import { MultiChoices } from '@/Components/surface/MultiChoices';
 import PageHeader from '@/Components/surface/PageHeader';
 import SurfacePage from '@/Components/surface/SurfacePage';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import AppLayout from '@/Layouts/AppLayout';
 import { formatMoney, formatNumber, pluralize, truncate } from '@/lib/format';
 import type { PageProps } from '@/types';
-import type { CategoryOption, Product, ProductTagOptions } from '@/types/catalogue';
-import { drinksStopped } from './Partials/RetireDialog';
+import type { CategoryOption, Product } from '@/types/catalogue';
 
 interface ProductFormProps {
     /** A product without an id is a new one. */
@@ -20,7 +17,6 @@ interface ProductFormProps {
     categories: CategoryOption[];
     /** Units in use, plus the usual ones. */
     units: string[];
-    options: ProductTagOptions;
 }
 
 interface FieldProps {
@@ -68,12 +64,9 @@ function Section({ title, intro, children }: { title: string; intro: string; chi
     );
 }
 
-export default function ProductForm({ product, categories, units, options }: ProductFormProps) {
+export default function ProductForm({ product, categories, units }: ProductFormProps) {
     const { currency } = usePage<PageProps>().props.app;
     const isNew = !product.id;
-    // Turning it off here skips the retire dialog, so the switch's hint says what it does to suggestions.
-    const drinkCount = product.drinks?.length ?? 0;
-    const stopped = drinksStopped(product.drinks ?? []);
     const form = useForm({
         sku: product.sku ?? '',
         name: product.name ?? '',
@@ -83,13 +76,6 @@ export default function ProductForm({ product, categories, units, options }: Pro
         description: product.description ?? '',
         is_active: product.is_active,
         is_halal: product.is_halal === null || product.is_halal === undefined ? '' : product.is_halal ? '1' : '0',
-        base_monthly_qty: product.base_monthly_qty?.toString() ?? '',
-        outlet_types: (product.outlet_types ?? []).map(String),
-        customer_groups: product.customer_groups ?? [],
-        price_tier: product.price_tier ?? '',
-        // Typed as one line, sent as a list.
-        applications: (product.applications ?? []).join(', '),
-        complements: (product.complements ?? []).map(String),
     });
     const { data, post, processing, errors, transform, isDirty } = form;
 
@@ -101,22 +87,6 @@ export default function ProductForm({ product, categories, units, options }: Pro
         form.clearErrors(field);
     };
 
-    // What it can go with, by category, as on the order form.
-    const productGroups = useMemo(() => {
-        const map = new Map<string, { value: string; label: string }[]>();
-        options.products.forEach((other) => {
-            const key = other.category ?? 'Uncategorised';
-            map.set(key, [...(map.get(key) ?? []), { value: String(other.value), label: other.label }]);
-        });
-
-        return [...map.entries()].map(([label, items]) => ({ label, options: items }));
-    }, [options.products]);
-    const fromDrinks =
-        drinkCount > 0 ? ` Left empty, it is taken from the ${pluralize(drinkCount, 'drink')} it goes into.` : '';
-    const tagErrors = errors as Record<string, string | undefined>;
-    const firstError = (field: string) =>
-        tagErrors[field] ?? Object.entries(tagErrors).find(([key]) => key.startsWith(`${field}.`))?.[1];
-
     const categoryNames = categories.map((category) => category.name);
     const [newCategory, setNewCategory] = useState(data.category !== '' && !categoryNames.includes(data.category));
     const customUnit = units.includes(data.unit) ? '' : data.unit;
@@ -126,14 +96,7 @@ export default function ProductForm({ product, categories, units, options }: Pro
         event.preventDefault();
         const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
         const addAnother = isNew && submitter?.value === 'another';
-        transform((form) => ({
-            ...form,
-            add_another: addAnother,
-            applications: form.applications
-                .split(',')
-                .map((word) => word.trim())
-                .filter(Boolean),
-        }));
+        transform((form) => ({ ...form, add_another: addAnother }));
         post(isNew ? route('product.store') : route('product.update', product.id!));
     };
 
@@ -324,7 +287,10 @@ export default function ProductForm({ product, categories, units, options }: Pro
                             </Field>
                         </Section>
 
-                        <Section title="Description" intro="Optional. Reps read it when they pitch the product.">
+                        <Section
+                            title="Description"
+                            intro="Optional. What the product is and what it is used for. Reps read it when they pitch the product."
+                        >
                             <Field id="description" label="Description" error={errors.description}>
                                 <textarea
                                     id="description"
@@ -340,13 +306,10 @@ export default function ProductForm({ product, categories, units, options }: Pro
                             </Field>
                         </Section>
 
-                        <Section
-                            title="Halal and quantity"
-                            intro="Optional. Halal-only outlets are only offered halal products, and a suggestion starts its order at the monthly quantity."
-                        >
+                        <Section title="Halal" intro="Optional. Halal-only outlets are only offered halal products.">
                             <Choices
                                 legend="Halal?"
-                                hint="A drink is halal only when every product in it is."
+                                hint="Leave it unanswered if you are not sure."
                                 options={[
                                     { value: '1', label: 'Yes' },
                                     { value: '0', label: 'No' },
@@ -355,91 +318,6 @@ export default function ProductForm({ product, categories, units, options }: Pro
                                 error={errors.is_halal}
                                 onChange={(value) => setData('is_halal', value)}
                             />
-                            <Field
-                                id="base_monthly_qty"
-                                label="Typical monthly quantity"
-                                error={errors.base_monthly_qty}
-                                hint={`For an outlet of about 50 seats, in ${data.unit || 'units'}. Scaled to each outlet's size.`}
-                            >
-                                <input
-                                    id="base_monthly_qty"
-                                    type="number"
-                                    min={0}
-                                    step="any"
-                                    className={clsx('rd-input', errors.base_monthly_qty && 'is-invalid')}
-                                    style={{ maxWidth: 200 }}
-                                    value={data.base_monthly_qty}
-                                    onChange={(event) => setData('base_monthly_qty', event.target.value)}
-                                />
-                            </Field>
-                        </Section>
-
-                        <Section
-                            title="Product suggestions"
-                            intro="Who the product suits and what it is used for, so Ronda can suggest it to the right outlets. Anything left empty counts as any."
-                        >
-                            <MultiChoices
-                                legend="Types of outlet"
-                                hint={`The outlets it suits.${fromDrinks}`}
-                                options={options.outletTypes.map((type) => ({
-                                    value: String(type.value),
-                                    label: type.label,
-                                }))}
-                                value={data.outlet_types}
-                                error={firstError('outlet_types')}
-                                onChange={(value) => setData('outlet_types', value)}
-                            />
-                            <MultiChoices
-                                legend="Main customers"
-                                hint={`Whose orders it serves.${fromDrinks}`}
-                                options={options.customerGroups}
-                                value={data.customer_groups}
-                                error={firstError('customer_groups')}
-                                onChange={(value) => setData('customer_groups', value)}
-                            />
-                            <Choices
-                                legend="Price level"
-                                hint="Leave it empty when the product suits any price level, like milk."
-                                options={options.priceTiers}
-                                value={data.price_tier}
-                                error={errors.price_tier}
-                                onChange={(value) => setData('price_tier', data.price_tier === value ? '' : value)}
-                            />
-                            <Field
-                                id="applications"
-                                label="Used for"
-                                error={firstError('applications')}
-                                hint={`What it is used for, separated by commas: latte, cappuccino, smoothie. Shown on its suggestion cards.${drinkCount > 0 ? ' The drinks it goes into show there already.' : ''}`}
-                            >
-                                <input
-                                    id="applications"
-                                    type="text"
-                                    className={clsx('rd-input', firstError('applications') && 'is-invalid')}
-                                    value={data.applications}
-                                    onChange={(event) => setData('applications', event.target.value)}
-                                />
-                            </Field>
-                            <div className="rd-field">
-                                <label className="rd-field__label" htmlFor="complements">
-                                    Goes with
-                                </label>
-                                <MultiSearchSelect
-                                    id="complements"
-                                    options={[]}
-                                    groups={productGroups}
-                                    placeholder="Choose products"
-                                    invalid={Boolean(firstError('complements'))}
-                                    value={data.complements}
-                                    onChange={(value) => setData('complements', value)}
-                                />
-                                {firstError('complements') ? (
-                                    <span className="rd-field__error">{firstError('complements')}</span>
-                                ) : (
-                                    <span className="rd-field__hint">
-                                        An outlet that buys one of these is a good fit for this product.
-                                    </span>
-                                )}
-                            </div>
                         </Section>
 
                         <Section
@@ -460,8 +338,8 @@ export default function ProductForm({ product, categories, units, options }: Pro
                                     <label htmlFor="is_active">{data.is_active ? 'Active' : 'Inactive'}</label>
                                     <p id="is_active-help">
                                         {data.is_active
-                                            ? `Offered on the order form.${drinkCount > 0 ? ` Goes into ${pluralize(drinkCount, 'active drink')}.` : ''}`
-                                            : `Hidden from the order form. Past orders keep it.${stopped ? ` ${stopped}` : ''}`}
+                                            ? 'Offered on the order form.'
+                                            : 'Hidden from the order form. Past orders keep it.'}
                                     </p>
                                 </div>
                             </div>

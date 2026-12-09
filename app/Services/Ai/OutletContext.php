@@ -95,9 +95,7 @@ class OutletContext
             'customer_id'    => $lead->customer_id,
             'status'         => $lead->customer_id ? 'customer' : 'prospect',
             'type'           => Helper::getBusinessCategory($lead->business_category) ?: null,
-            'segment'        => Leads::segmentLabel($lead->segment),
             'size_band'      => Leads::sizeBandLabel($lead->size_band),
-            'seats'          => $lead->seats,
             'received_on'    => $lead->receiving_date ? Carbon::parse($lead->receiving_date)->format('j M Y') : null,
             'assigned_to'    => optional($lead->assignee)->name,
             'remark'         => $lead->remark,
@@ -191,6 +189,12 @@ class OutletContext
         return [
             'based_on'     => $found['based_on'],
             'would_help'   => $found['missing'],
+            // Claude's earlier reading of the outlet's opportunities, written in the background.
+            'outlet_opportunities' => $found['opportunity'] === null ? null : array_filter([
+                'summary'       => $found['opportunity']['summary'],
+                'opportunities' => $found['opportunity']['opportunities'] ?: null,
+                'needs'         => $found['opportunity']['needs'] ?: null,
+            ]),
             'suggestions'  => array_map(fn (array $item) => array_filter([
                 'product'          => $item['name'],
                 'category'         => $item['category'],
@@ -199,9 +203,7 @@ class OutletContext
                 'why'              => $item['reasons'],
                 'drinks_it_makes'  => $item['uses']['drinks'] ?: null,
                 'also_used_for'    => $item['uses']['other'] ?: null,
-                'goes_with'        => $item['goes_with'] ?: null,
                 'talking_point'    => $item['talking_point'],
-                'monthly_quantity' => $item['quantity'] === null ? null : trim(self::quantity((float) $item['quantity']) . ' ' . $item['unit']),
                 'price'            => $item['unit_price'],
                 'rep_answer'       => $item['answer'] ? ($statuses[$item['answer']] ?? $item['answer']) : null,
                 'answer_reason'    => $item['reason'] ? ($reasons[$item['reason']] ?? $item['reason']) : null,

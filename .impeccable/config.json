@@ -6,5 +6,20 @@
       "maxChars": 8000
     }
   },
-  "buildPath": "comp"
+  "buildPath": "comp",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/suggestion-engine.html"
+        ],
+        "createdAt": "2026-12-08T16:01:38.616Z",
+        "reason": "Claude's triage: the swimlane SVG is meant to fill its framed panel edge to edge (lane bands reach the frame); its own text sits 18px in from the edge inside the SVG"
+      }
+    ]
+  }
 }

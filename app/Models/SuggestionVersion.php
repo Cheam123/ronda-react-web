@@ -6,22 +6,20 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A version of the settings product suggestions are worked out with. The
- * newest is the one in use. An admin adds one from Admin > Products >
- * Suggestion settings, with a note saying why; version 1 is the app's
- * config (ife.recommendation.products), added the first time it is needed.
- * Every suggestion records its version, so versions can be compared on
- * what reps and outlets did with them.
+ * A version of the settings product suggestions are worked out with
+ * (weights, minimum score and coverage, list length), so every saved
+ * suggestion says what it was worked out with and the report can tell
+ * versions apart. Nobody edits them in the app: the settings live in config
+ * (ife.recommendation.products), and the first time they differ from the
+ * newest version a new version is recorded by itself.
  */
 class SuggestionVersion extends Model
 {
-    /** The parts of a product's fit, as the settings page names them. */
+    /** The parts of a product's fit, as people name them. */
     public const PARTS = [
+        'match'     => "Fits Claude's reading of the outlet",
         'type'      => 'Outlet type suits',
-        'goes_with' => 'Goes with what they order',
         'customers' => 'Main customers',
-        'price'     => 'Price level',
-        'needs'     => 'What the owner needs',
         'area'      => 'Area around the outlet',
     ];
 
@@ -33,39 +31,46 @@ class SuggestionVersion extends Model
 
     private static ?self $current = null;
 
-    /** The version in use: the newest, or version 1 from config when there is none yet. */
+    /** The version in use: the newest, or a new one when config has changed since. */
     public static function current(): self
     {
         if (self::$current !== null && self::$current->exists && self::query()->max('id') === self::$current->id) {
             return self::$current;
         }
 
-        $latest = self::query()->latest('id')->first();
-        if ($latest === null) {
-            $latest = DB::transaction(fn () => self::query()->lockForUpdate()->latest('id')->first()
-                ?? self::create(['settings' => self::defaults(), 'note' => 'The starting settings']));
+        $defaults = self::defaults();
+        $latest   = self::query()->latest('id')->first();
+        if ($latest === null || !self::same($latest->settings ?? [], $defaults)) {
+            $latest = DB::transaction(function () use ($defaults) {
+                $newest = self::query()->lockForUpdate()->latest('id')->first();
+
+                return $newest !== null && self::same($newest->settings ?? [], $defaults)
+                    ? $newest
+                    : self::create(['settings' => $defaults, 'note' => $newest === null ? 'The starting settings' : 'The settings in config changed']);
+            });
         }
 
         return self::$current = $latest;
     }
 
-    /** Forgets the version kept for this request (after a save, and between tests). */
+    /** Forgets the version kept for this request (between tests, or after config changes). */
     public static function forget(): void
     {
         self::$current = null;
     }
 
-    /** The settings in config: version 1. */
+    /** The settings in config. */
     public static function defaults(): array
     {
         $config = (array) config('ife.recommendation.products', []);
 
         return [
-            'weights'     => $config['weights'] ?? [],
-            'min_score'   => (float) ($config['min_score'] ?? 0.5),
-            'limit'       => (int) ($config['limit'] ?? 5),
-            'window_days' => (int) ($config['window_days'] ?? 30),
-            'flags'       => $config['flags'] ?? ['min_pitches' => 5, 'reason_share' => 0.4],
+            'weights'      => array_map('floatval', $config['weights'] ?? []),
+            'min_score'    => (float) ($config['min_score'] ?? 0),
+            'min_coverage' => (float) ($config['min_coverage'] ?? 0),
+            'limit'        => (int) ($config['limit'] ?? 5),
+            'window_days'  => (int) ($config['window_days'] ?? 30),
+            'flags'        => $config['flags'] ?? ['min_pitches' => 5, 'reason_share' => 0.4],
         ];
     }
 
@@ -89,5 +94,16 @@ class SuggestionVersion extends Model
     public function suggestions()
     {
         return $this->hasMany(ProductSuggestion::class);
+    }
+
+    /** The same weights, minimum score and coverage, and list length (numbers compared as numbers). */
+    private static function same(array $saved, array $config): bool
+    {
+        $weights = fn (array $list) => collect($list)->map(fn ($weight) => round((float) $weight, 4))->sortKeys()->all();
+
+        return $weights($saved['weights'] ?? []) === $weights($config['weights'])
+            && round((float) ($saved['min_score'] ?? -1), 4) === round($config['min_score'], 4)
+            && round((float) ($saved['min_coverage'] ?? -1), 4) === round($config['min_coverage'], 4)
+            && (int) ($saved['limit'] ?? -1) === $config['limit'];
     }
 }

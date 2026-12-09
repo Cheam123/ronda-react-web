@@ -67,9 +67,6 @@ Route::prefix('form')->group(__DIR__ . '/api/form.php');
 # Product Catalogue Group
 Route::prefix('product')->group(__DIR__ . '/api/product.php');
 
-# Drinks (recipes made from catalogue products)
-Route::prefix('recipe')->group(__DIR__ . '/api/recipe.php');
-
 # System health (admins): CloudWatch alarms and metrics, failed jobs, recent
 # log errors. Refresh is limited per admin in the controller.
 Route::middleware('auth')->prefix('system-health')->group(function () {
